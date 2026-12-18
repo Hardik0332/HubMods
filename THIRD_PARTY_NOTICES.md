@@ -1,0 +1,26 @@
+# Third-party notices
+
+HubMods contains code adapted from, or protocol details learned from, these projects. All are under the MIT License, whose text follows the list.
+
+- **hub-spotify-dashboard**, https://github.com/drumslave-git/hub-spotify-dashboard, Copyright (c) 2026 George Tislenko. `web/receiver.js` is adapted from its Cast receiver.
+- **Haukcode.StreamDeck**, https://github.com/HakanL/Haukcode.StreamDeck, Copyright (c) 2026 Hakan Lindestaf. Its recording of a real Network Dock is the source of the replies in `hubmods/dock.py`.
+- **deck-emulator**, https://github.com/netdude78/deck-emulator, Copyright (c) 2026 David Stoll. Values for the Stream Deck XL.
+- **DeckBridge**, https://github.com/lukasMega/DeckBridge, Copyright (c) 2026 Lukas. Protocol details and the idea of a relay in WSL.
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.

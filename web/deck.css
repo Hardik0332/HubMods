@@ -1,0 +1,55 @@
+* { box-sizing: border-box; margin: 0; }
+
+html, body {
+  height: 100%;
+  overflow: hidden;
+  background: #000;
+  color: #ddd;
+  font: 20px/1.4 system-ui, sans-serif;
+  user-select: none;
+  -webkit-user-select: none;
+  touch-action: none;
+}
+
+#grid {
+  --cols: 8;
+  --rows: 4;
+  --gap: 12px;
+  --radius: 14%;
+  /* The largest square key that fits both ways. */
+  --key: min(
+    calc((100vw - (var(--cols) + 1) * var(--gap)) / var(--cols)),
+    calc((100vh - (var(--rows) + 1) * var(--gap)) / var(--rows))
+  );
+  height: 100%;
+  display: grid;
+  grid-template-columns: repeat(var(--cols), var(--key));
+  grid-auto-rows: var(--key);
+  gap: var(--gap);
+  place-content: center;
+}
+
+.key {
+  overflow: hidden;
+  border-radius: var(--radius);
+  background: #141414;
+  transition: transform 60ms;
+}
+.key.down { transform: scale(0.92); }
+.key img { display: block; width: 100%; height: 100%; pointer-events: none; }
+.key img:not([src]) { visibility: hidden; }
+
+#status {
+  position: fixed;
+  inset: auto 0 12px;
+  width: fit-content;
+  margin: 0 auto;
+  padding: 4px 16px;
+  border-radius: 999px;
+  background: #333;
+  pointer-events: none;
+}
+#status:empty { display: none; }
+
+/* The Cast system puts an invisible layer over the page that swallows touches. */
+touch-controls { display: none !important; pointer-events: none !important; }

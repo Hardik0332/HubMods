@@ -1,0 +1,74 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>HubMods</title>
+<link rel="stylesheet" href="app.css">
+</head>
+<body>
+<p id="problem" role="alert" hidden></p>
+
+<div class="columns">
+  <section class="stage" aria-label="Deck">
+    <div class="hub">
+      <div class="screen"><iframe id="preview" title="What the Hub shows" tabindex="-1"></iframe></div>
+    </div>
+
+    <div class="showing">
+      <div>
+        <h1 id="hub-name">No Hub chosen</h1>
+        <p id="hub-text"></p>
+      </div>
+      <button id="show" type="button" hidden></button>
+    </div>
+
+    <ul class="links">
+      <li id="app-link"><b>Stream Deck app</b><span></span></li>
+      <li id="relay-link"><b>Relay</b><span></span></li>
+    </ul>
+
+    <div id="pair" class="note" hidden>
+      <p>The first time, click the device name at the top left of the Stream Deck app, choose <b>Add Network Device</b> and enter:</p>
+      <p><code id="address"></code> <button id="copy" type="button">Copy</button></p>
+    </div>
+  </section>
+
+  <div class="panel">
+    <fieldset id="layouts">
+      <legend>Keys</legend>
+      <label><input type="radio" name="layout" value="xl"><span class="mini" data-grid="8x4"></span>
+        <b>8 × 4</b><small>Sharpest icons</small></label>
+      <label><input type="radio" name="layout" value="mk2"><span class="mini" data-grid="5x3"></span>
+        <b>5 × 3</b><small>Bigger keys</small></label>
+      <label><input type="radio" name="layout" value="custom"><span class="mini" id="custom-mini"></span>
+        <b>Custom</b><small id="custom-size"></small></label>
+      <div id="custom" hidden>
+        <div id="picker" role="group" aria-label="Choose a size"></div>
+      </div>
+      <p id="layout-hint" class="hint"></p>
+    </fieldset>
+
+    <fieldset>
+      <legend>Look</legend>
+      <label class="row">Gap<input id="gap" type="range" min="0" max="40"><output></output></label>
+      <label class="row">Corners<input id="radius" type="range" min="0" max="50"><output></output></label>
+      <label class="row">Background<input id="background" type="color"><output></output></label>
+    </fieldset>
+
+    <fieldset>
+      <legend>Hub</legend>
+      <div id="hubs" role="group" aria-label="Hubs found"></div>
+      <button id="search" type="button">Find Hubs</button>
+      <p id="search-text" class="hint" role="status"></p>
+    </fieldset>
+
+    <fieldset>
+      <legend>HubMods</legend>
+      <label class="row check"><input id="autostart" type="checkbox">Start with Windows</label>
+      <button id="log" type="button">Open the log</button>
+    </fieldset>
+  </div>
+</div>
+<script src="app.js"></script>
+</body>
+</html>

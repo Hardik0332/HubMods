@@ -1,0 +1,364 @@
+# HubMods: implementation plan
+
+A Windows app that turns a Google Nest Hub (2nd gen) into a touch Stream Deck. The **official Elgato Stream Deck app** sees the Hub as a real device.
+
+The project is meant to be public on GitHub, so other people must be able to install it without using a terminal.
+
+Written 2026-12-18. Items marked **TEST** are assumptions that still have to be proved.
+
+## 1. What you get
+
+- A HubMods app on the PC: find your Hub, choose the key layout, change the look, see whether everything is connected.
+- The Hub shows a Stream Deck key grid. Tapping a key runs its action on the PC.
+- You customise it in the normal Elgato app: drag actions, change icons, add folders, pages and plugins.
+- When Discord is the active window, the Hub switches to your Discord keys. Other apps work the same way.
+- When the PC is off, the Hub goes back to its normal clock.
+
+## 2. What it runs on
+
+| Item | Needed | Development PC |
+|---|---|---|
+| Nest Hub | 2nd gen, same network as the PC. Other Cast displays may work but are untested | 2nd gen, 1024×600 |
+| Windows | 10 or 11 | 11 Pro |
+| Stream Deck app | Any version that has **Add Network Device** | 8.0.0, which refuses a network device hosted on its own PC (section 4) |
+| WSL2 | Only for Stream Deck app 7.6.1 and later | Ubuntu 26.04, NAT networking |
+| Physical Stream Deck | Not needed | None |
+
+Addresses and other details of the development PC are in `docs/local/`, which is not committed.
+
+## 3. How it works
+
+The app's **Add Network Device** option is made for Elgato's Network Dock, a box that puts a Stream Deck on the network. HubMods pretends to be that dock.
+
+```
+ Windows PC                                              Nest Hub
+ ┌────────────────────┐                                  ┌──────────────────┐
+ │ Elgato Stream Deck │                                  │ HubMods page    │
+ │ app 8.0            │                                  │ (key grid)       │
+ └─────────┬──────────┘                                  └────────┬─────────┘
+           │ dock protocol, TCP 5343 + 5344                       │ WebSocket
+           ▼                                                      │ TCP 8765
+ ┌────────────────────┐                                           │
+ │ Relay (in WSL2)    │                                           │
+ │ has its own IP     │                                           │
+ └─────────┬──────────┘                                           │
+           │ tunnel, TCP 5345 (opened by HubMods)                │
+           ▼                                                      │
+ ┌─────────────────────────────────────────────┐                  │
+ │ HubMods app (Windows, Python)              │◄─────────────────┘
+ │  window · dock · web server · cast keeper ──┼── Cast, TCP 8009 ──► Hub
+ └─────────────────────────────────────────────┘
+```
+
+- **Key image:** app → relay → bridge → Hub page.
+- **Tap:** Hub page → bridge → relay → app → action runs on the PC.
+
+| Part | Runs on | Job |
+|---|---|---|
+| `app` | Windows | Window and tray icon: setup, layout, look, status (section 5) |
+| `relay` | WSL2 | Joins the Elgato app's connections to HubMods's. It accepts only this PC. Standard-library Python, nothing to install |
+| `dock` | Windows | Speaks the Network Dock protocol, collects key images, sends key presses |
+| `web` | Windows | Serves the page, pushes images, receives touches |
+| `keeper` | Windows | Opens the page on the Hub and reopens it if it closes |
+| `page` | Nest Hub | Draws the keys and reports touches. Plain HTML, CSS and JS |
+
+## 4. The main obstacle: app 8.0 blocks same-PC devices
+
+The open-source project DeckBridge reports that Stream Deck 7.6.1 and later, including 8.0, refuses a network dock running on the same computer, whichever local address you use.
+
+The fix is for the app to see a different IP address. WSL2 has its own, so the app connects to a small relay there. Tested on 2026-12-18 with Stream Deck 8.0.0 on Windows 11: it works.
+
+If it fails on someone's PC, in order of preference:
+
+1. Run the same relay on another always-on device (Raspberry Pi, spare laptop, NAS).
+2. Install Stream Deck 7.6.0 and turn off automatic updates. Back up profiles first, because 7.6.0 may not read 8.0 profiles.
+
+## 5. The app and other choices
+
+### Key layouts: the user chooses in the app
+
+| Layout | Emulated model | Icon size sent by the app | On the Hub |
+|---|---|---|---|
+| **8×4 = 32 keys (default)** | Stream Deck XL | 96×96 | Sharp. The real XL's screen is also 1024×600 |
+| 5×3 = 15 keys | Stream Deck MK.2 | 72×72 | Bigger keys, but icons are stretched about 2× and look soft |
+| 4×2 = 8 keys, 4 dials, touch strip (Phase 8) | Stream Deck + | 120×120 | Sharpest, adds volume-style dials, needs more work |
+
+**Custom grids, such as 6×3 or 4×3**, emulate the XL and show the top-left part of its grid, enlarged to fill the screen. Stream Deck still draws 8×4. Keys outside the visible part do not appear on the Hub. A custom grid uses the same device and profiles as 8×4.
+
+The 5×3 layout has its own saved serial number, so the Elgato app treats it as a separate device with its own profiles.
+
+### What is customised where
+
+| HubMods app | Elgato Stream Deck app |
+|---|---|
+| Key layout | What each key does |
+| Gap, corner radius and background colour | Icons and titles |
+| Which Hub to use | Profiles, pages and folders |
+| Clock and night dimming | Discord and other plugins |
+| Start with Windows | Switching keys per app (Smart Profiles) |
+
+### HubMods app: Python with a web-based window
+
+- The window is an HTML page shown through `pywebview`, which uses the WebView2 runtime included with Windows 11. The Hub page is also HTML, so the app can show an **exact live preview** of the Hub.
+- `pystray` adds the tray icon. Closing the window keeps the deck running.
+- PyInstaller makes the program and Inno Setup makes the installer, so users do not need Python.
+
+Electron or Flutter would mean a second language and a separate process for the dock code, with no benefit here.
+
+### Putting the page on the Hub: DashCast first, own Cast app if needed
+
+| | DashCast (public app) | Your own Cast app |
+|---|---|---|
+| Cost | Free | $5 once, paid to Google |
+| Setup | None | Register the page's address and the Hub's serial number |
+| Plain HTTP page on your LAN | Works on the 2nd gen Hub | Allowed by Google for unpublished apps |
+
+The free route matters for a public project. If it fails, every user would have to register their own Cast app and pay the $5, and the app would need a field for the Cast app ID.
+
+### Our own bridge, with DeckBridge as reference
+
+DeckBridge (MIT licence) already has a phone/tablet "browser deck". It does not cast to a Nest Hub, offers 15 keys, and needs a pairing code typed on the device. We write a smaller bridge for the Hub and reuse its protocol knowledge, with credit in `THIRD_PARTY_NOTICES.md`.
+
+## 6. Dock protocol reference
+
+Unofficial, from open-source reverse engineering. All numbers are little-endian.
+
+**Frame: 16-byte header, then payload**
+
+| Offset | Size | Field |
+|---|---|---|
+| 0 | 4 | Magic `43 93 8A 41` |
+| 4 | 2 | Flags: `0x8000` verbatim, `0x4000` wants ACK, `0x0200` ACK, `0x0100` result |
+| 6 | 1 | Operation: `1` send report, `2` get report |
+| 8 | 4 | Message ID, echoed in the reply |
+| 12 | 4 | Payload length |
+
+Windows Firewall blocks connections from WSL to Windows, so HubMods connects to the relay and not the other way round. This needs no firewall rule.
+
+**Connection sequence**
+
+1. The app connects to port 5343 (the dock).
+2. We send a keepalive (`01 0A 02 00 01 <seq>`) at once, then every 2 s. The app drops a link that is silent for about 4.5 s.
+3. The app asks for device info (`03 80`), firmware (`03 83`, `03 87`, `03 8F`), serial (`03 84`), MAC (`03 85`) and the attached deck (`03 1C`).
+4. Our reply to `03 1C` gives the model, serial number and deck port **5344**.
+5. The app connects to 5344, then sends brightness and key images.
+
+**Attached-deck reply**
+
+| Offset | Value (XL) |
+|---|---|
+| 0 | `01 0B` |
+| 4 | `2` = deck present |
+| 5, 6 | Rows 4, columns 8 |
+| 8, 10 | Key width 96, height 96 |
+| 12, 14 | Screen 1024, 600 |
+| 26, 28 | Vendor `0x0FD9`, product `0x006C` (MK.2: `0x0080`) |
+| 30 | `Elgato` |
+| 94 | Serial number |
+| 126 | Deck port 5344 |
+
+The reference projects disagree on some of these bytes. We follow a recording of the Elgato app talking to a real dock with an MK.2, included in Haukcode.StreamDeck. `tests/test_dock.py` compares our replies with it. No such recording of an XL was available, so the XL is less certain.
+
+**Key image, app → us:** `02 07 <key> <last?> <length:2> <page:2>` then JPEG data. Join the pages until `last` is 1. ACK a frame that asks for it **before** processing, because the app waits for that ACK before sending the next image. XL and MK.2 images arrive rotated 180°, so the page turns them back with CSS.
+
+**Key state, us → app:** `01 00 <key count:2>`, then one byte per key (1 = pressed), padded to 512 bytes.
+
+**Serial numbers** are generated once and saved. The app ties profiles to the serial, so it must never change.
+
+## 7. Nest Hub behaviour to handle
+
+From projects that run custom pages on a Nest Hub:
+
+| Problem | Fix |
+|---|---|
+| Hub returns to its own screen after about 10 minutes | Set `disableIdleTimeout`, and reload a tiny hidden image as Cast media every 9 minutes |
+| Page closes when the program that opened it disconnects | HubMods keeps its Cast connection open while it runs |
+| An invisible Cast layer swallows touches | Set `touchScreenOptimizedApp`, and keep `touch-controls` elements hidden with a MutationObserver |
+| Page closed by "Hey Google", an alarm or a Hub update | Keeper waits until the Hub is idle for 8 s, then casts again |
+| Page hidden but still running | Page reports visibility; after 30 s hidden, the keeper closes and recasts it |
+| You start YouTube or Spotify on the Hub | Keeper leaves it alone and returns when it ends |
+
+Opening the page plays the Hub's normal cast chime, so recasts are limited to one every 45 s at most.
+
+## 8. Bridge ↔ page messages
+
+| Direction | Message | Meaning |
+|---|---|---|
+| → page | binary `01 <key> <jpeg>` | Image for one key |
+| → page | `{"t":"layout","cols":8,"rows":4,"keys":[…],"rotate":180}` | Grid to draw, and which deck key is in each place |
+| → page | `{"t":"look","gap":12,"radius":14,"background":"#000000"}` | Spacing, corners and background |
+| → page | `{"t":"brightness","v":80}` | Dim the page to match the app's slider |
+| → page | `{"t":"status","app":true}` | Whether the Elgato app is connected |
+| → bridge | `{"t":"key","k":5,"down":true}` | Touch or release |
+| → bridge | `{"t":"beat","visible":true}` | Heartbeat every 15 s |
+
+- The bridge caches the latest image of every key and sends them all when the page connects.
+- If the page disconnects, the bridge releases all held keys so nothing stays stuck.
+- If the page loses the bridge for 60 s, it closes itself and the Hub shows its normal clock.
+
+## 9. Switching keys per app
+
+This is the Elgato app's built-in **Smart Profiles**, so HubMods needs no code for it. For Discord:
+
+1. In the Stream Deck app, select the HubMods device and create a profile named `Discord`.
+2. Edit the profile and choose Discord under **Application**.
+3. Add keys from the Discord plugin: mute, deafen, video, screen share, soundboard. Approve the plugin in Discord if asked.
+
+Three limits come from Elgato:
+
+- It follows the **focused window**. Discord running in the background does not trigger it.
+- It pauses while the Stream Deck window is open, so minimise it.
+- It does not work with some Microsoft Store (UWP) apps.
+
+**Discord needs its real path.** The app list in Stream Deck offers `Discord\Discord.exe`, which only starts the real program in `Discord\app-<version>\Discord.exe`. Tested with Stream Deck 8.0.0: only a link to the real program switches the profile. The folder name contains the version, so a Discord update breaks the link. `hubmods/links.py` watches which program is in front. When it is a linked app at a new path, it renews the link through Stream Deck's own connector (`streamdeck-mcp.exe`) and shows the profile. This covers every app installed the same way, and also links made from Stream Deck's own list.
+
+Suggested profiles: `Default` (app launcher, media, volume), `Discord`, `Browser`, `Android Studio`, and one per game.
+
+## 10. Security
+
+The dock protocol has no password, and anyone who can press a key can run its action. So:
+
+- The dock ports are inside WSL, not on your home network, and the relay accepts connections only from this PC.
+- The web port accepts only the Hub and this PC, and refuses connections made by other web pages.
+- The installed app keeps its settings in `%APPDATA%\HubMods`. A copy run from source keeps them in `data/`, which is not in git, like `docs/local/`.
+
+HubMods remembers the Hub by its IP address, so reserve that address in the router. If it changes, choose the Hub again in HubMods.
+
+## 11. Project layout
+
+```
+HubMods/
+├─ HubMods.cmd               prepares Python packages, then starts HubMods
+├─ HubMods.pyw               starts without a console
+├─ requirements.txt
+├─ THIRD_PARTY_NOTICES.md    credit to the projects we learned from
+├─ hubmods/
+│  ├─ app.py                 window and tray icon
+│  ├─ engine.py              connects all parts below
+│  ├─ settings.py            settings and serial numbers
+│  ├─ models.py              XL, MK.2
+│  ├─ cora.py                frame encode/decode
+│  ├─ dock.py                the emulated dock and deck
+│  ├─ relay.py, tunnel.py    run the relay in WSL and connect to it
+│  ├─ web.py                 page and WebSocket
+│  ├─ keeper.py              finds the Hub, opens the page and keeps it there
+│  ├─ links.py               keeps profiles linked to apps that update
+│  └─ elgato.py              talks to the Stream Deck app
+├─ relay/relay.py            runs in WSL
+├─ web/                      page on the Hub
+├─ ui/                       page in the HubMods window
+├─ data/                     settings, serials and logs; not in git
+└─ tests/
+```
+
+## 12. Build phases
+
+### Phase 0: prove the two risky parts
+
+**Status, 2026-12-18:** code written. A simulated Elgato app works through WSL, and the page works in a browser at 1024×600. On the real Hub (2nd gen), the free DashCast route opens our plain HTTP page and touches arrive. Stream Deck 8.0.0 accepts HubMods at the WSL address as a Stream Deck XL, and its key pictures (96×96) reach the Hub. Still to be tested: the page staying open for 25 minutes.
+
+**0A. Does app 8.0 accept a device at the WSL address?**
+
+1. Write `cora.py`, a minimal `dock.py` and `relay.py`.
+2. Start the bridge on Windows and the relay in Ubuntu.
+3. **You:** choose **Add Network Device** and enter the WSL IP that HubMods prints.
+4. Pass: the app lists a Stream Deck XL, and key images reach the bridge.
+
+**0B. Does the Hub show our page and pass touches?**
+
+1. Serve a test page with one button and cast it with DashCast.
+2. **You:** tap the button.
+3. Pass: the tap appears in the bridge log, and the page is still open after 25 minutes.
+
+**If 0A fails,** use the section 4 fallbacks. **If 0B fails,** switch to your own Cast app. We do not continue until both pass.
+
+### Phase 1: working deck
+
+- Complete protocol replies, image assembly, ACKs, keepalives, and reconnects.
+- Draw the full grid and send press, hold and release.
+- Unit tests for framing, split and joined TCP packets, multi-page images, and malformed input.
+- **Done when:** a key changed in the app updates on the Hub, and a tapped Hotkey action works on the PC.
+
+### Phase 2: feels like a Stream Deck
+
+- Black background, rounded keys, real spacing, press animation.
+- Multi-touch, long press, and sliding off a key to release it.
+- Brightness follows the app. Small "reconnecting" indicator.
+- **Done when:** tap to action feels instant (target under 150 ms, measured), and folders and pages work.
+
+### Phase 3: stays on the Hub
+
+- Full keeper logic from section 7.
+- **Done when:** it runs overnight, and recovers by itself from a Hub restart, a bridge restart, "Hey Google", and a YouTube cast.
+
+### Phase 4: your profiles
+
+- Set up `Default`, `Discord` and the other profiles with you in the Elgato app.
+- **Done when:** focusing Discord switches the Hub to the Discord keys, and leaving it switches back.
+
+### Phase 5: the HubMods app
+
+**Status, 2026-12-18:** built and tried on the real Hub: window, live preview, layouts, look, Hub search, stop and show, tray icon. Still open: starting with Windows, and from Phase 3 a run of several hours, a Hub restart, and coming back after "Hey Google" or another app (written, but only covered by unit tests).
+
+- **Home:** live preview of the Hub, with connection status for the Elgato app, the relay and the Hub.
+- **Layout:** pick 32 keys, 15 keys or a custom grid up to 8×4, with the preview changing immediately.
+- **Look:** gap, corner radius, background colour.
+- **Hub:** search the network, choose a Hub, show or stop the deck.
+- **Settings:** start with Windows, logs, reset.
+- Tray icon: open, pause, restart, quit.
+- **Done when:** you can do everything without editing a file or opening a terminal.
+
+### Phase 6: first-run setup and starting by itself
+
+The setup wizard takes a new user through:
+
+1. Find the Hub and show a test page on it.
+2. Check the Stream Deck app version, and whether a relay is needed.
+3. Check WSL. If it is missing, show the install command. If it is present, install the relay.
+4. Add the firewall rules. Windows asks the user for administrator approval.
+5. Show the address to type into **Add Network Device**, and confirm when the Elgato app connects.
+
+It also handles WSL's IP changing after a restart. First try to keep it fixed; otherwise detect the change and show the new IP. Re-adding the device should keep its profiles because the serial stays the same. **TEST**
+
+- **Done when:** after a PC restart, the deck appears without any manual step.
+
+### Phase 7: GitHub release
+
+- README with screenshots, setup steps and troubleshooting.
+- MIT licence, third-party notices, and a clear "unofficial" note.
+- Installer built by GitHub Actions and attached to each release.
+- Test the installer on a Windows PC or virtual machine that has never had the project on it.
+- Search the files and git history for personal details before the first push.
+- **Done when:** someone else can go from download to working deck using only the README.
+
+### Phase 8: optional extras
+
+- Stream Deck + layout with dials and touch strip.
+- Dim clock after a period without touches, and a night mode.
+- More than one Hub.
+
+## 13. Risks
+
+| Risk | Likelihood | Response |
+|---|---|---|
+| A later Elgato version also rejects the WSL address | Medium | Relay on another device, or app 7.6.0 |
+| A future Elgato update breaks the emulation | Medium | Turn off automatic updates once it works |
+| A Google update changes touch or timeout behaviour | Low to medium | Fixes are isolated in `receiver.js` and `keeper.py` |
+| WSL IP changes after restart | High | Phase 6 |
+| Setting up WSL puts off some users | High | Wizard; also document the app 7.6.0 and second-device routes |
+| Windows warns about the installer because it is unsigned | High | Explain it in the README; a signing certificate costs money |
+| Elgato or Google objects to the project | Low | No logos or brand names in the project name, "unofficial" note, no Elgato code or files included |
+
+The Hub's own features (clock, photos, weather) stay hidden while the deck is showing. "Hey Google" should still work.
+
+## 14. Sources
+
+- [DeckBridge](https://github.com/lukasMega/DeckBridge) (MIT): dock protocol with the Elgato app, the 7.6.1+ restriction, the WSL relay idea
+- [deck-emulator](https://github.com/netdude78/deck-emulator) (MIT): attached-deck layout checked against real dock captures, model sizes
+- [Haukcode.StreamDeck](https://github.com/HakanL/Haukcode.StreamDeck) (MIT): recording of the Elgato app and a real Network Dock
+- [OpenNetDeck](https://github.com/Yeradon/OpenNetDeck) (MIT/Apache-2.0): second implementation to compare with
+- [hub-spotify-dashboard](https://github.com/drumslave-git/hub-spotify-dashboard) (MIT): Nest Hub keepalive, touch layer fix, recasting
+- [Nest Hub custom dashboard guide](https://fullyautomatedthings.com/guides/nest-hub-custom-dashboard/): touch on a Nest Hub Max with a plain HTTP page
+- [Google Cast registration](https://developers.google.com/cast/docs/registration): fee, test devices, HTTP during development
+- [Google smart display guide](https://developers.google.com/cast/docs/web_receiver/optimize-smart-displays): `touchScreenOptimizedApp`
+- [Elgato Smart Profiles](https://www.elgato.com/us/en/explorer/products/stream-deck/smart-profiles-stream-deck/): switching keys per app
