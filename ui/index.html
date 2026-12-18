@@ -10,6 +10,21 @@
 
 <div class="columns">
   <section class="stage" aria-label="Deck">
+    <div id="guide" class="guide" hidden>
+      <h2>Set up your deck</h2>
+      <ol>
+        <li id="step-app"><div><b>Stream Deck app</b><p></p></div>
+          <button id="get-app" type="button">Get the app</button></li>
+        <li id="step-hub"><div><b>Your Nest Hub</b><p></p></div>
+          <button id="step-search" type="button">Find Hubs</button></li>
+        <li id="step-wsl"><div><b>Linux for Windows (WSL)</b><p></p></div>
+          <button id="install-wsl" type="button">Install</button></li>
+        <li id="step-add"><div><b>Add the deck in Stream Deck</b><p></p></div>
+          <button id="step-copy" type="button">Copy the address</button></li>
+      </ol>
+      <button id="finish" type="button"></button>
+    </div>
+
     <div class="hub">
       <div class="screen"><iframe id="preview" title="What the Hub shows" tabindex="-1"></iframe></div>
     </div>
@@ -28,7 +43,7 @@
     </ul>
 
     <div id="pair" class="note" hidden>
-      <p>The first time, click the device name at the top left of the Stream Deck app, choose <b>Add Network Device</b> and enter:</p>
+      <p>If it does not connect by itself, click the device name at the top left of the Stream Deck app, choose <b>Add Network Device</b> and enter:</p>
       <p><code id="address"></code> <button id="copy" type="button">Copy</button></p>
     </div>
   </section>

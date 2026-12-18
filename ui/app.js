@@ -8,6 +8,7 @@ const PREVIEW = 'http://127.0.0.1:8765/?view';
 
 let api = null;
 let settings = null;
+let firstLook = true;
 let changing = 0; // changes on their way; the state that comes back is older than them
 
 const HUB_TEXT = {
@@ -106,10 +107,61 @@ function renderStatus({ status, problem, autostart }) {
   setLink('app-link', status.app ? 'good' : '', status.app ? 'Connected' : 'Not connected yet. It looks for the deck every 30 seconds.');
   if (status.relay_problem) setLink('relay-link', 'bad', status.relay_problem);
   else setLink('relay-link', status.address ? 'good' : '', status.address ? `Running at ${status.address}` : 'Starting…');
-  $('pair').hidden = status.app || !status.address;
+  $('pair').hidden = status.app || !status.address || !settings.setup_done;
   $('address').textContent = status.address;
   $('autostart').checked = autostart;
   if (status.ready && !$('preview').src) $('preview').src = PREVIEW;
+}
+
+// ---- the guide for the first start
+
+const RUNNING = ['showing', 'other'];
+
+function setStep(id, done, text, button) {
+  const step = $(id);
+  step.classList.toggle('done', done);
+  step.querySelector('p').textContent = text;
+  step.querySelector('button').hidden = !button;
+}
+
+function renderGuide({ status, stream_deck: hasApp }) {
+  const hubDone = Boolean(settings.hub.host) && (RUNNING.includes(status.hub) || !settings.show);
+  const steps = [hasApp, hubDone, Boolean(status.address), status.app];
+  const ready = steps.every(Boolean);
+  if (firstLook && ready && !settings.setup_done) change({ setup_done: true }); // set up before there was a guide
+  firstLook = false;
+  $('guide').hidden = settings.setup_done;
+  if (settings.setup_done) return;
+
+  setStep('step-app', hasApp, hasApp ? 'Installed' : 'Install the free app from Elgato. You do not need a Stream Deck.', !hasApp);
+
+  let hub = HUB_TEXT[status.hub];
+  if (!settings.hub.host) hub = 'Connect it to the same network as this PC, then choose it on the right.';
+  else if (status.hub_slow) hub = 'The Hub cannot load the deck. Allow HubMods in Windows Firewall, for private and public networks.';
+  setStep('step-hub', hubDone, settings.hub.host ? `${settings.hub.name}: ${hub}` : hub, !settings.hub.host);
+
+  let wsl = 'Starting…';
+  if (status.address) wsl = 'Ready';
+  else if (status.wsl_missing) {
+    wsl = 'Stream Deck only accepts decks outside this PC, so HubMods uses this free part of Windows. '
+      + 'A terminal opens. Choose any name and password when it asks, restart the PC, then open HubMods again.';
+  } else if (status.relay_problem) wsl = status.relay_problem;
+  setStep('step-wsl', Boolean(status.address), wsl, status.wsl_missing);
+
+  let add = 'Finish the step above first.';
+  if (status.app) add = 'Connected';
+  else if (status.address) add = `Click the device name at the top left, choose Add Network Device and enter ${status.address}`;
+  setStep('step-add', status.app, add, !status.app && Boolean(status.address));
+
+  $('finish').textContent = ready ? 'Finish' : 'Hide this guide';
+  $('finish').classList.toggle('primary', ready);
+}
+
+async function copyAddress(button) {
+  const label = button.textContent;
+  await navigator.clipboard.writeText($('address').textContent);
+  button.textContent = 'Copied';
+  setTimeout(() => { button.textContent = label; }, 1500);
 }
 
 function fitPreview() {
@@ -140,11 +192,11 @@ function connectControls() {
 
   $('show').addEventListener('click', () => change({ show: !settings.show }));
   $('search').addEventListener('click', search);
-  $('copy').addEventListener('click', async () => {
-    await navigator.clipboard.writeText($('address').textContent);
-    $('copy').textContent = 'Copied';
-    setTimeout(() => { $('copy').textContent = 'Copy'; }, 1500);
-  });
+  for (const id of ['copy', 'step-copy']) $(id).addEventListener('click', () => copyAddress($(id)));
+  $('get-app').addEventListener('click', () => api.get_stream_deck());
+  $('step-search').addEventListener('click', search);
+  $('install-wsl').addEventListener('click', () => api.install_wsl());
+  $('finish').addEventListener('click', () => change({ setup_done: true }));
   $('autostart').addEventListener('change', async () => {
     changing++;
     try { await api.set_autostart($('autostart').checked); } finally { changing--; }
@@ -187,6 +239,7 @@ async function poll() {
       settings = state.settings;
       render();
       renderStatus(state);
+      renderGuide(state);
     }
   } finally {
     setTimeout(poll, 1000);

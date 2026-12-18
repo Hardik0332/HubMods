@@ -32,6 +32,7 @@ DEFAULTS = {
     "background": "#000000",
     "hub": {"host": "", "name": ""},
     "show": True,  # keep the deck on the Hub
+    "setup_done": False,  # whether the first-start guide is finished
     "distro": "",  # WSL distribution for the relay; "" = find one
 }
 
@@ -60,7 +61,7 @@ def _check(name: str, value):
             good = good and all(isinstance(text, str) for text in value.values())
             if good and value["host"]:
                 ipaddress.IPv4Address(value["host"])  # raises ValueError itself
-        case "show":
+        case "show" | "setup_done":
             good = type(value) is bool
         case "distro":
             good = isinstance(value, str)

@@ -12,6 +12,8 @@ import os
 import subprocess
 from pathlib import Path
 
+from . import __version__
+
 PROGRAM = Path(os.environ.get("ProgramFiles", r"C:\Program Files")) / "Elgato/StreamDeck/streamdeck-mcp.exe"
 ANSWER_SECONDS = 15
 
@@ -56,7 +58,7 @@ class Connector:
             creationflags=subprocess.CREATE_NO_WINDOW,
             limit=16 * 1024 * 1024,  # answers are single lines and can hold pictures
         )
-        client = {"name": "hubmods", "version": "0.0.1"}
+        client = {"name": "hubmods", "version": __version__}
         await self._request(
             "initialize", {"protocolVersion": "2025-06-18", "capabilities": {}, "clientInfo": client}
         )

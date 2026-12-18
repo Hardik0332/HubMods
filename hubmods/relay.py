@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import asyncio
 import logging
+import socket
 import subprocess
 from functools import partial
 from pathlib import Path
@@ -19,7 +20,11 @@ RETRY_SECONDS = 10
 
 
 class RelayError(Exception):
-    """With a message for the user."""
+    """With a message for the user. `missing` if installing WSL with Ubuntu helps."""
+
+    def __init__(self, message: str, missing: bool = False) -> None:
+        super().__init__(message)
+        self.missing = missing
 
 
 def _wsl(*arguments: str) -> str:
@@ -28,7 +33,7 @@ def _wsl(*arguments: str) -> str:
             ["wsl.exe", *arguments], capture_output=True, timeout=60, creationflags=subprocess.CREATE_NO_WINDOW
         )
     except FileNotFoundError:
-        raise RelayError("WSL is not installed. Run “wsl --install” in a terminal, then restart the PC.") from None
+        raise RelayError("WSL is not installed.", missing=True) from None
     except subprocess.TimeoutExpired:
         raise RelayError("WSL does not answer. Restarting the PC usually helps.") from None
     # WSL's own messages are UTF-16, what Linux programs print is UTF-8.
@@ -42,24 +47,33 @@ def find_distro(wanted: str) -> str:
     """The distribution to use: `wanted`, or the first one that has Python."""
     if wanted:
         return wanted
-    for name in _wsl("--list", "--quiet").splitlines():
+    try:
+        names = _wsl("--list", "--quiet").splitlines()
+    except RelayError as error:
+        # Windows has a wsl.exe even where WSL is not installed or is empty.
+        log.info("%s", error)
+        raise RelayError("WSL is not installed, or has no Linux system.", missing=True) from None
+    for name in names:
         name = name.strip()
         if not name or name.startswith("docker-desktop"):
             continue
         try:
-            _wsl("-d", name, "--", "sh", "-c", "command -v python3")
+            _wsl("-d", name, "--exec", "sh", "-c", "command -v python3")
             return name
         except RelayError:
             continue
-    raise RelayError("No Linux system with Python was found in WSL. Run “wsl --install Ubuntu” in a terminal.")
+    raise RelayError("WSL has no Linux system with Python.", missing=True)
 
 
 def addresses(distro: str) -> tuple[str, str]:
     """(address of WSL, address of Windows as seen from WSL)"""
-    own = _wsl("-d", distro, "--", "hostname", "-I").split()
-    route = _wsl("-d", distro, "--", "ip", "route", "show", "default").split()
+    own = _wsl("-d", distro, "--exec", "hostname", "-I").split()
+    route = _wsl("-d", distro, "--exec", "ip", "route", "show", "default").split()
     if not own or len(route) < 3:
         raise RelayError("WSL has no network connection.")
+    if own[0] in socket.gethostbyname_ex(socket.gethostname())[2]:
+        # The Stream Deck app refuses a deck at an address of its own PC.
+        raise RelayError("WSL shares the address of this PC. Set networkingMode=NAT in .wslconfig and restart WSL.")
     return own[0], route[2]
 
 
@@ -74,6 +88,7 @@ class Relay:
         self.distro = distro
         self.address = ""  # to add in the Stream Deck app; "" while not running
         self.problem = ""
+        self.missing = False  # whether installing WSL would help
 
     async def run(self) -> None:
         """Runs until cancelled."""
@@ -81,7 +96,7 @@ class Relay:
             try:
                 await self._once()
             except RelayError as error:
-                self.problem = str(error)
+                self.problem, self.missing = str(error), error.missing
                 log.warning("%s", error)
             finally:
                 self.address = ""
@@ -91,7 +106,7 @@ class Relay:
         distro = await asyncio.to_thread(find_distro, self.distro)
         own, windows = await asyncio.to_thread(addresses, distro)
         process = await asyncio.create_subprocess_exec(
-            "wsl.exe", "-d", distro, "--", "python3", _wsl_path(SCRIPT),
+            "wsl.exe", "-d", distro, "--exec", "python3", _wsl_path(SCRIPT),
             windows, str(DOCK_PORT), str(DECK_PORT), str(TUNNEL_PORT),
             stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
             creationflags=subprocess.CREATE_NO_WINDOW,
@@ -106,7 +121,7 @@ class Relay:
                     for door, name in ((b"1", "dock"), (b"2", "deck")):
                         handler = partial(self.dock.serve, name)
                         tunnels.append(asyncio.create_task(keep_tunnel(own, TUNNEL_PORT, door, handler)))
-                    self.address, self.problem = own, ""
+                    self.address, self.problem, self.missing = own, "", False
                     log.info("address for the Stream Deck app: %s", own)
             raise RelayError(f"The relay in WSL stopped: {last or 'no reason given'}")
         finally:

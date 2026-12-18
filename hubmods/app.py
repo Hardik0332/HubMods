@@ -9,6 +9,7 @@ import logging.handlers
 import os
 import sys
 import threading
+import webbrowser
 import winreg
 from pathlib import Path
 
@@ -16,7 +17,7 @@ import pystray
 import webview
 from PIL import Image
 
-from . import keeper
+from . import elgato, keeper
 from .engine import Engine
 from .settings import DATA, WEB_PORT, Settings
 
@@ -82,6 +83,7 @@ class Api:
             "status": engine.status(),
             "problem": self._background.problem,
             "autostart": autostart(),
+            "stream_deck": elgato.PROGRAM.with_name("StreamDeck.exe").exists(),
         }
 
     def change(self, changes: dict) -> str:
@@ -98,6 +100,14 @@ class Api:
 
     def set_autostart(self, wanted: bool) -> None:
         set_autostart(wanted)
+
+    def install_wsl(self) -> None:
+        # Windows asks for permission. The terminal stays open so that the
+        # questions and the result of the installation can be read.
+        ctypes.windll.shell32.ShellExecuteW(None, "runas", "cmd.exe", "/k wsl --install -d Ubuntu", None, 1)
+
+    def get_stream_deck(self) -> None:
+        webbrowser.open("https://www.elgato.com/s/stream-deck-app")
 
     def open_log(self) -> None:
         os.startfile(LOG_FILE)
@@ -126,6 +136,23 @@ def set_autostart(wanted: bool) -> None:
                 winreg.DeleteValue(key, TITLE)
             except FileNotFoundError:
                 pass
+
+
+def _has_webview2() -> bool:
+    """Whether the browser part that draws the window is there. Windows 11 always has it."""
+    client = r"Microsoft\EdgeUpdate\Clients\{F3017226-FE2A-4295-8BDF-00C3A9A7E4C5}"
+    for root, path in (
+        (winreg.HKEY_LOCAL_MACHINE, rf"SOFTWARE\WOW6432Node\{client}"),
+        (winreg.HKEY_LOCAL_MACHINE, rf"SOFTWARE\{client}"),
+        (winreg.HKEY_CURRENT_USER, rf"Software\{client}"),
+    ):
+        try:
+            with winreg.OpenKey(root, path) as key:
+                if winreg.QueryValueEx(key, "pv")[0] not in ("", "0.0.0.0"):
+                    return True
+        except FileNotFoundError:
+            continue
+    return False
 
 
 def _already_running() -> bool:
@@ -161,6 +188,12 @@ def main() -> None:
     if _already_running():
         return
     _set_up_log()
+    if not _has_webview2():
+        log.error("the WebView2 Runtime is missing")
+        text = "HubMods needs the free Microsoft Edge WebView2 Runtime. Open its download page?"
+        if ctypes.windll.user32.MessageBoxW(None, text, TITLE, 0x24) == 6:  # yes/no with a question mark; 6 = yes
+            webbrowser.open("https://developer.microsoft.com/microsoft-edge/webview2/")
+        return
     ctypes.windll.shell32.SetCurrentProcessExplicitAppUserModelID(TITLE)
     background = Background(Settings())
     background.start()

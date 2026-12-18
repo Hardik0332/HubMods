@@ -1,8 +1,8 @@
 .venv/
+.venv-build/
 __pycache__/
 *.pyc
 data/
-logs-*.txt
 docs/local/
 build/
 dist/

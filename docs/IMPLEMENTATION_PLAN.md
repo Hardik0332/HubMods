@@ -245,6 +245,7 @@ HubMods/
 │  ├─ links.py               keeps profiles linked to apps that update
 │  └─ elgato.py              talks to the Stream Deck app
 ├─ relay/relay.py            runs in WSL
+├─ installer/                build.py, PyInstaller and Inno Setup files
 ├─ web/                      page on the Hub
 ├─ ui/                       page in the HubMods window
 ├─ data/                     settings, serials and logs; not in git
@@ -308,30 +309,28 @@ HubMods/
 - Tray icon: open, pause, restart, quit.
 - **Done when:** you can do everything without editing a file or opening a terminal.
 
-### Phase 6: first-run setup and starting by itself
+### Phase 6: first-start guide, installer and starting by itself
 
-The setup wizard takes a new user through:
+**Status, 2026-12-18:** built. Starting with Windows and recovering from sleep work on the development PC. The installer was tested there by installing and removing a copy without administrator rights.
 
-1. Find the Hub and show a test page on it.
-2. Check the Stream Deck app version, and whether a relay is needed.
-3. Check WSL. If it is missing, show the install command. If it is present, install the relay.
-4. Add the firewall rules. Windows asks the user for administrator approval.
-5. Show the address to type into **Add Network Device**, and confirm when the Elgato app connects.
+- The guide in the window has four steps that tick themselves off: Stream Deck app, Nest Hub, WSL, adding the deck. It can start the WSL installation.
+- `installer/build.py` packages the app with PyInstaller and makes `dist/HubMods-Setup-<version>.exe` with Inno Setup.
+- The installer asks for administrator rights to add one firewall rule: HubMods, port 8765, only from the same network. Uninstalling removes it.
+- Settings and serial numbers stay in `%APPDATA%\HubMods` after uninstalling.
 
-It also handles WSL's IP changing after a restart. First try to keep it fixed; otherwise detect the change and show the new IP. Re-adding the device should keep its profiles because the serial stays the same. **TEST**
+Still open:
 
-- **Done when:** after a PC restart, the deck appears without any manual step.
+- A try on a PC that has never had HubMods, WSL or the Stream Deck app.
+- WSL's IP did not change in the one restart tested, but it can. Re-adding the device should keep its profiles because the serial stays the same. **TEST**
+- The installer is not signed, so Windows warns about it.
 
 ### Phase 7: website and download (later)
 
 The source code stays in a private repository. People download only the installer, from a website.
 
-- Installer, tested on a Windows PC or virtual machine that has never had the project on it.
 - Website with screenshots, setup steps, troubleshooting, the download and a clear "unofficial" note.
 - Terms of use for the app: free to use or not, no copying or reselling, no warranty.
-- Licences of the packages in the installer:
-  - Include the licence texts of all packages, and `THIRD_PARTY_NOTICES.md`.
-  - `pystray` (LGPL-3.0) and `zeroconf` (LGPL-2.1 or later, needed by PyChromecast) allow a closed app, but users must be able to replace these two with their own version. Ship them as separate files, or use other packages.
+- Licences: the installer contains the licence text of every package. `pystray` (LGPL-3.0) and `zeroconf` (LGPL-2.1 or later) allow a closed app if users can replace them, so they are shipped as plain files in `_internal`. Name both on the website too, and check this again before selling the app.
 - Python programs can be unpacked, so the installer hides the source code only a little. Keep nothing secret in it.
 - **Done when:** someone else can go from the website to a working deck without help.
 

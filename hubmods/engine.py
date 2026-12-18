@@ -20,6 +20,7 @@ from .web import HubPage
 log = logging.getLogger("hubmods.engine")
 
 POLL_SECONDS = 2
+SLOW_SECONDS = 25  # opening the page normally takes a few seconds
 
 
 def address_towards(host: str) -> str:
@@ -35,6 +36,7 @@ class Engine:
         self.ready = False  # whether the page can be opened
         self.hub_state = "none"  # none, connecting, unreachable, idle, opening, showing, other
         self.hub_app = ""
+        self._opening_since: float | None = None
         self.page = HubPage(settings.model, settings.grid, self._look(), self._key)
         self.page.hub_host = settings["hub"]["host"]
         self.dock = Dock(
@@ -86,7 +88,18 @@ class Engine:
             "app": self.dock.app_connected,
             "address": self.relay.address,
             "relay_problem": self.relay.problem,
+            "wsl_missing": self.relay.missing,
+            "hub_slow": self._hub_slow(),
         }
+
+    def _hub_slow(self) -> bool:
+        """Whether the Hub runs our page but cannot reach us: usually the firewall."""
+        if self.hub_state != "opening":
+            self._opening_since = None
+            return False
+        if self._opening_since is None:
+            self._opening_since = time.monotonic()
+        return time.monotonic() - self._opening_since > SLOW_SECONDS
 
     def _key(self, key: int, down: bool) -> None:
         log.info("key %d %s", key, "down" if down else "up")

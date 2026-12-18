@@ -1,11 +1,14 @@
 import asyncio
 import json
+import subprocess
 import tempfile
 import unittest
 from pathlib import Path
+from unittest import mock
 
 import aiohttp
 
+from hubmods import relay
 from hubmods.keeper import DASHCAST, Plan
 from hubmods.models import MODELS
 from hubmods.settings import DEFAULTS, Settings
@@ -56,6 +59,46 @@ class SettingsTest(unittest.TestCase):
         self.assertRegex(first, r"^ND[A-Z0-9]{12}$")
         self.assertEqual(Settings(self.folder).serial("deck-xl"), first)
         self.assertNotEqual(Settings(self.folder).serial("deck-mk2"), first)
+
+
+class RelayTest(unittest.TestCase):
+    def wsl(self, answers):
+        """Stands in for wsl.exe: {first words of the arguments: (exit code, output)}"""
+
+        def run(command, **_):
+            text = " ".join(command[1:])
+            code, output = next((answer for start, answer in answers.items() if text.startswith(start)), (1, b""))
+            return subprocess.CompletedProcess(command, code, output, b"")
+
+        return mock.patch.object(relay.subprocess, "run", run)
+
+    def test_finds_a_system_with_python(self):
+        names = "docker-desktop\r\nDebian\r\nUbuntu\r\n".encode("utf-16-le")
+        with self.wsl({"--list": (0, names), "-d Ubuntu": (0, b"/usr/bin/python3\n")}):
+            self.assertEqual(relay.find_distro(""), "Ubuntu")
+        self.assertEqual(relay.find_distro("Mine"), "Mine")
+
+    def test_says_when_installing_wsl_helps(self):
+        for answers in ({}, {"--list": (0, b"")}, {"--list": (0, "docker-desktop\r\nDebian\r\n".encode("utf-16-le"))}):
+            with self.wsl(answers), self.assertRaises(relay.RelayError) as caught:
+                relay.find_distro("")
+            self.assertTrue(caught.exception.missing)
+        with mock.patch.object(relay.subprocess, "run", side_effect=FileNotFoundError):
+            with self.assertRaises(relay.RelayError) as caught:
+                relay.find_distro("")
+        self.assertTrue(caught.exception.missing)
+
+    def test_addresses(self):
+        route = (0, b"default via 172.20.0.1 dev eth0 proto kernel \n")
+        good = {"-d U --exec hostname": (0, b"172.20.5.6 fd00::1 \n"), "-d U --exec ip": route}
+        with self.wsl(good):
+            self.assertEqual(relay.addresses("U"), ("172.20.5.6", "172.20.0.1"))
+        with self.wsl(good), mock.patch.object(relay.socket, "gethostbyname_ex", return_value=("", [], ["172.20.5.6"])):
+            with self.assertRaisesRegex(relay.RelayError, "shares the address"):
+                relay.addresses("U")
+        with self.wsl({"-d U --exec hostname": (0, b"\n"), "-d U --exec ip": route}):
+            with self.assertRaisesRegex(relay.RelayError, "no network"):
+                relay.addresses("U")
 
 
 class PlanTest(unittest.TestCase):
