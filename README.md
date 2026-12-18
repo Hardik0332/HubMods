@@ -39,3 +39,5 @@ Closing the window keeps the deck running. Open or quit HubMods from its tray ic
 Settings and logs are in `data`. See the [implementation plan](docs/IMPLEMENTATION_PLAN.md) for how it works, and [third-party notices](THIRD_PARTY_NOTICES.md) for the projects it builds on.
 
 HubMods is an unofficial personal project, not affiliated with Elgato or Google.
+
+© 2026 Hardik Rathod. All rights reserved. This source code is private and may not be used, copied or shared without permission. Parts from other projects stay under their own licences, listed in the third-party notices.

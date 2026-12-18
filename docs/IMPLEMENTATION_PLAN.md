@@ -2,7 +2,7 @@
 
 A Windows app that turns a Google Nest Hub (2nd gen) into a touch Stream Deck. The **official Elgato Stream Deck app** sees the Hub as a real device.
 
-The project is meant to be public on GitHub, so other people must be able to install it without using a terminal.
+The source code is private. Other people will download the app from a website later, so it must install without using a terminal.
 
 Written 2026-12-18. Items marked **TEST** are assumptions that still have to be proved.
 
@@ -113,7 +113,7 @@ Electron or Flutter would mean a second language and a separate process for the 
 | Setup | None | Register the page's address and the Hub's serial number |
 | Plain HTTP page on your LAN | Works on the 2nd gen Hub | Allowed by Google for unpublished apps |
 
-The free route matters for a public project. If it fails, every user would have to register their own Cast app and pay the $5, and the app would need a field for the Cast app ID.
+The free route matters once other people use the app. If it fails, every user would have to register their own Cast app and pay the $5, and the app would need a field for the Cast app ID.
 
 ### Our own bridge, with DeckBridge as reference
 
@@ -322,14 +322,18 @@ It also handles WSL's IP changing after a restart. First try to keep it fixed; o
 
 - **Done when:** after a PC restart, the deck appears without any manual step.
 
-### Phase 7: GitHub release
+### Phase 7: website and download (later)
 
-- README with screenshots, setup steps and troubleshooting.
-- MIT licence, third-party notices, and a clear "unofficial" note.
-- Installer built by GitHub Actions and attached to each release.
-- Test the installer on a Windows PC or virtual machine that has never had the project on it.
-- Search the files and git history for personal details before the first push.
-- **Done when:** someone else can go from download to working deck using only the README.
+The source code stays in a private repository. People download only the installer, from a website.
+
+- Installer, tested on a Windows PC or virtual machine that has never had the project on it.
+- Website with screenshots, setup steps, troubleshooting, the download and a clear "unofficial" note.
+- Terms of use for the app: free to use or not, no copying or reselling, no warranty.
+- Licences of the packages in the installer:
+  - Include the licence texts of all packages, and `THIRD_PARTY_NOTICES.md`.
+  - `pystray` (LGPL-3.0) and `zeroconf` (LGPL-2.1 or later, needed by PyChromecast) allow a closed app, but users must be able to replace these two with their own version. Ship them as separate files, or use other packages.
+- Python programs can be unpacked, so the installer hides the source code only a little. Keep nothing secret in it.
+- **Done when:** someone else can go from the website to a working deck without help.
 
 ### Phase 8: optional extras
 
@@ -346,7 +350,7 @@ It also handles WSL's IP changing after a restart. First try to keep it fixed; o
 | A Google update changes touch or timeout behaviour | Low to medium | Fixes are isolated in `receiver.js` and `keeper.py` |
 | WSL IP changes after restart | High | Phase 6 |
 | Setting up WSL puts off some users | High | Wizard; also document the app 7.6.0 and second-device routes |
-| Windows warns about the installer because it is unsigned | High | Explain it in the README; a signing certificate costs money |
+| Windows warns about the installer because it is unsigned | High | Explain it on the website, or buy a signing certificate |
 | Elgato or Google objects to the project | Low | No logos or brand names in the project name, "unofficial" note, no Elgato code or files included |
 
 The Hub's own features (clock, photos, weather) stay hidden while the deck is showing. "Hey Google" should still work.
