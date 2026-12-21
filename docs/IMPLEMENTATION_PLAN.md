@@ -313,6 +313,8 @@ HubMods/
 
 **Status, 2026-12-18:** built. Starting with Windows and recovering from sleep work on the development PC. The installer was tested there by installing and removing a copy without administrator rights.
 
+**Status, 2026-12-21:** tried on a fresh PC. A new Windows 11 virtual machine with nothing else on it went from the installer to a working deck on the real Hub by following only the guide. That included installing WSL from the guide inside the machine and Stream Deck accepting the deck. To repeat the test: restore the machine to its clean checkpoint, copy in the new installer, and turn off "Show on the Hub" on the development PC first, so the two don't compete for the Hub.
+
 - The guide in the window has four steps that tick themselves off: Stream Deck app, Nest Hub, WSL, adding the deck. It can start the WSL installation.
 - `installer/build.py` packages the app with PyInstaller and makes `dist/HubMods-Setup-<version>.exe` with Inno Setup.
 - The installer asks for administrator rights to add one firewall rule: HubMods, port 8765, only from the same network. Uninstalling removes it.
@@ -320,7 +322,6 @@ HubMods/
 
 Still open:
 
-- A try on a PC that has never had HubMods, WSL or the Stream Deck app.
 - WSL's IP did not change in the one restart tested, but it can. Re-adding the device should keep its profiles because the serial stays the same. **TEST**
 - The installer is not signed, so Windows warns about it.
 
