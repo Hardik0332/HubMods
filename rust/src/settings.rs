@@ -33,6 +33,7 @@ fn defaults() -> Map<String, Value> {
         // touches go back, the quality of the pictures in percent, and whether the deck has a
         // button to switch over.
         "display": {"monitor": "", "touch": true, "quality": 70, "button": false},
+        "button_offered": false, // whether that button was turned on once, or the user decided about it
         "place": null, // where the extra monitor is on the desktop: [left, top], once Windows has placed it
         "screens": [], // allowed browsers: {id, name, key}, where key is the fingerprint of a secret
         "setup_done": false, // whether the first-start guide is finished
@@ -129,7 +130,7 @@ fn check(name: &str, value: &Value) -> bool {
                     parts(each, ["id", "name", "key"]).is_some_and(|texts| texts.iter().all(|text| text.is_string()))
                 })
         }),
-        "show" | "setup_done" => value.is_boolean(),
+        "show" | "setup_done" | "button_offered" => value.is_boolean(),
         "distro" => value.is_string(),
         _ => false,
     }
@@ -175,6 +176,12 @@ impl Settings {
         for (name, value) in changes {
             let value = checked(&name, value)?;
             values.insert(name, value);
+        }
+        if values["display"]["button"] != self.values["display"]["button"] {
+            values.insert("button_offered".into(), true.into()); // decided, so it stays that way
+        } else if values["mode"] != self.values["mode"] && values["button_offered"] == false {
+            // To the display, or away from one that was used before this existed.
+            offer_button(&mut values);
         }
         write(&self.path, &values)?;
         self.values = values;
@@ -245,6 +252,13 @@ impl Settings {
         write(&self.serials, &serials)?;
         Ok(format!("ND{made}"))
     }
+}
+
+/// Who has used the display wants a way back to it from the deck. Only once, so that the user
+/// can turn it off.
+fn offer_button(values: &mut Map<String, Value>) {
+    values["display"]["button"] = true.into();
+    values.insert("button_offered".into(), true.into());
 }
 
 fn read(path: &Path) -> Map<String, Value> {
@@ -357,6 +371,37 @@ mod tests {
         }
         let settings = Settings::load(folder.path());
         assert_eq!((&settings.values()["radius"], settings.values().get("old")), (&json!(20), None));
+    }
+
+    #[test]
+    fn the_first_use_of_the_display_brings_the_button_once() {
+        let folder = tempfile::tempdir().unwrap();
+        let mut settings = Settings::load(folder.path());
+        settings.update(changes(json!({"gap": 5}))).unwrap();
+        assert!(!settings.display().button); // who only uses the deck never sees it
+        settings.update(changes(json!({"mode": "display"}))).unwrap();
+        assert!(settings.display().button && Settings::load(folder.path()).display().button);
+        let without = json!({"display": {"monitor": "", "touch": true, "quality": 70, "button": false}});
+        settings.update(changes(without.clone())).unwrap();
+        settings.update(changes(json!({"mode": "deck"}))).unwrap();
+        settings.update(changes(json!({"mode": "display"}))).unwrap();
+        assert!(!settings.display().button); // the user turned it off
+        // On the display since a version that did not know this.
+        let folder = tempfile::tempdir().unwrap();
+        let old = json!({"mode": "display", "display": {"monitor": "", "touch": true, "quality": 70, "button": false}});
+        fs::write(folder.path().join("settings.json"), old.to_string()).unwrap();
+        let mut settings = Settings::load(folder.path());
+        settings.update(changes(json!({"mode": "deck"}))).unwrap();
+        assert!(settings.display().button);
+        // Decided before the display was used for the first time.
+        let folder = tempfile::tempdir().unwrap();
+        let mut settings = Settings::load(folder.path());
+        let mut with = without.clone();
+        with["display"]["button"] = true.into();
+        settings.update(changes(with)).unwrap();
+        settings.update(changes(without)).unwrap();
+        settings.update(changes(json!({"mode": "display"}))).unwrap();
+        assert!(!settings.display().button);
     }
 
     #[test]

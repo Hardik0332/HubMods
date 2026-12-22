@@ -24,7 +24,7 @@ use crate::profiles::AppProfiles;
 use crate::relay::{Ports, Relay};
 use crate::screens::Screens;
 use crate::settings::{Settings, WEB_PORT};
-use crate::stream::{self, Desktop, ScreenStream};
+use crate::stream::{self, Desktop, Extra, ScreenStream, Windows};
 
 pub struct Engine {
     settings: Arc<Mutex<Settings>>,
@@ -51,6 +51,15 @@ fn object(value: Value) -> Map<String, Value> {
 impl Engine {
     /// Fails if the made-up serial numbers cannot be saved.
     pub fn new(settings: Settings, ports: Ports) -> Result<Self, String> {
+        Self::with(settings, ports, || (Desktop::default(), extra::Monitor))
+    }
+
+    /// With another Windows, for tests.
+    pub fn with<W: Windows, E: Extra>(
+        settings: Settings,
+        ports: Ports,
+        windows: impl FnOnce() -> (W, E) + Send + 'static,
+    ) -> Result<Self, String> {
         let model = settings.model();
         let (events, from_dock) = unbounded_channel();
         let (actions, from_page) = unbounded_channel();
@@ -78,7 +87,7 @@ impl Engine {
         let (stream, screen_thread) = ScreenStream::start(
             choice,
             place,
-            || (Desktop::default(), extra::Monitor),
+            windows,
             move |(left, top)| save_place(json!({"place": [left, top]})),
             stream::Pace::default(),
         );
