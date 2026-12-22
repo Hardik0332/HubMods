@@ -1,6 +1,6 @@
 # Which screens can show the deck
 
-As of version 0.1.9, 2026-12-22. Only the Nest Hub (2nd gen) was tested on the real device, because it is the only one at hand. Everything else is based on research and on trying the page at the device's screen size in a desktop browser. **Say so on the website until somebody confirms a device.**
+As of version 0.1.9, 2026-12-22. Of the smart displays, only the Nest Hub (2nd gen) was tested on the real device, because it is the only one at hand. Everything else is based on research and on trying the page at the device's screen size in a desktop browser. **Say so on the website until somebody confirms a device.**
 
 There are two ways to show the deck:
 
@@ -16,6 +16,7 @@ There are two ways to show the deck:
 | Lenovo Smart Display 7 and 10, JBL Link View, LG ThinQ | 7" to 10" | Cast | Unknown. Old devices that get no updates |
 | Echo Show 5, 8, 10, 15, 21 | 5.5" to 21" | Browser | Expected. See the limits below |
 | Echo Show 8 and 11 of 2025 (Vega OS) | 8", 11" | Browser | Uncertain. Their browser is new and reported to do less |
+| Chrome on a Windows PC | any | Browser | **Tested** with 0.1.9: number, permission, keys |
 | Fire tablets, iPads, Android tablets, phones | any | Browser | Expected. Turn off the automatic screen lock |
 | Echo Show models without a browser, Echo Spot, Echo Hub | | | Unknown |
 | TVs with Google Cast | any | Cast | Shows the deck, but has no touch screen |
