@@ -37,10 +37,12 @@ class HubPage:
         self.grid = grid
         self.look = look
         self.on_key = on_key
+        self.on_touch: Callable[[], None] = lambda: None
         self.hub_host = ""
         self.images: dict[int, bytes] = {}
         self.brightness = 100
         self.app_connected = False
+        self.clock: str | None = None  # the time to show instead of the deck
         self._pages: dict[web.WebSocketResponse, _Page] = {}
         self._runner: web.AppRunner | None = None
         self._build = ""
@@ -118,6 +120,11 @@ class HubPage:
         self.app_connected = connected
         self._send({"t": "status", "app": connected})
 
+    def set_clock(self, text: str | None) -> None:
+        if text != self.clock:
+            self.clock = text
+            self._send({"t": "clock", "text": text})
+
     # ---- to and from the page
 
     def _visible(self, key: int) -> bool:
@@ -168,6 +175,7 @@ class HubPage:
             self._layout(),
             {"t": "brightness", "v": self.brightness},
             {"t": "status", "app": self.app_connected},
+            {"t": "clock", "text": self.clock},
             *self._visible_images(),
         ):
             page.queue.put_nowait(message)
@@ -210,11 +218,17 @@ class HubPage:
                 if type(key) is not int or type(down) is not bool or not self._visible(key):
                     return
                 if down:
+                    asleep = self.clock is not None
+                    self.on_touch()
+                    if asleep:  # the clock came up under the finger: only wake
+                        return
                     page.held.add(key)
                     self.on_key(key, True)
                 elif key in page.held:
                     page.held.discard(key)
                     self._release(key)
+            case "wake":
+                self.on_touch()
             case "beat":
                 hidden = message.get("visible") == "hidden"
                 if hidden != (page.hidden_since is not None):

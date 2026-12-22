@@ -9,7 +9,7 @@ import time
 
 from pychromecast.error import PyChromecastError
 
-from . import keeper, links
+from . import clock, keeper, links
 from .dock import Dock
 from .elgato import Connector
 from .keeper import DASHCAST, IDLE_APPS, Hub, Lost, Plan
@@ -39,6 +39,8 @@ class Engine:
         self._opening_since: float | None = None
         self.page = HubPage(settings.model, settings.grid, self._look(), self._key)
         self.page.hub_host = settings["hub"]["host"]
+        self.page.on_touch = self._touched
+        self._idle = clock.Idle(time.monotonic())
         self.dock = Dock(
             settings.model,
             deck_serial=self._deck_serial(),
@@ -61,6 +63,7 @@ class Engine:
             async with asyncio.TaskGroup() as parts:
                 parts.create_task(self.relay.run())
                 parts.create_task(self._keep_on_hub())
+                parts.create_task(self._keep_clock())
                 parts.create_task(links.watch(connector, lambda: self.dock.deck_serial))
         finally:
             await connector.close()
@@ -76,6 +79,8 @@ class Engine:
             await self.dock.change_model(self.settings.model, self._deck_serial())
         if changes.keys() & {"gap", "radius", "background"}:
             self.page.set_look(self._look())
+        if "clock" in changes:
+            self._touched()  # starts the waiting time anew
         if changes.keys() & {"hub", "show"}:
             self.page.hub_host = self.settings["hub"]["host"]
             self._hub_changed.set()
@@ -110,6 +115,19 @@ class Engine:
 
     def _deck_serial(self) -> str:
         return self.settings.serial(f"deck-{self.settings.model.id}")
+
+    # ---- the clock
+
+    def _touched(self) -> None:
+        self._idle.touch(time.monotonic())
+        self.page.set_clock(None)
+
+    async def _keep_clock(self) -> None:
+        while True:
+            here = time.localtime()
+            wanted = self._idle.wants_clock(time.monotonic(), here.tm_hour * 60 + here.tm_min, self.settings["clock"])
+            self.page.set_clock(clock.time_text() if wanted else None)
+            await asyncio.sleep(1)
 
     # ---- the Hub
 

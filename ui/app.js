@@ -21,6 +21,8 @@ const HUB_TEXT = {
   other: 'Shows something else. The deck comes back when that ends.',
 };
 
+const CLOCK_AFTER = [1, 2, 5, 10, 15, 30, 60]; // minutes
+
 const LAYOUT_HINT = {
   xl: '',
   mk2: 'Stream Deck treats this as another device, with profiles of its own.',
@@ -83,6 +85,14 @@ function render() {
   for (const [name, unit] of [['gap', ' px'], ['radius', '%'], ['background', '']]) {
     $(name).value = settings[name];
     $(name).parentElement.querySelector('output').textContent = settings[name] + unit;
+  }
+  $('clock-when').value = settings.clock.when;
+  $('clock-more').hidden = settings.clock.when === 'never';
+  for (const row of document.querySelectorAll('.night')) row.hidden = settings.clock.when !== 'night';
+  $('clock-after').value = settings.clock.after;
+  for (const end of ['from', 'to']) {
+    // Not while typing: half a time would be replaced under the fingers.
+    if (document.activeElement !== $(`clock-${end}`)) $(`clock-${end}`).value = settings.clock[end];
   }
   $('hub-name').textContent = settings.hub.name || settings.hub.host || 'No Hub chosen';
   $('show').hidden = !settings.hub.host;
@@ -190,6 +200,16 @@ function connectControls() {
 
   for (const name of ['gap', 'radius']) $(name).addEventListener('input', () => changeSoon(name, $(name).valueAsNumber));
   $('background').addEventListener('input', () => changeSoon('background', $('background').value));
+
+  $('clock-after').append(...CLOCK_AFTER.map((minutes) => new Option(minutes === 1 ? '1 minute' : `${minutes} minutes`, minutes)));
+  const changeClock = (part) => change({ clock: { ...settings.clock, ...part } });
+  $('clock-when').addEventListener('change', () => changeClock({ when: $('clock-when').value }));
+  $('clock-after').addEventListener('change', () => changeClock({ after: Number($('clock-after').value) }));
+  for (const end of ['from', 'to']) {
+    const input = $(`clock-${end}`);
+    input.addEventListener('change', () => { if (input.value) changeClock({ [end]: input.value }); });
+    input.addEventListener('blur', () => { input.value = settings.clock[end]; });
+  }
 
   $('show').addEventListener('click', () => change({ show: !settings.show }));
   $('search').addEventListener('click', search);

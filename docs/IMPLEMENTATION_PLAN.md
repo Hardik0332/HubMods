@@ -195,6 +195,8 @@ Opening the page plays the Hub's normal cast chime, so recasts are limited to on
 | → page | `{"t":"look","gap":12,"radius":14,"background":"#000000"}` | Spacing, corners and background |
 | → page | `{"t":"brightness","v":80}` | Dim the page to match the app's slider |
 | → page | `{"t":"status","app":true}` | Whether the Elgato app is connected |
+| → page | `{"t":"clock","text":"23:15"}` | Cover the deck with a dim clock, or show the deck again (`null`) |
+| → bridge | `{"t":"wake"}` | The clock was touched |
 | → bridge | `{"t":"key","k":5,"down":true}` | Touch or release |
 | → bridge | `{"t":"beat","visible":true}` | Heartbeat every 15 s |
 
@@ -345,7 +347,7 @@ The source code stays in a private repository. People download only the installe
 ### Phase 8: optional extras
 
 - Stream Deck + layout with dials and touch strip.
-- Dim clock after a period without touches, and a night mode.
+- Done 2026-12-22: a dim clock after a time without touches, at night or at any time of day (`hubmods/clock.py`). Off until it is turned on. The PC decides and sends the time as text, so the Hub needs no clock setting of its own. The page can only draw dark: it cannot turn down the light of the screen.
 - More than one Hub.
 
 ## 13. Risks

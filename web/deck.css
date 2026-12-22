@@ -51,5 +51,24 @@ html, body {
 }
 #status:empty { display: none; }
 
+/* Covers the deck, so a touch in the dark presses no key. Dim and warm, because
+   the page cannot turn down the light of the screen itself. */
+#clock {
+  position: fixed;
+  inset: 0;
+  display: grid;
+  place-content: center;
+  background: #000;
+  color: #6e5d4b;
+  font-size: 18vw;
+  font-weight: 300;
+  line-height: 1;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+  visibility: hidden;
+  opacity: 0;
+}
+#clock.on { visibility: visible; opacity: 1; transition: opacity 2s; }
+
 /* The Cast system puts an invisible layer over the page that swallows touches. */
 touch-controls { display: none !important; pointer-events: none !important; }

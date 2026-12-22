@@ -3,6 +3,7 @@
 
 const grid = document.getElementById('grid');
 const statusLine = document.getElementById('status');
+const clock = document.getElementById('clock');
 const startedAt = Date.now();
 // Only looks, for the preview in the HubMods window.
 const viewOnly = new URLSearchParams(location.search).has('view');
@@ -62,6 +63,20 @@ function setImage(image, blob) {
   if (old) URL.revokeObjectURL(old);
 }
 
+function showClock(text) {
+  clock.classList.toggle('on', text !== null);
+  if (text !== null) clock.textContent = text;
+}
+
+// The first touch only brings the deck back. It cannot also press a key, because
+// a key reacts only to a touch that starts on it.
+clock.addEventListener('pointerdown', (event) => {
+  if (viewOnly) return;
+  event.preventDefault();
+  send({ t: 'wake' });
+  showClock(null);
+});
+
 function receive(message) {
   switch (message.t) {
     case 'build':
@@ -81,6 +96,7 @@ function receive(message) {
       // Never fully black: a black screen would look like a fault.
       grid.style.opacity = Math.max(0.1, message.v / 100);
       break;
+    case 'clock': showClock(message.text); break;
     case 'status': statusLine.textContent = message.app ? '' : 'Waiting for the Stream Deck app'; break;
   }
 }
@@ -99,6 +115,7 @@ function connect() {
     lostAt = lostAt || Date.now();
     keys.forEach(({ element }) => element.classList.remove('down'));
     statusLine.textContent = 'Reconnecting…';
+    clock.textContent = ''; // stay dark, but show no time that has stopped
     // The PC is off: give the screen back to the Hub's own clock.
     if (Date.now() - lostAt > 60000 && window.closeReceiver) window.closeReceiver();
     else setTimeout(connect, 2000);

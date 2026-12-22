@@ -71,6 +71,21 @@
     </fieldset>
 
     <fieldset>
+      <legend>Clock</legend>
+      <label class="row">Show<select id="clock-when">
+        <option value="never">Never</option>
+        <option value="night">At night</option>
+        <option value="always">Any time</option>
+      </select></label>
+      <div id="clock-more">
+        <label class="row">After<select id="clock-after"></select></label>
+        <label class="row night">From<input id="clock-from" type="time" required></label>
+        <label class="row night">Until<input id="clock-to" type="time" required></label>
+      </div>
+      <p class="hint">When nobody touches the deck, the Hub shows a dim clock. The first touch brings the deck back without pressing a key.</p>
+    </fieldset>
+
+    <fieldset>
       <legend>Hub</legend>
       <div id="hubs" role="group" aria-label="Hubs found"></div>
       <button id="search" type="button">Find Hubs</button>

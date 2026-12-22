@@ -9,6 +9,7 @@ from unittest import mock
 import aiohttp
 
 from hubmods import relay
+from hubmods.clock import Idle, is_between, time_text
 from hubmods.engine import Engine
 from hubmods.keeper import DASHCAST, Hub, Lost, Plan
 from hubmods.models import MODELS
@@ -16,6 +17,7 @@ from hubmods.settings import DEFAULTS, Settings
 from hubmods.web import HubPage
 
 CLOCK = "E8C28D3C"
+NIGHT = {"when": "night", "after": 5, "from": "23:00", "to": "07:00"}
 HUB, OTHER = "3083479e-0000-4000-8000-000000000001", "3083479e-0000-4000-8000-000000000002"
 
 
@@ -42,7 +44,8 @@ class SettingsTest(unittest.TestCase):
             {"custom": [1]}, {"gap": "12"}, {"gap": 41}, {"radius": -1}, {"background": "red"},
             {"background": "#00000g"}, {"hub": {"host": "evil.example", "name": ""}}, {"hub": {"host": "10.0.0.5"}},
             {"hub": {"host": "10.0.0.5", "name": "", "id": "mine"}},
-            {"show": 1}, {"unknown": 1}, {"gap": 5, "radius": 99},
+            {"show": 1}, {"unknown": 1}, {"gap": 5, "radius": 99}, {"clock": NIGHT | {"when": "noon"}},
+            {"clock": NIGHT | {"after": 0}}, {"clock": NIGHT | {"from": "24:00"}}, {"clock": {"when": "night"}},
         ):  # fmt: skip
             with self.assertRaises(ValueError, msg=wrong):
                 settings.update(wrong)
@@ -250,6 +253,30 @@ class MovedHubTest(unittest.IsolatedAsyncioTestCase):
         self.assertEqual((saved["host"], opened), ("127.0.0.3", {"127.0.0.2": 0, "127.0.0.3": 1}))
 
 
+class ClockTest(unittest.TestCase):
+    def test_hours(self):
+        at = lambda text: int(text[:2]) * 60 + int(text[3:])  # noqa: E731
+        for now, start, end, inside in (
+            ("23:00", "23:00", "07:00", True), ("06:59", "23:00", "07:00", True), ("07:00", "23:00", "07:00", False),
+            ("12:00", "23:00", "07:00", False), ("13:00", "13:00", "14:30", True), ("14:30", "13:00", "14:30", False),
+            ("00:00", "13:00", "14:30", False), ("12:00", "08:00", "08:00", True),
+        ):  # fmt: skip
+            self.assertEqual(is_between(at(now), start, end), inside, (now, start, end))
+
+    def test_waits_for_the_last_touch(self):
+        idle, midnight, noon = Idle(1000), 0, 720
+        self.assertFalse(idle.wants_clock(1299, midnight, NIGHT))
+        self.assertTrue(idle.wants_clock(1300, midnight, NIGHT))
+        self.assertFalse(idle.wants_clock(1300, noon, NIGHT))
+        self.assertTrue(idle.wants_clock(1300, noon, NIGHT | {"when": "always"}))
+        self.assertFalse(idle.wants_clock(99999, midnight, NIGHT | {"when": "never"}))
+        idle.touch(1300)
+        self.assertFalse(idle.wants_clock(1599, midnight, NIGHT))
+
+    def test_time_has_no_seconds(self):
+        self.assertRegex(time_text(), r"\d{1,2}\D\d\d(\D*)$")
+
+
 class PageTest(unittest.IsolatedAsyncioTestCase):
     async def asyncSetUp(self):
         self.pressed = []
@@ -295,6 +322,30 @@ class PageTest(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(self.pressed[0], (9, True))
         await asyncio.sleep(0.05)
         self.assertEqual(self.pressed, [(9, True), (9, False)])  # released when the page went away
+
+    async def test_a_touch_on_the_clock_presses_nothing(self):
+        touches = []
+
+        def touched():
+            touches.append(self.page.clock)
+            self.page.set_clock(None)
+
+        self.page.on_touch = touched
+        async with self.http.ws_connect(self.url + "/ws") as socket:
+            self.assertIsNone((await self.read(socket))[0]["clock"]["text"])
+            self.page.set_clock("23:15")
+            self.assertEqual((await self.read(socket))[0]["clock"]["text"], "23:15")
+            await socket.send_json({"t": "wake"})
+            self.assertIsNone((await self.read(socket))[0]["clock"]["text"])
+            self.page.set_clock("23:16")  # comes up while a finger is on its way to a key
+            for down in (True, False):
+                await socket.send_json({"t": "key", "k": 3, "down": down})
+            await self.read(socket)
+            self.assertEqual((touches, self.pressed), (["23:15", "23:16"], []))
+            for down in (True, False):
+                await socket.send_json({"t": "key", "k": 3, "down": down})
+            await self.read(socket)
+        self.assertEqual(self.pressed, [(3, True), (3, False)])
 
     async def test_changing_the_deck_drops_its_pictures(self):
         self.page.image(0, b"xl")

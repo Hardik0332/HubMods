@@ -31,6 +31,9 @@ DEFAULTS = {
     "gap": 12,  # pixels between keys on the Hub
     "radius": 14,  # percent
     "background": "#000000",
+    # The dim clock: never, night (between the two times) or always, after so many
+    # minutes without a touch.
+    "clock": {"when": "never", "after": 5, "from": "23:00", "to": "07:00"},
     "hub": {"host": "", "name": "", "id": ""},  # the id stays when the address changes
     "show": True,  # keep the deck on the Hub
     "setup_done": False,  # whether the first-start guide is finished
@@ -40,6 +43,10 @@ DEFAULTS = {
 
 def _whole(value, low: int, high: int) -> bool:
     return type(value) is int and low <= value <= high
+
+
+def _is_time(value) -> bool:
+    return isinstance(value, str) and re.fullmatch(r"([01][0-9]|2[0-3]):[0-5][0-9]", value) is not None
 
 
 def _check(name: str, value):
@@ -57,6 +64,10 @@ def _check(name: str, value):
             good = _whole(value, 0, 50)
         case "background":
             good = isinstance(value, str) and re.fullmatch(r"#[0-9a-fA-F]{6}", value)
+        case "clock":
+            good = isinstance(value, dict) and set(value) == {"when", "after", "from", "to"}
+            good = good and value["when"] in ("never", "night", "always") and _whole(value["after"], 1, 240)
+            good = good and all(_is_time(value[end]) for end in ("from", "to"))
         case "hub":
             if isinstance(value, dict):
                 value = {"id": ""} | value  # versions up to 0.1.2 did not save it
