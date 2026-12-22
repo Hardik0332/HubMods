@@ -352,6 +352,7 @@ The source code stays in a private repository. People download only the installe
 
 - Done 2026-12-22: a layout with 8 keys, touch strip and 4 dials, which Stream Deck 8.0.0 accepts as a Stream Deck +. Tried with the real app: turning a dial, pressing one, and swiping the strip to turn the page. The app closes the connection right after the firmware question if the answer is an old version, so each model has its own (`hubmods/models.py`).
 - Done 2026-12-22: a dim clock after a time without touches, at night or at any time of day (`hubmods/clock.py`). Off until it is turned on. The PC decides and sends the time as text, so the Hub needs no clock setting of its own. The page can only draw dark: it cannot turn down the light of the screen.
+- The Neo and the + XL as further layouts, then app keys for every layout. All models were compared in [STREAM_DECK_MODELS.md](STREAM_DECK_MODELS.md).
 - More than one Hub.
 
 ## 13. Risks
