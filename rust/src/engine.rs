@@ -11,10 +11,14 @@ use tokio::sync::mpsc::{UnboundedReceiver, unbounded_channel};
 use tokio::time::interval;
 use tokio_util::sync::CancellationToken;
 
+use crate::app_keys::APPS;
 use crate::clock::{Idle, minute_of_day, time_text};
 use crate::dock::{Dock, Event};
+use crate::elgato::Connector;
 use crate::keeper::{self, HomeNetwork, Keeper};
+use crate::links;
 use crate::page::{Action, HubPage};
+use crate::profiles::AppProfiles;
 use crate::relay::{Ports, Relay};
 use crate::screens::Screens;
 use crate::settings::{Settings, WEB_PORT};
@@ -26,6 +30,7 @@ pub struct Engine {
     pub page: HubPage,
     pub relay: Relay,
     pub keeper: Keeper,
+    connector: Connector,
     stream: ScreenStream,
     screen_thread: Mutex<Option<JoinHandle<()>>>,
     idle: Mutex<Idle>,
@@ -76,6 +81,7 @@ impl Engine {
         page.set_stream(stream.clone());
         let engine = Self {
             keeper: Keeper::new(settings.clone(), page.clone(), keeper::Pace::default()),
+            connector: Connector::default(),
             settings,
             dock,
             page,
@@ -106,8 +112,14 @@ impl Engine {
             self.keep_clock(),
             self.show_deck(from_dock),
             self.follow_page(from_page),
+            links::watch(&self.connector, || self.dock.serials().1, || Some(links::front_program()), links::POLL,),
         );
         Ok(())
+    }
+
+    /// Makes keys for apps in Stream Deck.
+    pub fn app_profiles(&self) -> AppProfiles<'_, Connector> {
+        AppProfiles::new(&self.connector, self.dock.serials().1, &APPS)
     }
 
     /// Ends the thread of the pictures. The rest ends with `run`.

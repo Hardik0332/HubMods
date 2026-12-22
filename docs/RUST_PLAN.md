@@ -30,7 +30,7 @@ The Hub needs 12 to 17 ms to draw a picture. That does not change.
 3. **Page server and stream.** HTTP, WebSocket, allowed screens, sending pictures, settings, clock. **Done on 2026-12-22**, see below.
 4. **The Nest Hub.** Finding it, opening the page and keeping it open (Google Cast). **Written on 2026-12-22**, see below.
 5. **Relay.** The part inside WSL as one Linux program, so that it needs no Python there either. **Written on 2026-12-22**, see below.
-6. **Stream Deck connection.** Links, app keys, profiles.
+6. **Stream Deck connection.** Links, app keys, profiles. **Done on 2026-12-22**, see below.
 7. **Window and tray.** The same pages in WebView2, which is closed when the window is hidden. The extra monitor, start with Windows.
 8. **Installer.** Test in the virtual machine, then on the user's PC. Then the Python version goes.
 
@@ -91,4 +91,12 @@ On the development PC (NVIDIA RTX 4060 Ti), `cargo run --release --example measu
 - A copy of the 2560 × 1440 screen: 31 pictures a second on the Hub, 12 ms each (Python: 22). The program used 101 MB and 15 % of one core meanwhile, most of the memory for the graphics card.
 - In a second round the Hub reached 39 and 42 pictures a second, 14 to 15 ms each. That keeps it busy about 60 % of the time.
 - The buttons on the Hub that switch between deck and display worked each time. When the Hub closed the page, it was opened again 10 seconds later and was back after 12.
-- **Still to confirm by the user:** how touches feel while a screen is shown at this speed, and the keys following the app.
+- The user says that touches feel good while a screen is shown at this speed, so there is no limit.
+- **Still to confirm by the user:** the keys following the app.
+
+## Step 6, checked
+
+- All tests of the links and the profiles are moved to Rust and pass, with a stand-in for the Stream Deck app.
+- The tables of keys were taken over by a script. `tools/compare_profiles.py`: all 306 pages for 13 apps on five decks are the same as from the Python version, and so are the programs found on this PC. The 166 key pictures differ by 0.6 of 255 in the middle, at most 3.7, which nobody can see.
+- The real Stream Deck app answers through its connector within 0.2 s, and both versions say the same about the 13 apps.
+- **TEST with the real Stream Deck app:** making a profile. That changes the user's own profiles, so it waits for the window in step 7, where the user can choose an app.

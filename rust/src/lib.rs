@@ -2,19 +2,24 @@
 //!
 //! This is the Rust version, in the making. See docs/RUST_PLAN.md.
 
+pub mod app_keys;
 pub mod card;
 pub mod cast;
 pub mod clock;
 pub mod cora;
 pub mod display;
 pub mod dock;
+pub mod elgato;
 pub mod engine;
 pub mod find;
 pub mod grab;
 pub mod keeper;
+pub mod key_icons;
+pub mod links;
 pub mod models;
 pub mod page;
 pub mod picture;
+pub mod profiles;
 pub mod relay;
 pub mod screens;
 pub mod secrets;
