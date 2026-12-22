@@ -365,7 +365,23 @@ The source code stays in a private repository. People download only the installe
 Windows lists a screen only if a display driver reports one, so this has two parts:
 
 1. **Picture and touch.** HubMods grabs a Windows screen, sends it to the page as JPEG pictures and turns touches into Windows touch input. This works without a driver for a screen that exists, which is "duplicate". Measured on the development PC: 1024 × 600 takes 9 ms to grab and 2 ms to pack, about 38 KB. Shrinking the whole 2560 × 1440 screen takes 26 ms. Only the part that changed is sent, in whole blocks of 16 pixels, or its edges leave traces. When nothing moves, it is sent once more in high quality. A page confirms each picture, so a slow display gets fewer pictures but no old ones. Shrinking the big screen takes most of the time on the PC, so a virtual screen of the Hub's own size may be faster (not measured).
-2. **A virtual screen.** [Virtual Display Driver](https://github.com/VirtualDrivers/Virtual-Display-Driver) (MIT, signed, 184 KB, maintained) adds a monitor that Windows treats as real, with a size of our choice. Then Windows itself offers extend and duplicate. Installing it needs administrator rights once. Try it in the virtual machine first, and remove it with HubMods.
+2. **A virtual screen.** [Virtual Display Driver](https://github.com/VirtualDrivers/Virtual-Display-Driver) (MIT, signed, 184 KB, maintained) adds a monitor that Windows treats as real, with a size of our choice. Then Windows itself offers extend and duplicate. Installing it needs administrator rights once. Remove it with HubMods.
+
+   **Tried in the virtual machine on 2026-12-22** (driver 26.12.3, code in `hubmods/virtual.py`, not part of the app yet):
+
+   | Step | Result |
+   |---|---|
+   | Install | Works, no restart needed. Windows asks once whether to trust SignPath Foundation, the publisher |
+   | In Windows' display settings | A second monitor with 1024 × 600, "Extend these displays" |
+   | Other sizes | 1280 × 800 works; 1280 × 720 and 1920 × 1080 are offered |
+   | On and off without administrator rights | Works at once, by attaching it to the desktop or detaching it |
+   | Grabbing its picture | Works. Speed not meaningful there, as the machine has no graphics card |
+   | Duplicate by Windows | Fails with error 31, also with a size both monitors have. Cause unknown, perhaps the virtual machine's own graphics. **TEST** on a real PC. HubMods can copy a screen itself in any case |
+   | Remove | Works, no restart. Device, driver, files and registry entries are gone. The trust in the publisher stays, so HubMods has to remove it if it was not there before |
+
+   - Windows gives the screen another number when the driver restarts (`DISPLAY2` became `DISPLAY3`), so the settings must not remember its name.
+   - The driver takes commands from every program through a pipe, and its command for the number of screens looks faulty in the source. HubMods does not use the pipe.
+   - A remote desktop session hides the screen.
 
 The window has the tabs **Deck** and **Display**. The screen has a button back to the deck, and on request the deck has one to the display.
 
