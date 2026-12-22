@@ -32,7 +32,7 @@ The Hub needs 12 to 17 ms to draw a picture. That does not change.
 5. **Relay.** The part inside WSL as one Linux program, so that it needs no Python there either. **Written on 2026-12-22**, see below.
 6. **Stream Deck connection.** Links, app keys, profiles. **Done on 2026-12-22**, see below.
 7. **Window and tray.** The same pages in WebView2, which is closed when the window is hidden. The extra monitor, start with Windows. **Written on 2026-12-22**, see below.
-8. **Installer.** Test in the virtual machine, then on the user's PC. Then the Python version goes.
+8. **Installer.** Test in the virtual machine, then on the user's PC. **Passed in the virtual machine on 2026-12-22**, see below. Then the Python version goes.
 
 ## Step 1, measured
 
@@ -118,5 +118,21 @@ Next to the installed version, with a copy of the settings and ports of its own:
 - Closing the window ends its browser. A second start brings the window back. `HubMods.exe --quit` ends a running HubMods in 0.05 to 0.3 s, and nothing stays in WSL.
 - The extra monitor, with the driver that is installed on the development PC: it came at its remembered place when a stand-in for a display connected, with the first picture after 0.4 s, and was gone after quitting.
 - `--data <folder>` starts it with settings, ports and a name of its own, for tests next to an installed HubMods.
-- **TEST by the user:** the tray icon and its menu, the window, and the extra monitor on the Nest Hub.
-- **TEST in the virtual machine (step 8):** adding and removing the driver from Rust.
+- The user tried it with the real settings and says that it works. The log shows the window closed and opened three times, and the extra monitor on the Nest Hub at 33 to 35 pictures a second. The settings were unchanged.
+
+## Step 8, checked
+
+`python installer/build_rust.py` makes `HubMods-Setup-0.4.0.exe`: 4 MB (the Python version: 19 MB), with the licences of 161 packages. Microsoft's C++ library is part of the program.
+
+In the virtual machine:
+
+| | Result |
+|---|---|
+| Update from 0.3.0 | The old Python part is gone, the settings and the serial number of the deck stay |
+| Update while HubMods runs | It quits by itself. Versions up to 0.3.0 have to be closed by the user, as before |
+| The relay | Runs in the machine's own Linux |
+| Adding the extra monitor | Works, only administrators may change the driver's folder, and a second time is refused |
+| Showing it | Comes with a display, goes 20 seconds after it, and is put away at the next start after a crash |
+| Uninstalling | No device, driver, registry entry, folder, firewall rule or trust is left. The settings stay on purpose. A trust in the driver's publisher that was there before stays too |
+
+**Left:** the user updates the PC and uses it for a while. Then remove `hubmods/`, `relay/`, `tests/`, `HubMods.pyw`, `HubMods.cmd`, `requirements.txt`, `installer/HubMods.iss`, `installer/HubMods.spec`, `installer/build.py`, `installer/hooks/` and `tools/`.

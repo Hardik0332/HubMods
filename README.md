@@ -27,22 +27,26 @@ Closing the window keeps the deck running. Open or quit HubMods from its tray ic
 
 ## Development
 
-Double-click `HubMods.cmd` to run from source. It needs Python 3.12 or later. Quit the installed HubMods first: only one can run at a time.
+HubMods is written in Rust since version 0.4.0. It needs [Rust](https://rustup.rs) with Microsoft's C++ build tools. Quit the installed HubMods first: only one can run at a time.
 
 ```powershell
-.venv\Scripts\python.exe -m hubmods                          # with the log in the terminal
-.venv\Scripts\python.exe -m unittest discover -s tests -t .  # tests
+rustup target add x86_64-unknown-linux-musl aarch64-unknown-linux-musl  # once
+cd rust\relay; cargo build --release --target x86_64-unknown-linux-musl  # the part for Linux
+cd rust; cargo run --release                                            # HubMods
+cd rust; cargo test --release                                           # tests
 ```
+
+`HubMods.exe --data <folder>` runs next to an installed HubMods, with settings and ports of its own.
 
 To build the installer, install Inno Setup 6, then:
 
 ```powershell
-python -m venv .venv-build
-.venv-build\Scripts\python.exe -m pip install -r requirements.txt pyinstaller
-.venv-build\Scripts\python.exe installer\build.py
+python installer\build_rust.py
 ```
 
-The version number is in `hubmods/__init__.py`. Settings and logs are in `data` when run from source, and in `%APPDATA%\HubMods` when installed. See the [implementation plan](docs/IMPLEMENTATION_PLAN.md) for how it works, and [third-party notices](THIRD_PARTY_NOTICES.md) for the projects it builds on.
+The version number is in `rust/Cargo.toml`. Settings and logs are in `%APPDATA%\HubMods`. See the [implementation plan](docs/IMPLEMENTATION_PLAN.md) for how it works, the [move to Rust](docs/RUST_PLAN.md) for what was measured, and [third-party notices](THIRD_PARTY_NOTICES.md) for the projects it builds on.
+
+The Python version up to 0.3.0 is still in `hubmods`, `relay`, `tests` and `installer/build.py`. It goes once the Rust version has proven itself.
 
 HubMods is an unofficial personal project, not affiliated with Elgato or Google.
 
