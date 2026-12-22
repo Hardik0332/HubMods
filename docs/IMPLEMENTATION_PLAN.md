@@ -358,6 +358,19 @@ The source code stays in a private repository. People download only the installe
 - Done 2026-12-22: other screens. Echo Show, tablets and phones show the deck in their browser, next to the Google display. What is tested and what is only expected is in [SCREENS.md](SCREENS.md).
 - More than one Google display at the same time.
 
+### Phase 9: the display as a second screen
+
+**Status, 2026-12-22:** researched, not built. The user wants the display to appear in Windows' display settings, to extend or duplicate the desktop.
+
+Windows lists a screen only if a display driver reports one, so this has two parts:
+
+1. **Picture and touch.** HubMods grabs a Windows screen, sends it to the page as JPEG pictures and turns touches into Windows touch input. This works without a driver for a screen that exists, which is "duplicate". Measured on the development PC: 1024 × 600 takes 9 ms to grab and 2 ms to pack, about 38 KB. Shrinking the whole 2560 × 1440 screen takes 26 ms. **TEST:** how many pictures per second the Nest Hub can unpack and draw.
+2. **A virtual screen.** [Virtual Display Driver](https://github.com/VirtualDrivers/Virtual-Display-Driver) (MIT, signed, 184 KB, maintained) adds a monitor that Windows treats as real, with a size of our choice. Then Windows itself offers extend and duplicate. Installing it needs administrator rights once. Try it in the virtual machine first, and remove it with HubMods.
+
+The window gets a choice between deck and second screen, and the display a way to switch by touch.
+
+Known limits: not for games or films, no sound, protected video stays black, and Windows is small on 7 inches. The picture of the desktop travels unencrypted through the home network, so only the chosen display and allowed screens may get it, and only while this is turned on.
+
 ## 13. Risks
 
 | Risk | Likelihood | Response |
