@@ -1,4 +1,4 @@
-//! For tools/compare_profiles.py: profiles pages | profiles icons <folder> | profiles offer <deck serial>
+//! Shows what HubMods makes for apps: profiles pages | profiles icons <folder> | profiles offer <deck serial>
 //! "offer" only asks the real Stream Deck app what is there. It changes nothing.
 
 use hubmods::app_keys::APPS;

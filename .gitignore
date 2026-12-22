@@ -1,10 +1,5 @@
-.venv/
-.venv-build/
-__pycache__/
-*.pyc
 data/
 docs/local/
-build/
 dist/
 rust/target/
 rust/relay/target/

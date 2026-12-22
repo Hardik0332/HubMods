@@ -41,12 +41,12 @@ cd rust; cargo test --release                                           # tests
 To build the installer, install Inno Setup 6, then:
 
 ```powershell
-python installer\build_rust.py
+python installer\build.py
 ```
 
 The version number is in `rust/Cargo.toml`. Settings and logs are in `%APPDATA%\HubMods`. See the [implementation plan](docs/IMPLEMENTATION_PLAN.md) for how it works, the [move to Rust](docs/RUST_PLAN.md) for what was measured, and [third-party notices](THIRD_PARTY_NOTICES.md) for the projects it builds on.
 
-The Python version up to 0.3.0 is still in `hubmods`, `relay`, `tests` and `installer/build.py`. It goes once the Rust version has proven itself.
+Up to 0.3.0 HubMods was written in Python. Its last state is commit `53010bb`.
 
 HubMods is an unofficial personal project, not affiliated with Elgato or Google.
 

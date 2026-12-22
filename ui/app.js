@@ -1,4 +1,4 @@
-// The HubMods window. Everything it knows and does goes through hubmods/app.py.
+// The HubMods window. Everything it knows and does goes through rust/src/api.rs.
 'use strict';
 
 const $ = (id) => document.getElementById(id);

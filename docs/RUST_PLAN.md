@@ -1,6 +1,6 @@
 # Moving HubMods to Rust
 
-Decided by the user on 2026-12-22. The Python version stays the released one until the Rust version passes the same tests and the user has tried it on the real devices.
+Decided by the user on 2026-12-22. The Python version stayed the released one until the Rust version had passed the same tests and the user had tried it on the real devices. **All steps are done**, see the end.
 
 ## What it should bring
 
@@ -122,7 +122,7 @@ Next to the installed version, with a copy of the settings and ports of its own:
 
 ## Step 8, checked
 
-`python installer/build_rust.py` makes `HubMods-Setup-0.4.0.exe`: 4 MB (the Python version: 19 MB), with the licences of 161 packages. Microsoft's C++ library is part of the program.
+`python installer/build.py` makes `HubMods-Setup-0.4.0.exe`: 4 MB (the Python version: 19 MB), with the licences of 161 packages. Microsoft's C++ library is part of the program.
 
 In the virtual machine:
 
@@ -135,4 +135,4 @@ In the virtual machine:
 | Showing it | Comes with a display, goes 20 seconds after it, and is put away at the next start after a crash |
 | Uninstalling | No device, driver, registry entry, folder, firewall rule or trust is left. The settings stay on purpose. A trust in the driver's publisher that was there before stays too |
 
-**Left:** the user updates the PC and uses it for a while. Then remove `hubmods/`, `relay/`, `tests/`, `HubMods.pyw`, `HubMods.cmd`, `requirements.txt`, `installer/HubMods.iss`, `installer/HubMods.spec`, `installer/build.py`, `installer/hooks/` and `tools/`.
+**Finished on 2026-12-22.** The user updated the PC, uses 0.4.1, and had the Python version removed. Its last state, with the three programs in `tools/` that compared both versions, is commit `53010bb`. The installer `HubMods-Setup-0.3.0.exe` is still in `dist/` on the development PC, and both versions read the same settings.

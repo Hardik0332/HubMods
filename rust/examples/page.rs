@@ -1,4 +1,4 @@
-//! The page server alone, for tools/compare_pages.py and for a look in a browser: page <port>
+//! The page server alone, for a look in a browser: page <port>
 //! Takes what the dock and the settings would do as JSON lines, and prints what was done on a
 //! page. The Windows screen it shows is painted, so nothing of the real one is seen.
 

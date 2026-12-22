@@ -36,8 +36,10 @@ Name: "en"; MessagesFile: "compiler:Default.isl"
 Name: "desktopicon"; Description: "{cm:CreateDesktopIcon}"; Flags: unchecked
 
 [InstallDelete]
-; Leftovers of another version must not mix with this one.
+; Leftovers of another version must not mix with this one. Up to 0.3.0 there was a Python in it.
 Type: filesandordirs; Name: "{app}\_internal"
+Type: filesandordirs; Name: "{app}\licenses"
+Type: filesandordirs; Name: "{app}\relay"
 
 [Files]
 Source: "..\dist\HubMods\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs createallsubdirs
@@ -61,3 +63,43 @@ Filename: "{app}\HubMods.exe"; Description: "{cm:LaunchProgram,HubMods}"; Flags:
 ; The extra monitor, if it was added. HubMods leaves one of another program alone.
 Filename: "{app}\HubMods.exe"; Parameters: "--remove-screen"; Flags: runhidden waituntilterminated; RunOnceId: "screen"; Check: IsAdminInstallMode
 Filename: "{sys}\netsh.exe"; Parameters: "advfirewall firewall delete rule name=""HubMods"""; Flags: runhidden; RunOnceId: "firewall"; Check: IsAdminInstallMode
+
+[UninstallDelete]
+; What the browser of the window keeps. The settings stay, for the case that HubMods comes back.
+Type: filesandordirs; Name: "{localappdata}\HubMods"
+
+[Code]
+const
+  Running = 'HubMods-running';
+
+{ Asks a running HubMods to quit, and waits a moment. Versions up to 0.3.0 do not understand
+  that. For those the user is asked, because of AppMutex. }
+procedure QuitHubMods(Folder: String);
+var
+  Code: Integer;
+  Tries: Integer;
+begin
+  if (Folder = '') or not CheckForMutexes(Running) or DirExists(AddBackslash(Folder) + '_internal') then
+    Exit;
+  if Exec(AddBackslash(Folder) + 'HubMods.exe', '--quit', '', SW_HIDE, ewWaitUntilTerminated, Code) then
+    for Tries := 1 to 50 do
+      if CheckForMutexes(Running) then
+        Sleep(100);
+end;
+
+function InitializeSetup(): Boolean;
+var
+  Folder: String;
+  Key: String;
+begin
+  Key := 'Software\Microsoft\Windows\CurrentVersion\Uninstall\{6E0B3C5A-9C1D-4B7E-A7F2-2D5E8F61C9B4}_is1';
+  if RegQueryStringValue(HKLM, Key, 'InstallLocation', Folder) or RegQueryStringValue(HKCU, Key, 'InstallLocation', Folder) then
+    QuitHubMods(Folder);
+  Result := True;
+end;
+
+function InitializeUninstall(): Boolean;
+begin
+  QuitHubMods(ExpandConstant('{app}'));
+  Result := True;
+end;

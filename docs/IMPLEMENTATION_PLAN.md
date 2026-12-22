@@ -6,6 +6,8 @@ The source code is private. Other people will download the app from a website la
 
 Written 2026-12-18. Items marked **TEST** are assumptions that still have to be proved.
 
+HubMods was written in Python up to 0.3.0, and in Rust since 0.4.0 (2026-12-22). [RUST_PLAN.md](RUST_PLAN.md) has the reasons and the measurements. Notes about earlier versions below stay as they were written.
+
 ## 1. What you get
 
 - A HubMods app on the PC: find your Hub, choose the key layout, change the look, see whether everything is connected.
@@ -45,7 +47,7 @@ The app's **Add Network Device** option is made for Elgato's Network Dock, a box
            │ tunnel, TCP 5345 (opened by HubMods)                │
            ▼                                                      │
  ┌─────────────────────────────────────────────┐                  │
- │ HubMods app (Windows, Python)              │◄─────────────────┘
+ │ HubMods app (Windows)                      │◄─────────────────┘
  │  window · dock · web server · cast keeper ──┼── Cast, TCP 8009 ──► Hub
  └─────────────────────────────────────────────┘
 ```
@@ -56,7 +58,7 @@ The app's **Add Network Device** option is made for Elgato's Network Dock, a box
 | Part | Runs on | Job |
 |---|---|---|
 | `app` | Windows | Window and tray icon: setup, layout, look, status (section 5) |
-| `relay` | WSL2 | Joins the Elgato app's connections to HubMods's. It accepts only this PC. Standard-library Python, nothing to install |
+| `relay` | WSL2 | Joins the Elgato app's connections to HubMods's. It accepts only this PC. One small program, nothing to install |
 | `dock` | Windows | Speaks the Network Dock protocol, collects key images, sends key presses |
 | `web` | Windows | Serves the page, pushes images, receives touches |
 | `keeper` | Windows | Opens the page on the Hub and reopens it if it closes |
@@ -97,13 +99,11 @@ The 5×3 layout has its own saved serial number, so the Elgato app treats it as 
 | Clock and night dimming | Discord and other plugins |
 | Start with Windows | Switching keys per app (Smart Profiles) |
 
-### HubMods app: Python with a web-based window
+### HubMods app: Rust with a web-based window
 
-- The window is an HTML page shown through `pywebview`, which uses the WebView2 runtime included with Windows 11. The Hub page is also HTML, so the app can show an **exact live preview** of the Hub.
-- `pystray` adds the tray icon. Closing the window keeps the deck running.
-- PyInstaller makes the program and Inno Setup makes the installer, so users do not need Python.
-
-Electron or Flutter would mean a second language and a separate process for the dock code, with no benefit here.
+- The window is an HTML page in the WebView2 runtime included with Windows 11, opened with `wry` and `tao`. The Hub page is also HTML, so the app can show an **exact live preview** of the Hub.
+- Closing the window keeps the deck running and ends the window's browser, which needs most of the memory. The tray icon brings it back.
+- The program is one file. Inno Setup makes the installer.
 
 ### Putting the page on the Hub: DashCast first, own Cast app if needed
 
@@ -135,7 +135,7 @@ Unofficial, from open-source reverse engineering. All numbers are little-endian.
 
 Windows Firewall blocks connections from WSL to Windows, so HubMods connects to the relay and not the other way round. This needs no firewall rule.
 
-The relay also announces the dock over multicast DNS as `_elg._tcp`, the way a real dock does (`relay/mdns.py`), so it appears in the app's **Add Network Device** window without typing an address. What the app needs, tested with 8.0.0 on 2026-12-22:
+The relay also announces the dock over multicast DNS as `_elg._tcp`, the way a real dock does (`rust/relay/src/mdns.rs`), so it appears in the app's **Add Network Device** window without typing an address. What the app needs, tested with 8.0.0 on 2026-12-22:
 
 - The details `dt=215`, `sn`, and the firmware and hardware versions. It ignores docks without the last two.
 - An announcement from WSL, not from Windows. Sent from Windows the app sees the dock but cannot look up its name, and does not connect.
@@ -163,7 +163,7 @@ The relay also announces the dock over multicast DNS as `_elg._tcp`, the way a r
 | 94 | Serial number |
 | 126 | Deck port 5344 |
 
-The reference projects disagree on some of these bytes. We follow a recording of the Elgato app talking to a real dock with an MK.2, included in Haukcode.StreamDeck. `tests/test_dock.py` compares our replies with it. No such recording of an XL was available, so the XL is less certain.
+The reference projects disagree on some of these bytes. We follow a recording of the Elgato app talking to a real dock with an MK.2, included in Haukcode.StreamDeck. `rust/tests/dock.rs` compares our replies with it. No such recording of an XL was available, so the XL is less certain.
 
 **Key image, app → us:** `02 07 <key> <last?> <length:2> <page:2>` then JPEG data. Join the pages until `last` is 1. ACK a frame that asks for it **before** processing, because the app waits for that ACK before sending the next image. XL and MK.2 images arrive rotated 180°, so the page turns them back with CSS.
 
@@ -223,9 +223,9 @@ Three limits come from Elgato:
 - It pauses while the Stream Deck window is open, so minimise it.
 - It does not work with some Microsoft Store (UWP) apps.
 
-**Discord needs its real path.** The app list in Stream Deck offers `Discord\Discord.exe`, which only starts the real program in `Discord\app-<version>\Discord.exe`. Tested with Stream Deck 8.0.0: only a link to the real program switches the profile. The folder name contains the version, so a Discord update breaks the link. `hubmods/links.py` watches which program is in front. When it is a linked app at a new path, it renews the link through Stream Deck's own connector (`streamdeck-mcp.exe`) and shows the profile. This covers every app installed the same way, and also links made from Stream Deck's own list.
+**Discord needs its real path.** The app list in Stream Deck offers `Discord\Discord.exe`, which only starts the real program in `Discord\app-<version>\Discord.exe`. Tested with Stream Deck 8.0.0: only a link to the real program switches the profile. The folder name contains the version, so a Discord update breaks the link. `rust/src/links.rs` watches which program is in front. When it is a linked app at a new path, it renews the link through Stream Deck's own connector (`streamdeck-mcp.exe`) and shows the profile. This covers every app installed the same way, and also links made from Stream Deck's own list.
 
-The **App keys** section of the window makes these profiles (`hubmods/profiles.py`): the user ticks the supported apps found on the PC, and each gets a profile with 24 keys for its standard shortcuts and a row of media keys. The apps, where to find them and their keys are in `hubmods/app_keys.py`; `tools/key_sheet.py` draws all keys on one picture. The pictures use Windows' own icon font, which has the needed symbols on Windows 10 and 11. File Explorer gets a copy of the default profile with Explorer keys in the empty places, because Windows also counts the desktop as Explorer. Profiles the user already has are left alone. It works for every layout, each of which has profiles of its own, and needs the connector of Stream Deck 8. A new deck has no default profile, so the keys of an app would stay after leaving it; HubMods then marks the profile that is showing. Learned by trying: a dial takes its turns only after it was placed, and Stream Deck puts page keys of its own on a 5 × 3 deck when a page is added. The connector needs no setting to be turned on: adding keys also worked in the virtual machine, where only Stream Deck had been installed (2026-12-22, version 0.1.6).
+The **App keys** section of the window makes these profiles (`rust/src/profiles.rs`): the user ticks the supported apps found on the PC, and each gets a profile with 24 keys for its standard shortcuts and a row of media keys. The apps, where to find them and their keys are in `rust/src/app_keys.rs`; `cargo run --release --example profiles icons <folder>` draws all keys on one picture. The pictures use Windows' own icon font, which has the needed symbols on Windows 10 and 11. File Explorer gets a copy of the default profile with Explorer keys in the empty places, because Windows also counts the desktop as Explorer. Profiles the user already has are left alone. It works for every layout, each of which has profiles of its own, and needs the connector of Stream Deck 8. A new deck has no default profile, so the keys of an app would stay after leaving it; HubMods then marks the profile that is showing. Learned by trying: a dial takes its turns only after it was placed, and Stream Deck puts page keys of its own on a 5 × 3 deck when a page is added. The connector needs no setting to be turned on: adding keys also worked in the virtual machine, where only Stream Deck had been installed (2026-12-22, version 0.1.6).
 
 ## 10. Security
 
@@ -233,7 +233,7 @@ The dock protocol has no password, and anyone who can press a key can run its ac
 
 - The dock ports are inside WSL, not on your home network, and the relay accepts connections only from this PC.
 - The web port accepts only the chosen display, this PC and browsers that the user allowed after comparing a number ([SCREENS.md](SCREENS.md)). It refuses connections made by other web pages.
-- The installed app keeps its settings in `%APPDATA%\HubMods`. A copy run from source keeps them in `data/`, which is not in git, like `docs/local/`.
+- HubMods keeps its settings in `%APPDATA%\HubMods`. `HubMods.exe --data <folder>` uses another folder, for tests.
 
 HubMods remembers the Hub's address and its Cast id. If the address stops answering, it searches for the id once a minute and moves to the new address. If another device has the old address, HubMods leaves it alone. Tested 2026-12-22 with the real Hub and a wrong saved address: found again after 21 seconds.
 
@@ -241,28 +241,27 @@ HubMods remembers the Hub's address and its Cast id. If the address stops answer
 
 ```
 HubMods/
-├─ HubMods.cmd               prepares Python packages, then starts HubMods
-├─ HubMods.pyw               starts without a console
-├─ requirements.txt
-├─ THIRD_PARTY_NOTICES.md    credit to the projects we learned from
-├─ hubmods/
-│  ├─ app.py                 window and tray icon
-│  ├─ engine.py              connects all parts below
-│  ├─ settings.py            settings and serial numbers
-│  ├─ models.py              XL, MK.2
-│  ├─ cora.py                frame encode/decode
-│  ├─ dock.py                the emulated dock and deck
-│  ├─ relay.py, tunnel.py    run the relay in WSL and connect to it
-│  ├─ web.py                 page and WebSocket
-│  ├─ keeper.py              finds the Hub, opens the page and keeps it there
-│  ├─ links.py               keeps profiles linked to apps that update
-│  └─ elgato.py              talks to the Stream Deck app
-├─ relay/relay.py            runs in WSL
-├─ installer/                build.py, PyInstaller and Inno Setup files
-├─ web/                      page on the Hub
-├─ ui/                       page in the HubMods window
-├─ data/                     settings, serials and logs; not in git
-└─ tests/
+├─ rust/
+│  ├─ src/main.rs, tray.rs       window and tray icon
+│  ├─ src/api.rs                 answers what the window asks
+│  ├─ src/engine.rs              connects all parts below
+│  ├─ src/settings.rs            settings and serial numbers
+│  ├─ src/cora.rs, models.rs, dock.rs   the emulated dock and deck
+│  ├─ src/relay.rs               runs the relay in WSL and connects to it
+│  ├─ src/page.rs, screens.rs    page and WebSocket, other screens
+│  ├─ src/cast.rs, find.rs, keeper.rs   finds the Hub, opens the page and keeps it there
+│  ├─ src/elgato.rs, links.rs, profiles.rs, app_keys.rs, key_icons.rs   the Stream Deck app
+│  ├─ src/stream.rs, grab.rs, card.rs, picture.rs, display.rs, touch.rs   a Windows screen on the Hub
+│  ├─ src/extra.rs               the extra monitor
+│  ├─ relay/                     the program for Linux that runs in WSL
+│  ├─ tests/                     tests of the parts; each file in src has its own as well
+│  └─ examples/                  small programs to look at one part
+├─ web/                          page on the Hub, part of the program
+├─ ui/                           page in the HubMods window, part of the program
+├─ driver/                       driver of the extra monitor, part of the program
+├─ installer/                    build.py, Inno Setup script, licences
+├─ THIRD_PARTY_NOTICES.md        credit to the projects we learned from
+└─ data/                         private: old settings and backups; not in git
 ```
 
 ## 12. Build phases
@@ -329,7 +328,7 @@ HubMods/
 **Status, 2026-12-21:** tried on a fresh PC. A new Windows 11 virtual machine with nothing else on it went from the installer to a working deck on the real Hub by following only the guide. That included installing WSL from the guide inside the machine and Stream Deck accepting the deck. To repeat the test: restore the machine to its clean checkpoint, copy in the new installer, and turn off "Show on the Hub" on the development PC first, so the two don't compete for the Hub.
 
 - The guide in the window has four steps that tick themselves off: Stream Deck app, Nest Hub, WSL, adding the deck. It can start the WSL installation.
-- `installer/build.py` packages the app with PyInstaller and makes `dist/HubMods-Setup-<version>.exe` with Inno Setup.
+- `installer/build.py` builds the program and makes `dist/HubMods-Setup-<version>.exe` with Inno Setup.
 - The installer asks for administrator rights to add one firewall rule: HubMods, port 8765, only from the same network. Uninstalling removes it.
 - Settings and serial numbers stay in `%APPDATA%\HubMods` after uninstalling.
 
@@ -346,13 +345,13 @@ The source code stays in a private repository. People download only the installe
 - Website with screenshots, setup steps, troubleshooting, the download and a clear "unofficial" note.
 - Terms of use for the app: a draft is in `docs/TERMS.md`. Open: the website and contact address, the country whose law applies, and whether HubMods is free.
 - Licences: the installer contains the licence text of every package. `pystray` (LGPL-3.0) and `zeroconf` (LGPL-2.1 or later) allow a closed app if users can replace them, so they are shipped as plain files in `_internal`. Name both on the website too, and check this again before selling the app.
-- Python programs can be unpacked, so the installer hides the source code only a little. Keep nothing secret in it.
+- The program contains no source code, but its texts can be read. Keep nothing secret in it.
 - **Done when:** someone else can go from the website to a working deck without help.
 
 ### Phase 8: optional extras
 
-- Done 2026-12-22: a layout with 8 keys, touch strip and 4 dials, which Stream Deck 8.0.0 accepts as a Stream Deck +. Tried with the real app: turning a dial, pressing one, and swiping the strip to turn the page. The app closes the connection right after the firmware question if the answer is an old version, so each model has its own (`hubmods/models.py`).
-- Done 2026-12-22: a dim clock after a time without touches, at night or at any time of day (`hubmods/clock.py`). Off until it is turned on. The PC decides and sends the time as text, so the Hub needs no clock setting of its own. The page can only draw dark: it cannot turn down the light of the screen.
+- Done 2026-12-22: a layout with 8 keys, touch strip and 4 dials, which Stream Deck 8.0.0 accepts as a Stream Deck +. Tried with the real app: turning a dial, pressing one, and swiping the strip to turn the page. The app closes the connection right after the firmware question if the answer is an old version, so each model has its own (`rust/src/models.rs`).
+- Done 2026-12-22: a dim clock after a time without touches, at night or at any time of day (`rust/src/clock.rs`). Off until it is turned on. The PC decides and sends the time as text, so the Hub needs no clock setting of its own. The page can only draw dark: it cannot turn down the light of the screen.
 - Done 2026-12-22: the Neo and the + XL as further layouts, tried with the real app. All models are compared in [STREAM_DECK_MODELS.md](STREAM_DECK_MODELS.md).
 - Done 2026-12-22: app keys for every layout (0.1.8). The 5 × 3 deck gets two pages with keys to turn them, the Neo and the + four pages, the + XL one. Dials get jobs that suit the app, and the fourth is always the volume.
 - Done 2026-12-22: other screens. Echo Show, tablets and phones show the deck in their browser, next to the Google display. What is tested and what is only expected is in [SCREENS.md](SCREENS.md).
@@ -367,7 +366,7 @@ Windows lists a screen only if a display driver reports one, so this has two par
 1. **Picture and touch.** HubMods grabs a Windows screen, sends it to the page as JPEG pictures and turns touches into Windows touch input. This works without a driver for a screen that exists, which is "duplicate". Measured on the development PC: 1024 × 600 takes 9 ms to grab and 2 ms to pack, about 38 KB. Shrinking the whole 2560 × 1440 screen takes 26 ms. Only the part that changed is sent, in whole blocks of 16 pixels, or its edges leave traces. When nothing moves, it is sent once more in high quality. A page confirms each picture, so a slow display gets fewer pictures but no old ones. Shrinking the big screen takes most of the time on the PC, so a virtual screen of the Hub's own size may be faster (not measured).
 2. **A virtual screen.** [Virtual Display Driver](https://github.com/VirtualDrivers/Virtual-Display-Driver) (MIT, signed, 184 KB, maintained) adds a monitor that Windows treats as real, with a size of our choice. Then Windows itself offers extend and duplicate. Installing it needs administrator rights once. Remove it with HubMods.
 
-   **Tried in the virtual machine on 2026-12-22** (driver 26.12.3, code in `hubmods/virtual.py`):
+   **Tried in the virtual machine on 2026-12-22** (driver 26.12.3, code in `rust/src/extra.rs`):
 
    | Step | Result |
    |---|---|
