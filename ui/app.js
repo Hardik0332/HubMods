@@ -104,7 +104,13 @@ function renderStatus({ status, problem, autostart }) {
   $('hub-text').textContent = status.hub === 'other' && status.hub_app
     ? `Shows ${status.hub_app}. The deck comes back when that ends.`
     : HUB_TEXT[status.hub];
-  setLink('app-link', status.app ? 'good' : '', status.app ? 'Connected' : 'Not connected yet. It looks for the deck every 30 seconds.');
+  let app = 'Not connected yet. It looks for the deck every 30 seconds.';
+  if (status.app) app = 'Connected';
+  else if (status.moved_from) app = `Still looks at ${status.moved_from}, the old address. Add the deck again at the new one below.`;
+  setLink('app-link', status.app ? 'good' : status.moved_from ? 'bad' : '', app);
+  $('pair-why').textContent = status.moved_from
+    ? 'The address of the relay changed. Your profiles stay, but Stream Deck needs the new address once:'
+    : 'If it does not connect by itself,';
   if (status.relay_problem) setLink('relay-link', 'bad', status.relay_problem);
   else setLink('relay-link', status.address ? 'good' : '', status.address ? `Running at ${status.address}` : 'Starting…');
   $('pair').hidden = status.app || !status.address || !settings.setup_done;

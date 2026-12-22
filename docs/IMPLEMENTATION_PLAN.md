@@ -322,7 +322,7 @@ HubMods/
 
 Still open:
 
-- WSL's IP did not change in the one restart tested, but it can. Re-adding the device should keep its profiles because the serial stays the same. **TEST**
+- Done: WSL's address changing. Tested 2026-12-22: WSL saves its address (`NatIpAddress` under `HKCU\Software\Microsoft\Windows\CurrentVersion\Lxss`) and reuses it after restarts, so it changes only when its network has to move, for example when it clashes with a new VPN or network. After forcing a new address, HubMods found it by itself within seconds, but Stream Deck kept trying only the old one. Adding the device again at the new address replaced the old entry (same dock serial) and kept every profile. HubMods now remembers the address Stream Deck last reached the deck at (`paired` in the settings). When the relay's address differs, the window says so and shows the new address to add.
 - The installer is not signed, so Windows warns about it.
 
 ### Phase 7: website and download (later)
