@@ -360,14 +360,14 @@ The source code stays in a private repository. People download only the installe
 
 ### Phase 9: the display as a second screen
 
-**Status, 2026-12-22:** the first part is built (0.2.0, the **Display** tab). It copies a Windows screen and passes touches back. In a desktop browser it reaches 29.5 pictures a second. On the Nest Hub (2nd gen) the log shows 21 to 22 pictures a second, 13 to 15 ms and about 40 KB each, for a 2560 × 1440 screen shrunk to 1024 × 576. The user finds it smooth. The user wants the display to appear in Windows' display settings, to extend or duplicate the desktop, which needs the second part.
+**Status, 2026-12-22:** both parts are built (0.3.0). The second is tested in the virtual machine; on the development PC with the Nest Hub it still has to be tried. The first part came with 0.2.0 and the **Display** tab. It copies a Windows screen and passes touches back. In a desktop browser it reaches 29.5 pictures a second. On the Nest Hub (2nd gen) the log shows 21 to 22 pictures a second, 13 to 15 ms and about 40 KB each, for a 2560 × 1440 screen shrunk to 1024 × 576. The user finds it smooth. The user wants the display to appear in Windows' display settings, to extend or duplicate the desktop, which is the second part.
 
 Windows lists a screen only if a display driver reports one, so this has two parts:
 
 1. **Picture and touch.** HubMods grabs a Windows screen, sends it to the page as JPEG pictures and turns touches into Windows touch input. This works without a driver for a screen that exists, which is "duplicate". Measured on the development PC: 1024 × 600 takes 9 ms to grab and 2 ms to pack, about 38 KB. Shrinking the whole 2560 × 1440 screen takes 26 ms. Only the part that changed is sent, in whole blocks of 16 pixels, or its edges leave traces. When nothing moves, it is sent once more in high quality. A page confirms each picture, so a slow display gets fewer pictures but no old ones. Shrinking the big screen takes most of the time on the PC, so a virtual screen of the Hub's own size may be faster (not measured).
 2. **A virtual screen.** [Virtual Display Driver](https://github.com/VirtualDrivers/Virtual-Display-Driver) (MIT, signed, 184 KB, maintained) adds a monitor that Windows treats as real, with a size of our choice. Then Windows itself offers extend and duplicate. Installing it needs administrator rights once. Remove it with HubMods.
 
-   **Tried in the virtual machine on 2026-12-22** (driver 26.12.3, code in `hubmods/virtual.py`, not part of the app yet):
+   **Tried in the virtual machine on 2026-12-22** (driver 26.12.3, code in `hubmods/virtual.py`):
 
    | Step | Result |
    |---|---|
@@ -382,6 +382,15 @@ Windows lists a screen only if a display driver reports one, so this has two par
    - Windows gives the screen another number when the driver restarts (`DISPLAY2` became `DISPLAY3`), so the settings must not remember its name.
    - The driver takes commands from every program through a pipe, and its command for the number of screens looks faulty in the source. HubMods does not use the pipe.
    - A remote desktop session hides the screen.
+
+   **In the app since 0.3.0**, tested in the virtual machine with the installed program:
+
+   - The Display tab adds and removes the screen. HubMods starts itself once more with administrator rights for that (`--add-screen`, `--remove-screen`). The uninstaller removes it too, with the driver, its settings and the trust in its publisher.
+   - The screen is part of the desktop only while a display shows it. It goes 20 seconds after the last display left, when HubMods quits, and at the next start after a crash.
+   - It takes the size of the display, and its place on the desktop is remembered.
+   - If it is missing, the display stays black. HubMods never shows another screen instead, because the user did not choose that.
+   - The log of the machine shows the real Nest Hub connected to it at 1024 × 600. A stand-in for a display got 21 pictures a second from it.
+   - Touches did not arrive in the virtual machine, on no monitor, though Windows accepted them. On the development PC they arrive on both real monitors. **TEST** on the extra monitor with the Nest Hub.
 
 The window has the tabs **Deck** and **Display**. The screen has a button back to the deck, and on request the deck has one to the display.
 

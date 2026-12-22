@@ -99,7 +99,7 @@ class StreamTest(unittest.IsolatedAsyncioTestCase):
     async def asyncTearDown(self):
         self.task.cancel()
         await asyncio.gather(self.task, return_exceptions=True)
-        self.assertEqual(self.windows.open, 0)  # nothing of Windows is left open
+        self.assertEqual((self.windows.open, self.extra.on), (0, False))  # nothing of Windows is left open
         self.windows.thread.shutdown()
 
     async def until(self, wanted):
@@ -206,6 +206,19 @@ class StreamTest(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(self.windows.open, 0)
         self.choice["monitor"] = ""
         await self.until(lambda: self.windows.open == 1)
+
+    async def test_quitting_puts_the_extra_monitor_away(self):
+        self.choice["monitor"] = virtual.EXTRA
+        self.stream.turn(True)
+        await self.until(self.pictures)
+        self.assertTrue(self.extra.on)  # and asyncTearDown sees that it is gone
+
+    async def test_a_monitor_left_from_a_crash_is_put_away(self):
+        self.extra.on = True
+        again = asyncio.create_task(ScreenStream(self.choice, self.windows, self.extra).run())
+        await self.until(lambda: not self.extra.on)
+        again.cancel()
+        await asyncio.gather(again, return_exceptions=True)
 
     async def test_a_problem_with_the_extra_monitor_ends_nothing(self):
         self.choice["monitor"] = virtual.EXTRA

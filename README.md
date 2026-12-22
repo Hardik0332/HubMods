@@ -20,7 +20,7 @@ Closing the window keeps the deck running. Open or quit HubMods from its tray ic
 ## Good to know
 
 - **Keys, icons and profiles** are set in the Stream Deck app. HubMods sets the grid and the look.
-- **Display** shows a copy of a Windows screen instead of the deck, and passes touches back to Windows. It is not made for games, films or sound.
+- **Display** shows a Windows screen instead of the deck, and passes touches back to Windows: a copy of one of your screens, or an extra monitor that extends your desktop. The extra monitor needs a driver, which HubMods adds and removes with your permission. It is not made for games, films or sound.
 - **Each layout** is a separate device in the Stream Deck app, with its own profiles. **Custom** shows the top-left part of the 8 × 4 deck.
 - **Keys that follow the app you use** are Stream Deck's Smart Profiles. They pause while the Stream Deck window is open.
 - **Security:** anyone who can press a key can run its action. HubMods accepts only your Hub and this PC.
