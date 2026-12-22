@@ -12,10 +12,13 @@ futures-util = "0.3"
 getrandom = "0.3"
 jpeg-encoder = { version = "0.7", features = ["simd"] }
 log = "0.4"
+mdns-sd = { version = "0.23", default-features = false, features = ["async"] }
+native-tls = "0.2"
 serde = { version = "1", features = ["derive"] }
 serde_json = { version = "1", features = ["preserve_order"] }
 sha2 = "0.10"
 tokio = { version = "1", features = ["io-util", "macros", "net", "rt-multi-thread", "sync", "time"] }
+tokio-native-tls = "0.3"
 tokio-util = "0.7"
 
 [dependencies.windows]

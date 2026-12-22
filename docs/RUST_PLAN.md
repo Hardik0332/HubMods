@@ -28,7 +28,7 @@ The Hub needs 12 to 17 ms to draw a picture. That does not change.
 1. **Screen and touch.** Monitors, grabbing with the graphics card (DXGI desktop duplication) with the old way as a fallback, compare, pack, touches. Measure it. **Done on 2026-12-22**, see below.
 2. **Dock.** Framing, models, dock and deck, tunnel. Tested with the same stand-in for the Stream Deck app. **Framing, models, dock and deck done on 2026-12-22**; the tunnel comes with the relay in step 5.
 3. **Page server and stream.** HTTP, WebSocket, allowed screens, sending pictures, settings, clock. **Done on 2026-12-22**, see below.
-4. **The Nest Hub.** Finding it, opening the page and keeping it open (Google Cast).
+4. **The Nest Hub.** Finding it, opening the page and keeping it open (Google Cast). **Written on 2026-12-22**, see below.
 5. **Relay.** The part inside WSL as one Linux program, so that it needs no Python there either.
 6. **Stream Deck connection.** Links, app keys, profiles.
 7. **Window and tray.** The same pages in WebView2, which is closed when the window is hidden. The extra monitor, start with Windows.
@@ -67,3 +67,9 @@ On the development PC (NVIDIA RTX 4060 Ti), `cargo run --release --example measu
 - In a desktop browser with a painted screen: 65 pictures a second (30 before), 9 MB, 4 % of one core at half that speed.
 - The files of the page are part of the program now, so nothing can be missing or changed.
 - **TEST with the Nest Hub:** it confirms each picture, so it cannot get too many. But at 60 a second it may have no time left for touches. If so, give it a limit.
+
+## Step 4, checked
+
+- The tests of the decisions, of a Hub that is lost, and of one that moves to a new address are moved to Rust and pass. New: a stand-in that speaks Cast, for opening, closing, a launch that is cancelled once, and broken connections.
+- On the real network: the search finds the same device as the Python version. The connection to the Nest Hub takes 0.05 s, and shows which app is running. The Hub answers questions about itself only in HTTP/1.1.
+- **TEST with the Nest Hub:** opening the page, and coming back after another app. That needs the installed HubMods to be closed, so it is done together with step 5.
