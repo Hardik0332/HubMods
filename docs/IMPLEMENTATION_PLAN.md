@@ -232,7 +232,7 @@ The **App keys** section of the window makes these profiles (`hubmods/profiles.p
 The dock protocol has no password, and anyone who can press a key can run its action. So:
 
 - The dock ports are inside WSL, not on your home network, and the relay accepts connections only from this PC.
-- The web port accepts only the Hub and this PC, and refuses connections made by other web pages.
+- The web port accepts only the chosen display, this PC and browsers that the user allowed after comparing a number ([SCREENS.md](SCREENS.md)). It refuses connections made by other web pages.
 - The installed app keeps its settings in `%APPDATA%\HubMods`. A copy run from source keeps them in `data/`, which is not in git, like `docs/local/`.
 
 HubMods remembers the Hub's address and its Cast id. If the address stops answering, it searches for the id once a minute and moves to the new address. If another device has the old address, HubMods leaves it alone. Tested 2026-12-22 with the real Hub and a wrong saved address: found again after 21 seconds.
@@ -355,7 +355,8 @@ The source code stays in a private repository. People download only the installe
 - Done 2026-12-22: a dim clock after a time without touches, at night or at any time of day (`hubmods/clock.py`). Off until it is turned on. The PC decides and sends the time as text, so the Hub needs no clock setting of its own. The page can only draw dark: it cannot turn down the light of the screen.
 - Done 2026-12-22: the Neo and the + XL as further layouts, tried with the real app. All models are compared in [STREAM_DECK_MODELS.md](STREAM_DECK_MODELS.md).
 - Done 2026-12-22: app keys for every layout (0.1.8). The 5 × 3 deck gets two pages with keys to turn them, the Neo and the + four pages, the + XL one. Dials get jobs that suit the app, and the fourth is always the volume.
-- More than one Hub.
+- Done 2026-12-22: other screens. Echo Show, tablets and phones show the deck in their browser, next to the Google display. What is tested and what is only expected is in [SCREENS.md](SCREENS.md).
+- More than one Google display at the same time.
 
 ## 13. Risks
 

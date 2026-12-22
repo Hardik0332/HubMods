@@ -6,6 +6,7 @@ connection has to be held, and closing it gives the screen back to the Hub.
 
 from __future__ import annotations
 
+import re
 import time
 import uuid
 from collections.abc import Iterator
@@ -19,6 +20,8 @@ from pychromecast.discovery import CastBrowser, SimpleCastListener
 from pychromecast.models import CastInfo, HostServiceInfo
 
 DASHCAST = "84912283"
+# Google's own displays, and those of Lenovo, JBL and LG.
+DISPLAYS = re.compile(r"hub|smart display|link view|thinq|wk9", re.IGNORECASE)
 IDLE_APPS = (None, "", "E8C28D3C")  # nothing, or the Hub's own clock and photos
 
 
@@ -165,14 +168,19 @@ def search(seconds: float = 5) -> list[dict]:
     with _browser() as browser:
         time.sleep(seconds)
         found = list(browser.devices.values())
+    found = [each for each in found if each.cast_type == "cast" and ":" not in each.host]
     hubs = [
         {
             "host": each.host,
             "name": each.friendly_name or each.host,
             "id": str(each.uuid),
-            "model": each.model_name or "",
+            "model": (each.model_name or "") if _is_display(each) else f"{each.model_name}, may have no touch screen",
         }
-        for each in found
-        if each.cast_type == "cast" and ":" not in each.host
+        for each in sorted(found, key=lambda each: (not _is_display(each), each.friendly_name or ""))
     ]
-    return sorted(hubs, key=lambda hub: ("hub" not in hub["model"].lower(), hub["name"]))
+    return hubs
+
+
+def _is_display(device) -> bool:
+    """Whether it is known to have a touch screen. A TV has the same type."""
+    return DISPLAYS.search(device.model_name or "") is not None

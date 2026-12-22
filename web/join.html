@@ -1,0 +1,48 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>HubMods</title>
+<style>
+  html, body { height: 100%; margin: 0; background: #16181c; color: #eceae5; font: 22px/1.45 system-ui, sans-serif; }
+  body { display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; padding: 0 6vw; box-sizing: border-box; }
+  h1 { font-size: 26px; margin: 0; }
+  #code { font-size: 22vh; font-weight: 600; line-height: 1.25; letter-spacing: 0.08em; margin-left: 0.08em; color: #ffb454; }
+  p { margin: 0; color: #a3a7af; }
+</style>
+</head>
+<body>
+<h1>Use this screen as a deck</h1>
+<div id="code">&nbsp;</div>
+<p id="text">Asking your PC…</p>
+<script>
+  // A screen that was not allowed yet. See hubmods/screens.py.
+  'use strict';
+  var ticket = '';
+  function show(code, text) {
+    if (code !== null) document.getElementById('code').textContent = code || '\u00a0';
+    document.getElementById('text').textContent = text;
+  }
+  function ask() {
+    fetch('/join', { method: 'POST', body: ticket }).then(function (reply) { return reply.json(); }).then(function (reply) {
+      if (reply.state === 'allowed') return location.reload();
+      if (reply.state === 'refused') {
+        ticket = '';
+        return show('', 'This screen was not allowed. Reload the page to ask again.');
+      }
+      if (reply.ticket) {
+        ticket = reply.ticket;
+        show(reply.code, 'Open HubMods on your PC. If it shows the same number, click Allow.');
+      }
+      setTimeout(ask, 2000);
+    }).catch(function () {
+      ticket = '';
+      show('', 'Your PC does not answer. Is HubMods running?');
+      setTimeout(ask, 4000);
+    });
+  }
+  ask();
+</script>
+</body>
+</html>

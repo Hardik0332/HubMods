@@ -14,7 +14,7 @@ let appsFor = ''; // the layout whose apps are listed
 let changing = 0; // changes on their way; the state that comes back is older than them
 
 const HUB_TEXT = {
-  none: 'Choose your Nest Hub on the right.',
+  none: 'Choose a Google display on the right, or open the deck in the browser of another screen.',
   connecting: 'Connecting…',
   unreachable: 'Not reachable. HubMods keeps looking for it. Is it on, and on the same network as this PC?',
   idle: 'Shows its own clock.',
@@ -31,7 +31,7 @@ const LAYOUT_HINT = {
   neo: 'Stream Deck treats this as another device, a Stream Deck Neo, with profiles of its own. The bar shows the time or the page, and the buttons beside it turn pages.',
   plus: 'Stream Deck treats this as another device, a Stream Deck +, with profiles of its own. Turn a dial by moving your finger around it, tap to press it.',
   plusxl: 'Stream Deck treats this as another device, a Stream Deck + XL, with profiles of its own. The first time, Stream Deck also installs the plugins for its sample keys.',
-  custom: 'Shows the top-left part of the 8 × 4 deck. Keys outside it stay in Stream Deck, but not on the Hub.',
+  custom: 'Shows the top-left part of the 8 × 4 deck. Keys outside it stay in Stream Deck, but not on the screen.',
 };
 
 // ---- changes
@@ -105,9 +105,9 @@ function render() {
     // Not while typing: half a time would be replaced under the fingers.
     if (document.activeElement !== $(`clock-${end}`)) $(`clock-${end}`).value = settings.clock[end];
   }
-  $('hub-name').textContent = settings.hub.name || settings.hub.host || 'No Hub chosen';
+  $('hub-name').textContent = settings.hub.name || settings.hub.host || 'No Google display chosen';
   $('show').hidden = !settings.hub.host;
-  $('show').textContent = settings.show ? 'Stop showing' : 'Show on the Hub';
+  $('show').textContent = settings.show ? 'Stop showing' : 'Show the deck';
   $('show').classList.toggle('primary', !settings.show);
   for (const button of $('hubs').children) {
     const { host, id } = settings.hub;
@@ -132,7 +132,42 @@ function renderStatus({ status, problem, autostart }) {
   $('pair').hidden = status.app || !status.address || !settings.setup_done;
   $('address').textContent = status.address;
   $('autostart').checked = autostart;
+  renderScreens(status.screens);
   if (status.ready && !$('preview').src) $('preview').src = PREVIEW;
+}
+
+// ---- other screens
+
+let screensDrawn = '';
+
+function renderScreens(screens) {
+  // Drawn only when something changed, so that a button is not replaced under the mouse.
+  const now = JSON.stringify(screens);
+  if (now === screensDrawn) return;
+  screensDrawn = now;
+  $('screen-address').textContent = screens.address;
+  const button = (text, act) => {
+    const element = document.createElement('button');
+    element.type = 'button';
+    element.textContent = text;
+    element.addEventListener('click', act);
+    return element;
+  };
+  const text = (tag, content) => Object.assign(document.createElement(tag), { textContent: content });
+  $('joining').replaceChildren(...screens.waiting.map(({ code, name }) => {
+    const row = document.createElement('div');
+    const question = text('p', `${name} wants to be a deck. Allow it only if it shows this number: `);
+    const allow = button('Allow', () => api.allow_screen(code, true));
+    question.append(text('b', code));
+    allow.className = 'primary';
+    row.append(question, allow, button('Refuse', () => api.allow_screen(code, false)));
+    return row;
+  }));
+  $('screens').replaceChildren(...screens.known.map(({ id, name, here }) => {
+    const row = document.createElement('div');
+    row.append(text('span', name), text('small', here ? 'Shows your deck' : 'Not connected'), button('Remove', () => api.forget_screen(id)));
+    return row;
+  }));
 }
 
 // ---- the guide for the first start
@@ -147,7 +182,8 @@ function setStep(id, done, text, button) {
 }
 
 function renderGuide({ status, stream_deck: hasApp }) {
-  const hubDone = Boolean(settings.hub.host) && (RUNNING.includes(status.hub) || !settings.show);
+  const other = status.screens.known.find(({ here }) => here);
+  const hubDone = Boolean(other) || (Boolean(settings.hub.host) && (RUNNING.includes(status.hub) || !settings.show));
   const steps = [hasApp, hubDone, Boolean(status.address), status.app];
   const ready = steps.every(Boolean);
   if (firstLook && ready && !settings.setup_done) change({ setup_done: true }); // set up before there was a guide
@@ -158,9 +194,10 @@ function renderGuide({ status, stream_deck: hasApp }) {
   setStep('step-app', hasApp, hasApp ? 'Installed' : 'Install the free app from Elgato. You do not need a Stream Deck.', !hasApp);
 
   let hub = HUB_TEXT[status.hub];
-  if (!settings.hub.host) hub = 'Connect it to the same network as this PC, then choose it on the right.';
-  else if (status.hub_slow) hub = 'The Hub cannot load the deck. Allow HubMods in Windows Firewall, for private and public networks.';
-  setStep('step-hub', hubDone, settings.hub.host ? `${settings.hub.name}: ${hub}` : hub, !settings.hub.host);
+  if (!settings.hub.host) hub = `Google display: choose it on the right. Echo Show or tablet: open ${status.screens.address} in its browser. Both must be on the same network as this PC.`;
+  else if (status.hub_slow) hub = 'The display cannot load the deck. Allow HubMods in Windows Firewall, for private and public networks.';
+  if (other && !settings.hub.host) hub = `${other.name}: shows your deck.`;
+  setStep('step-hub', hubDone, settings.hub.host ? `${settings.hub.name}: ${hub}` : hub, !settings.hub.host && !other);
 
   let wsl = 'Starting…';
   if (status.address) wsl = 'Ready';
@@ -254,7 +291,7 @@ async function search() {
       button.addEventListener('click', () => change({ hub: { host: hub.host, name: hub.name, id: hub.id }, show: true }));
       return button;
     }));
-    $('search-text').textContent = hubs.length ? '' : 'Nothing found. Check that the Hub is on the same network as this PC.';
+    $('search-text').textContent = hubs.length ? '' : 'Nothing found. Check that the display is on the same network as this PC.';
     render();
   } catch (error) {
     $('search-text').textContent = 'The search did not work. Try again.';

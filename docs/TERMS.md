@@ -2,7 +2,7 @@
 
 > **Draft, 2026-12-22. Not published.** Fill in the parts in [brackets] first. This was not written by a lawyer; have one check it before charging money for HubMods.
 
-**In short:** you may use HubMods for free on your own PCs. You may not copy, sell or change it. It comes without a guarantee. It is not made or approved by Elgato or Google.
+**In short:** you may use HubMods for free on your own PCs. You may not copy, sell or change it. It comes without a guarantee. It is not made or approved by Elgato, Google or Amazon.
 
 By installing or using HubMods you agree to these terms. If you do not agree, do not install it, or uninstall it.
 
@@ -26,7 +26,7 @@ HubMods also works with things it does not contain, such as the Stream Deck app,
 
 ## 4. Not an official product
 
-HubMods is an independent project. It is not made, approved or supported by Elgato, Corsair, Google or Microsoft. Stream Deck, Nest Hub and Windows are trademarks of their owners, and are named only to say what HubMods works with.
+HubMods is an independent project. It is not made, approved or supported by Elgato, Corsair, Google, Amazon or Microsoft. Stream Deck, Nest Hub, Echo Show and Windows are trademarks of their owners, and are named only to say what HubMods works with.
 
 An update of the Stream Deck app, the Hub or Windows can stop HubMods from working. Nobody promises that it can be repaired.
 
@@ -34,7 +34,7 @@ An update of the Stream Deck app, the Hub or Windows can stop HubMods from worki
 
 HubMods has no account, no advertising and no usage tracking. Its settings and log stay on your PC, in `%APPDATA%\HubMods`. The log holds device names, addresses in your home network, the times of key presses and the numbers of the keys, but not what the keys do.
 
-The deck's pictures and touches travel between your PC and your Hub inside your home network, without encryption. To open the deck, your Hub loads the DashCast page from the internet, so the provider of that page can see your Hub's internet address, like any website you visit.
+The deck's pictures and touches travel between your PC and your screens inside your home network, without encryption. To open the deck, a Google display loads the DashCast page from the internet, so the provider of that page can see your internet address, like any website you visit.
 
 ## 6. No guarantee
 

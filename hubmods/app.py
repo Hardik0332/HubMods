@@ -115,6 +115,12 @@ class Api:
             return str(error) or "Stream Deck does not answer."
         return ""
 
+    def allow_screen(self, code: str, wanted: bool) -> None:
+        self._background.call(self._background.engine.allow_screen(code, wanted))
+
+    def forget_screen(self, id: str) -> None:
+        self._background.call(self._background.engine.page.forget_screen(id))
+
     def set_autostart(self, wanted: bool) -> None:
         set_autostart(wanted)
 
@@ -255,7 +261,7 @@ def main() -> None:
         pystray.Menu(
             pystray.MenuItem("Open HubMods", open_window, default=True),
             pystray.MenuItem(
-                "Show on the Hub", toggle_show, checked=lambda item: background.engine.settings["show"]
+                "Show the deck", toggle_show, checked=lambda item: background.engine.settings["show"]
             ),
             pystray.Menu.SEPARATOR,
             pystray.MenuItem("Quit", quit_app),

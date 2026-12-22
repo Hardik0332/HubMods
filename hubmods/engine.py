@@ -15,19 +15,24 @@ from .elgato import Connector
 from .keeper import DASHCAST, IDLE_APPS, Hub, Lost, Plan
 from .profiles import AppProfiles
 from .relay import DECK_PORT, Relay
+from .screens import Screens
 from .settings import WEB_PORT, Settings
 from .web import HubPage
 
 log = logging.getLogger("hubmods.engine")
 
 POLL_SECONDS = 2
+ANYWHERE = "1.1.1.1"  # only to see which network leads out; nothing is sent
 SLOW_SECONDS = 25  # opening the page normally takes a few seconds
 
 
 def address_towards(host: str) -> str:
     """This PC's address on the network `host` is on. Sends nothing."""
     with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as probe:
-        probe.connect((host, 9))
+        try:
+            probe.connect((host, 9))
+        except OSError:  # no network
+            return "127.0.0.1"
         return probe.getsockname()[0]
 
 
@@ -41,6 +46,7 @@ class Engine:
         self.page = HubPage(settings.model, settings.grid, self._look(), self._key)
         self.page.hub_host = settings["hub"]["host"]
         self.page.on_touch = self._touched
+        self.page.screens = Screens(settings["screens"], lambda known: settings.update({"screens": known}))
         self._idle = clock.Idle(time.monotonic())
         self.dock = Dock(
             settings.model,
@@ -92,6 +98,9 @@ class Engine:
             self.page.hub_host = self.settings["hub"]["host"]
             self._hub_changed.set()
 
+    async def allow_screen(self, code: str, wanted: bool) -> None:
+        (self.page.screens.allow if wanted else self.page.screens.refuse)(code)
+
     def status(self) -> dict:
         return {
             "ready": self.ready,
@@ -102,6 +111,15 @@ class Engine:
             "relay_problem": self.relay.problem,
             "wsl_missing": self.relay.missing,
             "hub_slow": self._hub_slow(),
+            "screens": self._screens(),
+        }
+
+    def _screens(self) -> dict:
+        screens, here = self.page.screens, self.page.screens_here
+        return {
+            "address": f"{address_towards(ANYWHERE)}:{WEB_PORT}",
+            "waiting": screens.waiting,
+            "known": [{"id": each["id"], "name": each["name"], "here": each["id"] in here} for each in screens.known],
         }
 
     def _hub_slow(self) -> bool:

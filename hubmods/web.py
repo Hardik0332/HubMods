@@ -15,17 +15,21 @@ from pathlib import Path
 from aiohttp import WSMsgType, web
 
 from .models import Model
+from .screens import Screens
 
 log = logging.getLogger("hubmods.web")
 
 WEB_ROOT = Path(__file__).resolve().parent.parent / "web"
 THIS_PC = "127.0.0.1"
+COOKIE = "hubmods"
+YEARS_10 = 10 * 365 * 24 * 3600
 STRIP_PARTS = 60
 
 
 @dataclass(eq=False)
 class _Page:
     remote: str
+    screen: str | None = None  # the id of an allowed browser
     queue: asyncio.Queue = field(default_factory=asyncio.Queue)
     held: set[int] = field(default_factory=set)
     held_dials: set[int] = field(default_factory=set)
@@ -45,6 +49,7 @@ class HubPage:
         self.on_turn: Callable[[int, int], None] = lambda dial, steps: None
         self.on_strip: Callable[[str, tuple, tuple | None], None] = lambda kind, start, end: None
         self.hub_host = ""
+        self.screens = Screens([], lambda known: None)
         self.images: dict[int, bytes] = {}
         self.strip: dict[tuple[int, int, int, int], bytes] = {}  # parts of the touch strip, oldest first
         self.points: dict[int, str] = {}  # colours of the touch points
@@ -62,6 +67,7 @@ class HubPage:
         app = web.Application(middlewares=[self._guard])
         app.router.add_get("/ws", self._socket)
         app.router.add_get("/", self._index)
+        app.router.add_post("/join", self._join)
         app.router.add_static("/", WEB_ROOT)
         self._runner = web.AppRunner(app, access_log=None, shutdown_timeout=1)
         await self._runner.setup()
@@ -90,6 +96,16 @@ class HubPage:
         if not since or None in since:
             return 0
         return time.monotonic() - max(since)
+
+    @property
+    def screens_here(self) -> set[str]:
+        """The allowed browsers that show the deck now."""
+        return {page.screen for page in self._pages.values() if page.screen}
+
+    async def forget_screen(self, id: str) -> None:
+        self.screens.forget(id)
+        for socket in [socket for socket, page in self._pages.items() if page.screen == id]:
+            await socket.close()
 
     # ---- from the settings
 
@@ -195,25 +211,51 @@ class HubPage:
 
     @web.middleware
     async def _guard(self, request: web.Request, handler):
-        if request.remote not in (THIS_PC, self.hub_host):
+        request["screen"] = self.screens.find(request.cookies.get(COOKIE, ""))
+        if request.remote in (THIS_PC, self.hub_host) or request["screen"] or request.path == "/join":
+            response = await handler(request)
+        elif request.path == "/":
+            # Any browser at home may ask to become a screen, and sees nothing else.
+            response = web.FileResponse(WEB_ROOT / "join.html")
+        else:
             log.warning("refused a request from %s", request.remote)
             raise web.HTTPForbidden()
-        response = await handler(request)
         if not response.prepared:
             response.headers["Cache-Control"] = "no-store"
         return response
 
-    async def _socket(self, request: web.Request) -> web.WebSocketResponse:
-        # A page of another site, open in a browser on this PC, could also
-        # connect here. Browsers always name the site a page came from.
+    @staticmethod
+    def _check_origin(request: web.Request) -> None:
+        # A page of another site, open in a browser that may use the deck, could
+        # also connect here. Browsers always name the site a page came from.
         origin = request.headers.get("Origin")
         if origin is not None and origin != f"http://{request.host}":
             log.warning("refused a connection from the page %s", origin)
             raise web.HTTPForbidden()
+
+    async def _join(self, request: web.Request) -> web.Response:
+        """A new screen asks to be allowed, and then again and again for the answer."""
+        self._check_origin(request)
+        ticket = (await request.content.read(200)).decode("ascii", "replace")
+        if not ticket:
+            asked = self.screens.ask(request.headers.get("User-Agent", ""))
+            if asked is None:
+                return web.json_response({"state": "busy"})
+            return web.json_response({"state": "waiting", "ticket": asked[0], "code": asked[1]})
+        secret = self.screens.answer(ticket)
+        if secret is None:
+            return web.json_response({"state": "waiting"})
+        response = web.json_response({"state": "allowed" if secret else "refused"})
+        if secret:
+            response.set_cookie(COOKIE, secret, max_age=YEARS_10, httponly=True, samesite="Strict")
+        return response
+
+    async def _socket(self, request: web.Request) -> web.WebSocketResponse:
+        self._check_origin(request)
         socket = web.WebSocketResponse(heartbeat=10, max_msg_size=4096)
         await socket.prepare(request)
         log.info("page connected from %s", request.remote)
-        page = _Page(request.remote)
+        page = _Page(request.remote, request["screen"])
         for message in (
             {"t": "build", "id": self._build},
             {"t": "look", **self.look},

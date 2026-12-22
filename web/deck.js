@@ -26,6 +26,12 @@ const STEP = 15; // degrees of a dial for one step, as on the real deck: 24 in a
 const LONG = 500; // milliseconds
 const MOVED = 12; // pixels a finger may slip and still tap
 
+// replaceChildren, for displays with an older browser.
+function fill(parent, children) {
+  parent.textContent = '';
+  parent.append(...children);
+}
+
 let turned = 0; // degrees that turn the app's pictures upright
 
 // Sizes in units: k key, s strip, d dial, wide all together, tight share of the gap.
@@ -48,7 +54,7 @@ function buildGrid({ cols, rows, keys: numbers, rotate, dials: count, strip: siz
   dials.hidden = !count;
   points.forEach((point) => { point.hidden = !ends; });
   [strip.width, strip.height] = size; // also empties it
-  dials.replaceChildren(...Array.from({ length: count }, (_, number) => makeDial(number)));
+  fill(dials, Array.from({ length: count }, (_, number) => makeDial(number)));
   grid.style.setProperty('--cols', cols);
   grid.style.setProperty('--rows', rows);
   keys.forEach(({ image }) => setImage(image, null));
@@ -62,7 +68,7 @@ function buildGrid({ cols, rows, keys: numbers, rotate, dials: count, strip: siz
     if (!viewOnly) addTouch(element, () => number);
     return [number, { element, image }];
   }));
-  grid.replaceChildren(...[...keys.values()].map((key) => key.element));
+  fill(grid, [...keys.values()].map((key) => key.element));
   firstPoint = cols * rows;
 }
 

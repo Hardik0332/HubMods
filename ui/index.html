@@ -15,8 +15,8 @@
       <ol>
         <li id="step-app"><div><b>Stream Deck app</b><p></p></div>
           <button id="get-app" type="button">Get the app</button></li>
-        <li id="step-hub"><div><b>Your Nest Hub</b><p></p></div>
-          <button id="step-search" type="button">Find Hubs</button></li>
+        <li id="step-hub"><div><b>Your screen</b><p></p></div>
+          <button id="step-search" type="button">Find displays</button></li>
         <li id="step-wsl"><div><b>Linux for Windows (WSL)</b><p></p></div>
           <button id="install-wsl" type="button">Install</button></li>
         <li id="step-add"><div><b>Add the deck in Stream Deck</b><p></p></div>
@@ -25,13 +25,15 @@
       <button id="finish" type="button"></button>
     </div>
 
+    <div id="joining"></div>
+
     <div class="hub">
-      <div class="screen"><iframe id="preview" title="What the Hub shows" tabindex="-1"></iframe></div>
+      <div class="screen"><iframe id="preview" title="What the screen shows" tabindex="-1"></iframe></div>
     </div>
 
     <div class="showing">
       <div>
-        <h1 id="hub-name">No Hub chosen</h1>
+        <h1 id="hub-name">No screen chosen</h1>
         <p id="hub-text"></p>
       </div>
       <button id="show" type="button" hidden></button>
@@ -96,14 +98,22 @@
         <label class="row night">From<input id="clock-from" type="time" required></label>
         <label class="row night">Until<input id="clock-to" type="time" required></label>
       </div>
-      <p class="hint">When nobody touches the deck, the Hub shows a dim clock. The first touch brings the deck back without pressing a key.</p>
+      <p class="hint">When nobody touches the deck, the screen shows a dim clock. The first touch brings the deck back without pressing a key.</p>
     </fieldset>
 
     <fieldset>
-      <legend>Hub</legend>
-      <div id="hubs" role="group" aria-label="Hubs found"></div>
-      <button id="search" type="button">Find Hubs</button>
+      <legend>Google displays</legend>
+      <p class="hint">Nest Hub, Nest Hub Max and other displays with Google Cast.</p>
+      <div id="hubs" role="group" aria-label="Displays found"></div>
+      <button id="search" type="button">Find displays</button>
       <p id="search-text" class="hint" role="status"></p>
+    </fieldset>
+
+    <fieldset>
+      <legend>Other screens</legend>
+      <p class="hint">On an Echo Show, tablet or phone, open this address in the browser. On an Echo Show, say “Alexa, open Silk” first.</p>
+      <p><code id="screen-address"></code></p>
+      <div id="screens" role="group" aria-label="Allowed screens"></div>
     </fieldset>
 
     <fieldset>

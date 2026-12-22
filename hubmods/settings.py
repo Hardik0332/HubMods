@@ -36,6 +36,7 @@ DEFAULTS = {
     "clock": {"when": "never", "after": 5, "from": "23:00", "to": "07:00"},
     "hub": {"host": "", "name": "", "id": ""},  # the id stays when the address changes
     "show": True,  # keep the deck on the Hub
+    "screens": [],  # allowed browsers: {id, name, key}, where key is the fingerprint of a secret
     "setup_done": False,  # whether the first-start guide is finished
     "distro": "",  # WSL distribution for the relay; "" = find one
 }
@@ -77,6 +78,10 @@ def _check(name: str, value):
                 ipaddress.IPv4Address(value["host"])  # raises ValueError itself
             if good and value["id"]:
                 uuid.UUID(value["id"])  # and so does this
+        case "screens":
+            good = isinstance(value, list) and len(value) <= 100
+            good = good and all(isinstance(each, dict) and set(each) == {"id", "name", "key"} for each in value)
+            good = good and all(isinstance(text, str) for each in value for text in each.values())
         case "show" | "setup_done":
             good = type(value) is bool
         case "distro":

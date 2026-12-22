@@ -201,6 +201,14 @@ button:focus-visible, input:focus-visible, select:focus-visible { outline: 2px s
 #apps label.done::before { content: "✓"; color: var(--good); font-weight: 700; text-align: center; }
 #apps small { color: var(--quiet); }
 
+#screens { display: grid; gap: 6px; width: 100%; }
+#screens:empty, #joining:empty { display: none; }
+#screens div { display: grid; grid-template-columns: 1fr auto; gap: 0 10px; align-items: center; }
+#screens small { color: var(--quiet); grid-row: 2; }
+#screens button { grid-row: 1 / 3; grid-column: 2; }
+#joining { display: grid; gap: 10px; }
+#joining div { display: grid; grid-template-columns: 1fr auto auto; gap: 10px; align-items: center; padding: 14px 16px; border-radius: 10px; background: var(--raised); box-shadow: inset 0 0 0 1px var(--accent); }
+
 #hubs { display: grid; gap: 6px; width: 100%; }
 #hubs:empty { display: none; }
 #hubs button { text-align: left; display: grid; }

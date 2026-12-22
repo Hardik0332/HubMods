@@ -26,3 +26,5 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 
 The message formats of the Stream Deck + were checked against python-elgato-streamdeck (https://github.com/abcminiuser/python-elgato-streamdeck, by Dean Camera). HubMods contains no code from it.
+
+That playing silence keeps the browser of an Echo Show open was found by keep-silk-open (https://github.com/mehowq/keep-silk-open). HubMods contains no code from it.

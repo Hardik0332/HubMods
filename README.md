@@ -1,15 +1,15 @@
 # HubMods
 
-A Windows app that turns a Google Nest Hub (2nd gen) into a touch Stream Deck, controlled from the official Elgato Stream Deck app.
+A Windows app that turns a smart display into a touch Stream Deck, controlled from the official Elgato Stream Deck app. It is made for Google displays such as the Nest Hub, and also works in the browser of an Echo Show, tablet or phone.
 
-**Status:** early version, tested on one PC with Windows 11, Stream Deck 8.0.0 and one Nest Hub (2nd gen).
+**Status:** early version, tested on one PC with Windows 11, Stream Deck 8.0.0 and one Nest Hub (2nd gen). [Other screens](docs/SCREENS.md) should work but were not tested on the real devices.
 
 ## Install
 
 Run `HubMods-Setup-<version>.exe` and follow the guide in the window. It needs:
 
 - Windows 11, or Windows 10 version 2004 or later, 64-bit
-- A Nest Hub on the same network as the PC
+- A screen on the same network as the PC: a display with Google Cast, or anything with a browser
 - The Stream Deck app, version 8.0 (others are untested)
 - WSL with Ubuntu, which the guide can install
 
@@ -20,7 +20,7 @@ Closing the window keeps the deck running. Open or quit HubMods from its tray ic
 ## Good to know
 
 - **Keys, icons and profiles** are set in the Stream Deck app. HubMods sets the grid and the look.
-- **8 × 4 and 5 × 3** are separate devices in the Stream Deck app, each with its own profiles. **Custom** shows the top-left part of the 8 × 4 deck.
+- **Each layout** is a separate device in the Stream Deck app, with its own profiles. **Custom** shows the top-left part of the 8 × 4 deck.
 - **Keys that follow the app you use** are Stream Deck's Smart Profiles. They pause while the Stream Deck window is open.
 - **Security:** anyone who can press a key can run its action. HubMods accepts only your Hub and this PC.
 
