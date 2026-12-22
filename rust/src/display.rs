@@ -2,9 +2,12 @@
 
 use windows::Win32::Foundation::{LPARAM, RECT};
 use windows::Win32::Graphics::Gdi::{EnumDisplayMonitors, GetMonitorInfoW, HDC, HMONITOR, MONITORINFO, MONITORINFOEXW};
+use windows::Win32::System::Threading::GetCurrentProcessId;
 use windows::Win32::UI::HiDpi::{DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2, SetThreadDpiAwarenessContext};
-use windows::Win32::UI::WindowsAndMessaging::MONITORINFOF_PRIMARY;
-use windows::core::BOOL;
+use windows::Win32::UI::WindowsAndMessaging::{
+    FindWindowExW, GetWindowRect, GetWindowThreadProcessId, IsIconic, IsWindowVisible, MONITORINFOF_PRIMARY,
+};
+use windows::core::{BOOL, PCWSTR, w};
 
 pub type Size = (u32, u32);
 
@@ -22,6 +25,12 @@ pub struct Monitor {
 impl Monitor {
     pub fn size(&self) -> Size {
         (self.width, self.height)
+    }
+
+    /// Whether any of this area is on the screen.
+    fn touches(&self, area: RECT) -> bool {
+        let (right, bottom) = (self.left + self.width as i32, self.top + self.height as i32);
+        area.left < right && area.right > self.left && area.top < bottom && area.bottom > self.top
     }
 }
 
@@ -60,6 +69,26 @@ pub fn monitors() -> Vec<Monitor> {
     found
 }
 
+/// Whether the window of this program is on a screen. A folder can have the same name.
+pub fn shows_our_window(monitor: &Monitor) -> bool {
+    let mut last = None;
+    unsafe {
+        while let Ok(window) = FindWindowExW(None, last, PCWSTR::null(), w!("HubMods")) {
+            last = Some(window);
+            let (mut owner, mut area) = (0, RECT::default());
+            GetWindowThreadProcessId(window, Some(&mut owner));
+            if owner == GetCurrentProcessId()
+                && IsWindowVisible(window).as_bool()
+                && !IsIconic(window).as_bool()
+                && GetWindowRect(window, &mut area).is_ok()
+            {
+                return monitor.touches(area);
+            }
+        }
+    }
+    false
+}
+
 /// Text from one of Windows' fixed fields.
 pub(crate) fn text(field: &[u16]) -> String {
     let end = field.iter().position(|&each| each == 0).unwrap_or(field.len());
@@ -93,6 +122,15 @@ mod tests {
         let chosen = |name| choose(&found, name).map(|each| each.device.as_str());
         assert_eq!([chosen("B"), chosen(""), chosen("gone")], [Some("B"), Some("A"), Some("A")]);
         assert_eq!(choose(&[], "A"), None);
+    }
+
+    #[test]
+    fn knows_what_is_on_a_screen() {
+        let screen = Monitor { left: -800, top: 100, ..monitor("A", false) };
+        let area = |left, top, right, bottom| screen.touches(RECT { left, top, right, bottom });
+        assert!(area(-10, 600, 500, 900) && area(-900, 0, 100, 800));
+        assert!(!area(0, 100, 500, 600) && !area(-800, 700, 0, 900));
+        assert!(!shows_our_window(&screen)); // tests have none
     }
 
     #[test]

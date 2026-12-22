@@ -43,8 +43,11 @@ pub struct Pace {
     pub calm_after: Duration,
     /// After so long without a change, the picture is sent once more, but sharp.
     pub still: Duration,
-    /// The preview in the window shows itself, so keep that slow.
+    /// Between pictures for the preview while our window is on the screen that is shown. The
+    /// preview then shows itself, and each picture of it would bring the next one.
     pub preview: Duration,
+    /// Until the next look where our window is.
+    pub window: Duration,
     /// Until the next look for screens that were plugged in, removed or changed.
     pub look_again: Duration,
     /// Windows forgets a finger that it hears nothing about for longer.
@@ -65,6 +68,7 @@ impl Default for Pace {
             calm_after: ms(1000),
             still: ms(400),
             preview: ms(500),
+            window: ms(250),
             look_again: ms(2000),
             hold: ms(100),
             away: ms(20_000),
@@ -89,6 +93,8 @@ pub trait Windows {
     fn finger(&mut self, number: u32, kind: Kind, at: (i32, i32));
     fn hold(&mut self);
     fn lift_all(&mut self);
+    /// Whether the window of HubMods can be seen on this screen.
+    fn shows_our_window(&mut self, monitor: &Monitor) -> bool;
 }
 
 /// The monitor that exists only in Windows.
@@ -150,6 +156,9 @@ impl Windows for Desktop {
         if self.touch.is_some() {
             self.touch(Touch::lift_all);
         }
+    }
+    fn shows_our_window(&mut self, monitor: &Monitor) -> bool {
+        display::shows_our_window(monitor)
     }
 }
 
@@ -452,6 +461,7 @@ impl<W: Windows, E: Extra> Worker<W, E> {
         let (mut look_again, mut moved, mut next_look) = (start, start, start);
         let mut seen: Option<Instant> = None; // when a display last showed it. The preview does not count
         let mut problem = String::new();
+        let (mut mirrored, mut look_for_window) = (false, start);
         loop {
             let now = Instant::now();
             let (wanted, room, anybody, rearrange) = {
@@ -490,6 +500,13 @@ impl<W: Windows, E: Extra> Worker<W, E> {
                         self.present(shown.as_ref().filter(|_| pictures.is_some()));
                     }
                 }
+                if now >= look_for_window
+                    && let Some((_, monitor)) = &shown
+                {
+                    look_for_window = now + self.pace.window;
+                    let preview = stream.state().viewers.iter().any(|each| each.preview);
+                    mirrored = preview && self.windows.shows_our_window(monitor);
+                }
                 if let Some(pictures) = &mut pictures {
                     let size = shown.as_ref().map_or((0, 0), |(size, _)| *size);
                     if now >= next_look {
@@ -516,7 +533,7 @@ impl<W: Windows, E: Extra> Worker<W, E> {
                         next_look = now + pace;
                     }
                     if !before.is_empty() {
-                        self.send(&before, size, now, now.duration_since(moved) > self.pace.still);
+                        self.send(&before, size, now, now.duration_since(moved) > self.pace.still, mirrored);
                     }
                 } else {
                     next_look = now + self.pace.not_there;
@@ -530,7 +547,7 @@ impl<W: Windows, E: Extra> Worker<W, E> {
                     Next::Send => {
                         if let (false, Some((size, _))) = (before.is_empty(), &shown) {
                             let now = Instant::now();
-                            self.send(&before, *size, now, now.duration_since(moved) > self.pace.still);
+                            self.send(&before, *size, now, now.duration_since(moved) > self.pace.still, mirrored);
                         } else {
                             break;
                         }
@@ -599,27 +616,29 @@ impl<W: Windows, E: Extra> Worker<W, E> {
         }
     }
 
-    fn send(&self, pixels: &[u8], size: Size, now: Instant, still: bool) {
+    /// `mirrored` is whether the preview shows itself.
+    fn send(&self, pixels: &[u8], size: Size, now: Instant, still: bool, mirrored: bool) {
         // Decided while nobody else can change it, packed while they can.
         let jobs: Vec<_> = {
             let mut state = self.stream.state();
             let quality = state.choice.quality;
             let mut jobs = Vec::new();
             for viewer in &mut state.viewers {
-                if viewer.under_way >= UNDER_WAY || viewer.next_at.is_some_and(|next| now < next) {
+                let slow = mirrored && viewer.preview;
+                if viewer.under_way >= UNDER_WAY || (slow && viewer.next_at.is_some_and(|next| now < next)) {
                     continue;
                 }
                 let job = if let Some(changed) = viewer.changed.take() {
                     let area = changed.whole_blocks(size);
                     viewer.rough = Some(viewer.rough.map_or(area, |rough| rough.join(area)));
                     (area, quality)
-                } else if let Some(rough) = viewer.rough.take_if(|_| still && !viewer.preview) {
+                } else if let Some(rough) = viewer.rough.take_if(|_| still && !slow) {
                     (rough, SHARP)
                 } else {
                     continue;
                 };
                 viewer.under_way += 1;
-                if viewer.preview {
+                if slow {
                     viewer.next_at = Some(now + self.pace.preview);
                 }
                 jobs.push((job, viewer.out.clone()));

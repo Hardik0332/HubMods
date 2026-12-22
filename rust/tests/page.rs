@@ -459,6 +459,9 @@ impl Windows for Touched {
     }
     fn hold(&mut self) {}
     fn lift_all(&mut self) {}
+    fn shows_our_window(&mut self, _: &Monitor) -> bool {
+        false
+    }
 }
 
 #[tokio::test]

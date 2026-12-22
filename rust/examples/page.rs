@@ -72,6 +72,9 @@ impl Windows for Painted {
     }
     fn hold(&mut self) {}
     fn lift_all(&mut self) {}
+    fn shows_our_window(&mut self, _: &Monitor) -> bool {
+        false
+    }
 }
 
 fn say(action: &Action) {

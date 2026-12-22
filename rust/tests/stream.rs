@@ -30,6 +30,7 @@ struct World {
     painted: Vec<([u32; 4], u8)>,
     locked: bool,
     open: i32,
+    window_here: bool,
     touches: Vec<(u32, Kind, Place)>,
     holds: u32,
     // the extra monitor
@@ -99,6 +100,9 @@ impl Windows for Shared {
         self.get().holds += 1;
     }
     fn lift_all(&mut self) {}
+    fn shows_our_window(&mut self, _: &Monitor) -> bool {
+        self.get().window_here
+    }
 }
 
 impl Extra for Shared {
@@ -159,6 +163,7 @@ fn hurry() -> Pace {
         away: ms(150),
         not_there: ms(10),
         hold: ms(20),
+        window: ms(5),
         ..Pace::default()
     }
 }
@@ -318,6 +323,30 @@ fn a_new_choice_counts_at_once() {
     setup.until("the other screen", |setup| setup.sizes().len() == 2);
     assert_eq!(setup.sizes()[1], json!({"t": "screen", "w": 800, "h": 600}));
     assert_eq!(setup.world.get().open, 1); // the first one was closed
+}
+
+#[test]
+fn the_preview_is_slow_only_while_it_shows_itself() {
+    let mut counts = vec![];
+    for here in [false, true] {
+        let setup = Setup::new("", |world| world.window_here = here);
+        let (out, mut sent) = unbounded_channel();
+        let preview = setup.stream.join(out, true);
+        setup.stream.turn(true);
+        let mut count = 0;
+        for step in 0..60 {
+            setup.world.get().painted = vec![([step * 10, 0, step * 10 + 20, 20], 200)];
+            sleep(Duration::from_millis(10));
+            while let Ok(message) = sent.try_recv() {
+                if matches!(message, Message::Binary(_)) {
+                    count += 1;
+                    setup.stream.drawn(preview);
+                }
+            }
+        }
+        counts.push(count);
+    }
+    assert!(counts[0] > 20 && counts[1] <= 3, "{counts:?}");
 }
 
 #[test]
