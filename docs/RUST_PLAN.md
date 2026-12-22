@@ -81,3 +81,12 @@ On the development PC (NVIDIA RTX 4060 Ti), `cargo run --release --example measu
 - In WSL: connections are joined within 15 ms, a byte goes there and back in 0.13 ms, and it ends with HubMods.
 - `rust/src/engine.rs` joins all parts of steps 1 to 5. With a stand-in for Stream Deck that came through WSL: 160 pictures in 0.3 s, a key press reached it after 0.17 ms, and the program used 5.5 MB.
 - **TEST with the real Stream Deck app and the Nest Hub.**
+
+## Steps 1 to 5 on the real devices, 2026-12-22
+
+`headless` ran in place of the installed version, with a copy of the user's settings.
+
+- The real Stream Deck app was connected 1.7 s after the start. The Hub loaded the page 12.6 s after it was told to, about as long as with the Python version.
+- 18 key presses arrived, and the user confirms that the keys work.
+- A copy of the 2560 × 1440 screen: 31 pictures a second on the Hub, 12 ms each (Python: 22). The program used 101 MB and 15 % of one core meanwhile, most of the memory for the graphics card.
+- **Still to confirm by the user:** touches while a screen is shown at this speed, the keys following the app, and the deck coming back after "Hey Google".
