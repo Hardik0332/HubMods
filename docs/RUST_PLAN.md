@@ -89,4 +89,6 @@ On the development PC (NVIDIA RTX 4060 Ti), `cargo run --release --example measu
 - The real Stream Deck app was connected 1.7 s after the start. The Hub loaded the page 12.6 s after it was told to, about as long as with the Python version.
 - 18 key presses arrived, and the user confirms that the keys work.
 - A copy of the 2560 × 1440 screen: 31 pictures a second on the Hub, 12 ms each (Python: 22). The program used 101 MB and 15 % of one core meanwhile, most of the memory for the graphics card.
-- **Still to confirm by the user:** touches while a screen is shown at this speed, the keys following the app, and the deck coming back after "Hey Google".
+- In a second round the Hub reached 39 and 42 pictures a second, 14 to 15 ms each. That keeps it busy about 60 % of the time.
+- The buttons on the Hub that switch between deck and display worked each time. When the Hub closed the page, it was opened again 10 seconds later and was back after 12.
+- **Still to confirm by the user:** how touches feel while a screen is shown at this speed, and the keys following the app.
