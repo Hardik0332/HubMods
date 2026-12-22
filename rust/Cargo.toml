@@ -5,6 +5,10 @@ edition = "2024"
 publish = false
 description = "Turns a smart display into a touch Stream Deck and a second screen"
 
+[[bin]]
+name = "HubMods"
+path = "src/main.rs"
+
 [dependencies]
 ab_glyph = "0.2"
 axum = { version = "0.8", default-features = false, features = ["http1", "tokio", "ws"] }
@@ -19,14 +23,19 @@ png = "0.18"
 serde = { version = "1", features = ["derive"] }
 serde_json = { version = "1", features = ["preserve_order"] }
 sha2 = "0.10"
+tao = { version = "0.38", default-features = false, features = ["rwh_06"] }
 tempfile = "3"
 tokio = { version = "1", features = ["io-util", "macros", "net", "process", "rt-multi-thread", "sync", "time"] }
 tokio-native-tls = "0.3"
 tokio-util = "0.7"
+windows-registry = "0.6"
+wry = { version = "0.58", default-features = false, features = ["os-webview"] }
 
 [dependencies.windows]
 version = "0.62"
 features = [
+    "Win32_Devices_DeviceAndDriverInstallation",
+    "Win32_Devices_Properties",
     "Win32_Foundation",
     "Win32_Globalization",
     "Win32_Graphics_Direct3D",
@@ -35,13 +44,20 @@ features = [
     "Win32_Graphics_Dxgi",
     "Win32_Graphics_Dxgi_Common",
     "Win32_Graphics_Gdi",
+    "Win32_Security",
+    "Win32_System_LibraryLoader",
+    "Win32_System_Registry",
     "Win32_System_SystemInformation",
     "Win32_System_Threading",
     "Win32_UI_Controls",
     "Win32_UI_HiDpi",
     "Win32_UI_Input_Pointer",
+    "Win32_UI_Shell",
     "Win32_UI_WindowsAndMessaging",
 ]
+
+[build-dependencies]
+winresource = "0.1"
 
 [dev-dependencies]
 jpeg-decoder = { version = "0.3", default-features = false }

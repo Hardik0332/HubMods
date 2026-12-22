@@ -2,6 +2,7 @@
 //!
 //! This is the Rust version, in the making. See docs/RUST_PLAN.md.
 
+pub mod api;
 pub mod app_keys;
 pub mod card;
 pub mod cast;
@@ -11,11 +12,13 @@ pub mod display;
 pub mod dock;
 pub mod elgato;
 pub mod engine;
+pub mod extra;
 pub mod find;
 pub mod grab;
 pub mod keeper;
 pub mod key_icons;
 pub mod links;
+pub mod logbook;
 pub mod models;
 pub mod page;
 pub mod picture;

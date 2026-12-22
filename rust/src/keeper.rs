@@ -195,6 +195,21 @@ pub enum HubState {
     Other(String),
 }
 
+impl HubState {
+    /// The word the window knows, and the name of another app.
+    pub fn name(&self) -> (&'static str, &str) {
+        match self {
+            Self::None => ("none", ""),
+            Self::Connecting => ("connecting", ""),
+            Self::Unreachable => ("unreachable", ""),
+            Self::Idle => ("idle", ""),
+            Self::Opening => ("opening", ""),
+            Self::Showing => ("showing", ""),
+            Self::Other(name) => ("other", name),
+        }
+    }
+}
+
 pub struct Pace {
     pub poll: Duration,
     pub lost: Duration,

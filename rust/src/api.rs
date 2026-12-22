@@ -1,0 +1,206 @@
+//! What the page in the window may ask for.
+
+use std::path::PathBuf;
+use std::sync::{Arc, Mutex};
+use std::time::Instant;
+
+use log::{info, warn};
+use serde_json::{Map, Value, json};
+use windows::Win32::UI::Shell::ShellExecuteW;
+use windows::Win32::UI::WindowsAndMessaging::SW_SHOWNORMAL;
+use windows::core::{HSTRING, PCWSTR};
+use windows_registry::CURRENT_USER;
+
+use crate::engine::Engine;
+use crate::profiles::ProfileError;
+use crate::settings::WEB_PORT;
+use crate::stream::EXTRA;
+use crate::{display, extra, find, keeper};
+
+const RUN: &str = r"Software\Microsoft\Windows\CurrentVersion\Run";
+const NAME: &str = "HubMods";
+/// Only to see which network leads out; nothing is sent.
+const ANYWHERE: &str = "1.1.1.1";
+
+pub struct Api {
+    pub engine: Arc<Engine>,
+    /// Why nothing works, for the user.
+    pub problem: Mutex<String>,
+    pub log_file: PathBuf,
+}
+
+impl Api {
+    /// Answers a question of the page. Null if there is nothing to say.
+    pub async fn answer(&self, name: &str, words: &[Value]) -> Value {
+        let text = |at: usize| words.get(at).and_then(Value::as_str).unwrap_or("");
+        let yes = |at: usize| words.get(at) == Some(&Value::Bool(true));
+        let screens = |act: &dyn Fn(&mut crate::screens::Screens)| self.engine.page.with_screens(act);
+        match name {
+            "state" => return self.state(),
+            "change" => {
+                return self.change(words.first().and_then(Value::as_object).cloned().unwrap_or_default()).await;
+            }
+            "search" => return search().await,
+            "app_keys" => return self.app_keys().await,
+            "add_app_keys" => {
+                return self
+                    .engine
+                    .app_profiles()
+                    .add(text(0))
+                    .await
+                    .map_or_else(|ProfileError(text)| text, |()| String::new())
+                    .into();
+            }
+            "monitors" => return blocking(monitors).await,
+            "add_screen" => return blocking(|| change_screen(extra::ADD).into()).await,
+            "remove_screen" => return self.remove_screen().await,
+            "allow_screen" if yes(1) => screens(&|screens| screens.allow(text(0))),
+            "allow_screen" => screens(&|screens| screens.refuse(text(0))),
+            "forget_screen" => self.engine.page.forget_screen(text(0)),
+            "set_autostart" => set_autostart(yes(0)),
+            "arrange_screens" => open("open", "ms-settings:display", ""),
+            "get_stream_deck" => open("open", "https://www.elgato.com/s/stream-deck-app", ""),
+            // Windows asks for permission. The terminal stays open so that the questions and the
+            // result of the installation can be read.
+            "install_wsl" => open("runas", "cmd.exe", "/k wsl --install -d Ubuntu"),
+            "open_log" => open("open", &self.log_file.to_string_lossy(), ""),
+            _ => warn!("the window asked for {name}, which does not exist"),
+        }
+        Value::Null
+    }
+
+    fn state(&self) -> Value {
+        json!({
+            "settings": self.engine.settings().values(),
+            "status": self.status(),
+            "problem": *self.problem.lock().unwrap_or_else(|broken| broken.into_inner()),
+            "autostart": autostart(),
+            "stream_deck": self.engine.has_stream_deck(),
+        })
+    }
+
+    fn status(&self) -> Value {
+        let (hub, relay, page) = (self.engine.keeper.state(), self.engine.relay.state(), &self.engine.page);
+        let (hub, app) = hub.name();
+        let here = page.screens_here();
+        let known: Vec<_> = page
+            .known_screens()
+            .into_iter()
+            .map(|each| json!({"here": here.contains(&each.id), "id": each.id, "name": each.name}))
+            .collect();
+        let waiting = page.with_screens(|screens| screens.waiting(Instant::now()));
+        let waiting: Vec<_> = waiting.into_iter().map(|(code, name)| json!({"code": code, "name": name})).collect();
+        json!({
+            "ready": self.engine.is_ready(),
+            "hub": hub,
+            "hub_app": app,
+            "hub_slow": self.engine.keeper.slow(),
+            "app": self.engine.dock.app_connected(),
+            "address": relay.address,
+            "relay_problem": relay.trouble.as_ref().map_or("", |trouble| &trouble.text),
+            "wsl_missing": relay.trouble.as_ref().is_some_and(|trouble| trouble.missing),
+            "screens": {
+                "address": format!("{}:{WEB_PORT}", keeper::address_towards(ANYWHERE)),
+                "waiting": waiting,
+                "known": known,
+            },
+        })
+    }
+
+    /// What went wrong, or an empty text.
+    pub async fn change(&self, changes: Map<String, Value>) -> Value {
+        let done = self.engine.apply(changes).await;
+        done.map_or_else(
+            |error| {
+                warn!("refused a change: {error}");
+                error.into()
+            },
+            |()| "".into(),
+        )
+    }
+
+    async fn app_keys(&self) -> Value {
+        match self.engine.app_profiles().offer().await {
+            Ok(apps) => {
+                let apps: Vec<_> =
+                    apps.into_iter().map(|(name, state)| json!({"name": name, "state": state.name()})).collect();
+                json!({"apps": apps, "problem": ""})
+            }
+            Err(ProfileError(text)) => json!({"apps": [], "problem": text}),
+        }
+    }
+
+    async fn remove_screen(&self) -> Value {
+        let problem = blocking(|| change_screen(extra::REMOVE).into()).await;
+        let mut display = self.engine.settings().values()["display"].clone();
+        if problem == "" && display["monitor"] == EXTRA {
+            display["monitor"] = "".into();
+            let changes = json!({"display": display, "mode": "deck"});
+            self.change(changes.as_object().cloned().unwrap_or_default()).await;
+        }
+        problem
+    }
+}
+
+/// For what makes a thread wait.
+async fn blocking(act: impl FnOnce() -> Value + Send + 'static) -> Value {
+    tokio::task::spawn_blocking(act).await.unwrap_or(Value::Null)
+}
+
+async fn search() -> Value {
+    let show = |each: find::Device| json!({"model": each.about(), "host": each.host, "name": each.name, "id": each.id});
+    find::search().await.into_iter().map(show).collect()
+}
+
+/// The screens Windows has, and whether HubMods can add one.
+fn monitors() -> Value {
+    display::use_real_pixels();
+    let state = extra::state();
+    let ours = extra::find().filter(|_| state == "ready").map(|(name, _)| name); // not one of the others in the list
+    let list: Vec<_> = display::monitors()
+        .into_iter()
+        .filter(|each| Some(&each.device) != ours.as_ref())
+        .map(|each| json!({"device": each.device, "width": each.width, "height": each.height, "main": each.main}))
+        .collect();
+    json!({"extra": state, "monitors": list})
+}
+
+/// Says what went wrong or what is left to do.
+fn change_screen(what: &'static str) -> String {
+    match extra::ask_windows(what) {
+        Err(error) => {
+            warn!("{what}: {}", error.text);
+            error.text
+        }
+        Ok(restart) => {
+            info!("{what} worked{}", if restart { ", Windows wants a restart" } else { "" });
+            // It asks for one although all works. Only worth saying if the monitor is missing.
+            let unfinished = what == extra::ADD && restart && extra::find().is_none();
+            if unfinished { "Restart Windows to finish.".into() } else { String::new() }
+        }
+    }
+}
+
+/// Opens a file, a page or a program, the way a double click does.
+pub fn open(how: &str, what: &str, words: &str) {
+    let (how, what, words) = (HSTRING::from(how), HSTRING::from(what), HSTRING::from(words));
+    unsafe { ShellExecuteW(None, &how, &what, &words, PCWSTR::null(), SW_SHOWNORMAL) };
+}
+
+fn start_command() -> String {
+    let own = std::env::current_exe().unwrap_or_default();
+    format!("\"{}\" --hidden", own.display())
+}
+
+fn autostart() -> bool {
+    CURRENT_USER.open(RUN).and_then(|key| key.get_string(NAME)).is_ok_and(|command| command == start_command())
+}
+
+fn set_autostart(wanted: bool) {
+    let done = CURRENT_USER
+        .create(RUN)
+        .and_then(|key| if wanted { key.set_string(NAME, start_command()) } else { key.remove_value(NAME) });
+    if let (true, Err(error)) = (wanted, done) {
+        warn!("cannot start with Windows: {error}");
+    }
+}

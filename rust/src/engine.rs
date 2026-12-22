@@ -1,6 +1,7 @@
 //! Everything that runs behind the window: dock, relay, page, pictures and the Hub.
 
 use std::net::Ipv4Addr;
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex, MutexGuard};
 use std::thread::JoinHandle;
 use std::time::{Duration, Instant};
@@ -15,6 +16,7 @@ use crate::app_keys::APPS;
 use crate::clock::{Idle, minute_of_day, time_text};
 use crate::dock::{Dock, Event};
 use crate::elgato::Connector;
+use crate::extra;
 use crate::keeper::{self, HomeNetwork, Keeper};
 use crate::links;
 use crate::page::{Action, HubPage};
@@ -22,7 +24,7 @@ use crate::profiles::AppProfiles;
 use crate::relay::{Ports, Relay};
 use crate::screens::Screens;
 use crate::settings::{Settings, WEB_PORT};
-use crate::stream::{self, Desktop, NoExtra, ScreenStream};
+use crate::stream::{self, Desktop, ScreenStream};
 
 pub struct Engine {
     settings: Arc<Mutex<Settings>>,
@@ -31,6 +33,8 @@ pub struct Engine {
     pub relay: Relay,
     pub keeper: Keeper,
     connector: Connector,
+    /// Whether the page can be opened.
+    ready: AtomicBool,
     stream: ScreenStream,
     screen_thread: Mutex<Option<JoinHandle<()>>>,
     idle: Mutex<Idle>,
@@ -74,7 +78,7 @@ impl Engine {
         let (stream, screen_thread) = ScreenStream::start(
             choice,
             place,
-            || (Desktop::default(), NoExtra),
+            || (Desktop::default(), extra::Monitor),
             move |(left, top)| save_place(json!({"place": [left, top]})),
             stream::Pace::default(),
         );
@@ -82,6 +86,7 @@ impl Engine {
         let engine = Self {
             keeper: Keeper::new(settings.clone(), page.clone(), keeper::Pace::default()),
             connector: Connector::default(),
+            ready: AtomicBool::new(false),
             settings,
             dock,
             page,
@@ -104,6 +109,7 @@ impl Engine {
         let page = CancellationToken::new();
         let _end = page.clone().drop_guard();
         self.page.start((Ipv4Addr::UNSPECIFIED, port).into(), page).await?;
+        self.ready.store(true, Ordering::Relaxed);
         let waiting = self.waiting.lock().unwrap_or_else(|broken| broken.into_inner()).take();
         let Some((from_dock, from_page)) = waiting else { return Ok(()) }; // it runs already
         tokio::join!(
@@ -115,6 +121,15 @@ impl Engine {
             links::watch(&self.connector, || self.dock.serials().1, || Some(links::front_program()), links::POLL,),
         );
         Ok(())
+    }
+
+    pub fn is_ready(&self) -> bool {
+        self.ready.load(Ordering::Relaxed)
+    }
+
+    /// Whether the Stream Deck app is installed.
+    pub fn has_stream_deck(&self) -> bool {
+        self.connector.stream_deck().exists()
     }
 
     /// Makes keys for apps in Stream Deck.

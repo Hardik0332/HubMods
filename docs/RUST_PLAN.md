@@ -31,7 +31,7 @@ The Hub needs 12 to 17 ms to draw a picture. That does not change.
 4. **The Nest Hub.** Finding it, opening the page and keeping it open (Google Cast). **Written on 2026-12-22**, see below.
 5. **Relay.** The part inside WSL as one Linux program, so that it needs no Python there either. **Written on 2026-12-22**, see below.
 6. **Stream Deck connection.** Links, app keys, profiles. **Done on 2026-12-22**, see below.
-7. **Window and tray.** The same pages in WebView2, which is closed when the window is hidden. The extra monitor, start with Windows.
+7. **Window and tray.** The same pages in WebView2, which is closed when the window is hidden. The extra monitor, start with Windows. **Written on 2026-12-22**, see below.
 8. **Installer.** Test in the virtual machine, then on the user's PC. Then the Python version goes.
 
 ## Step 1, measured
@@ -100,3 +100,23 @@ On the development PC (NVIDIA RTX 4060 Ti), `cargo run --release --example measu
 - The tables of keys were taken over by a script. `tools/compare_profiles.py`: all 306 pages for 13 apps on five decks are the same as from the Python version, and so are the programs found on this PC. The 166 key pictures differ by 0.6 of 255 in the middle, at most 3.7, which nobody can see.
 - The real Stream Deck app answers through its connector within 0.2 s, and both versions say the same about the 13 apps.
 - **TEST with the real Stream Deck app:** making a profile. That changes the user's own profiles, so it waits for the window in step 7, where the user can choose an app.
+
+## Step 7, checked
+
+The program is `rust/target/release/HubMods.exe`: one file of 6 MB (the Python version: 47 MB in many files), with the pages and the driver inside. Next to it belongs only the relay for Linux.
+
+Next to the installed version, with a copy of the settings and ports of its own:
+
+| | Python version | Rust |
+|---|---|---|
+| HubMods itself | 158 MB | 6.4 MB |
+| With the window open, all helpers counted | about 400 MB | 264 to 273 MB, nearly all of it WebView2 |
+| In the tray | the same as open | **7 MB, 22 MB with the helpers for WSL** |
+| Until the window is there | not measured | 0.5 s, and 0.3 s when it comes back |
+
+- The pages are the same files as before. All questions of the window were answered: state, settings, monitors, app keys, search.
+- Closing the window ends its browser. A second start brings the window back. `HubMods.exe --quit` ends a running HubMods in 0.05 to 0.3 s, and nothing stays in WSL.
+- The extra monitor, with the driver that is installed on the development PC: it came at its remembered place when a stand-in for a display connected, with the first picture after 0.4 s, and was gone after quitting.
+- `--data <folder>` starts it with settings, ports and a name of its own, for tests next to an installed HubMods.
+- **TEST by the user:** the tray icon and its menu, the window, and the extra monitor on the Nest Hub.
+- **TEST in the virtual machine (step 8):** adding and removing the driver from Rust.
