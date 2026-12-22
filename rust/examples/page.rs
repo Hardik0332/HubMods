@@ -1,0 +1,149 @@
+//! The page server alone, for tools/compare_pages.py and for a look in a browser: page <port>
+//! Takes what the dock and the settings would do as JSON lines, and prints what was done on a
+//! page. The Windows screen it shows is painted, so nothing of the real one is seen.
+
+use std::io::{BufRead, stdin};
+use std::time::Instant;
+
+use hubmods::display::{Monitor, Size};
+use hubmods::dock::Stroke;
+use hubmods::grab::Grab;
+use hubmods::models::Model;
+use hubmods::page::{Action, HubPage};
+use hubmods::screens::Screens;
+use hubmods::settings::DisplayChoice;
+use hubmods::stream::{NoExtra, Pace, Pictures, ScreenStream, Windows};
+use hubmods::touch::Kind;
+use serde_json::{Value, json};
+use tokio::sync::mpsc::unbounded_channel;
+use tokio_util::sync::CancellationToken;
+
+struct Painted;
+
+struct Painting {
+    size: Size,
+    pixels: Vec<u8>,
+    start: Instant,
+    last: u32,
+}
+
+impl Pictures for Painting {
+    /// A box that runs across a dark screen with a grid.
+    fn grab(&mut self) -> Grab {
+        let (width, height) = self.size;
+        let left = (self.start.elapsed().as_millis() / 6) as u32 % (width - 120);
+        if left == self.last {
+            return Grab::Same;
+        }
+        self.last = left;
+        for (at, pixel) in self.pixels.as_chunks_mut::<4>().0.iter_mut().enumerate() {
+            let (x, y) = (at as u32 % width, at as u32 / width);
+            let inside = (left..left + 100).contains(&x) && (height - 160..height - 60).contains(&y);
+            let line = x % 64 == 0 || y % 64 == 0;
+            *pixel = if inside {
+                [84, 180, 255, 0]
+            } else if line {
+                [106, 72, 49, 0]
+            } else {
+                [74, 50, 32, 0]
+            };
+        }
+        Grab::New
+    }
+    fn pixels(&self) -> &[u8] {
+        &self.pixels
+    }
+    fn eager(&self) -> bool {
+        true
+    }
+}
+
+impl Windows for Painted {
+    type Pictures = Painting;
+    fn monitors(&mut self) -> Vec<Monitor> {
+        vec![Monitor { device: "painted".into(), left: 0, top: 0, width: 2560, height: 1440, main: true }]
+    }
+    fn pictures(&mut self, _: &Monitor, size: Size) -> Result<Painting, String> {
+        let pixels = vec![0; (size.0 * size.1 * 4) as usize];
+        Ok(Painting { size, pixels, start: Instant::now(), last: u32::MAX })
+    }
+    fn finger(&mut self, number: u32, kind: Kind, at: (i32, i32)) {
+        println!("{}", json!(["finger", number, format!("{kind:?}").to_lowercase(), at.0, at.1]));
+    }
+    fn hold(&mut self) {}
+    fn lift_all(&mut self) {}
+}
+
+fn say(action: &Action) {
+    let line = match *action {
+        Action::Key { key, down } => json!(["key", key, down]),
+        Action::Dial { dial, down } => json!(["dial", dial, down]),
+        Action::Turn { dial, steps } => json!(["turn", dial, steps]),
+        Action::Strip(Stroke::Tap((x, y))) => json!(["strip", "tap", x, y]),
+        Action::Strip(Stroke::Hold((x, y))) => json!(["strip", "hold", x, y]),
+        Action::Strip(Stroke::Swipe((x, y), (x2, y2))) => json!(["strip", "swipe", x, y, x2, y2]),
+        Action::Touch => json!(["touch"]),
+        Action::Mode { display } => json!(["mode", if display { "display" } else { "deck" }]),
+    };
+    println!("{line}");
+}
+
+#[tokio::main]
+async fn main() {
+    let port: u16 = std::env::args().nth(1).and_then(|port| port.parse().ok()).expect("page <port>");
+    let (sender, mut actions) = unbounded_channel();
+    let look = json!({"gap": 12, "radius": 14, "background": "#000000"}).as_object().unwrap().clone();
+    let page = HubPage::new(Model::find("xl").unwrap(), (8, 4), look, Screens::new(vec![], |_| {}), sender);
+    let choice = DisplayChoice { monitor: String::new(), touch: true, quality: 70, button: true };
+    let (stream, thread) = ScreenStream::start(choice, None, || (Painted, NoExtra), |_| {}, Pace::default());
+    page.set_stream(stream.clone());
+    let end = CancellationToken::new();
+    println!("{}", page.start(([127, 0, 0, 1], port).into(), end.clone()).await.unwrap().port());
+    let (deck, screen) = (page.clone(), stream.clone());
+    tokio::spawn(async move {
+        while let Some(action) = actions.recv().await {
+            say(&action);
+            if let Action::Mode { display } = action {
+                deck.set_mode(display, true);
+                screen.turn(display);
+            }
+        }
+    });
+    let screen = stream.clone();
+    tokio::task::spawn_blocking(move || {
+        for line in stdin().lock().lines().map_while(Result::ok) {
+            let command: Vec<Value> = serde_json::from_str(&line).expect("a list");
+            let number = |at: usize| command[at].as_u64().unwrap_or(0);
+            let bytes = |at: usize| -> Vec<u8> {
+                let text = command[at].as_str().unwrap_or("").as_bytes();
+                text.chunks(2).map(|two| u8::from_str_radix(str::from_utf8(two).unwrap(), 16).unwrap()).collect()
+            };
+            match command[0].as_str().unwrap_or("") {
+                "image" => page.image(number(1) as u8, bytes(2)),
+                "strip" => page.strip_image([1, 2, 3, 4].map(|at| number(at) as u16), &bytes(5)),
+                "point" => page.set_point(number(1) as u8, bytes(2).try_into().unwrap()),
+                "clear" => page.clear(command[1].as_u64().map(|key| key as u8)),
+                "brightness" => page.set_brightness(number(1) as u8),
+                "app" => page.set_app(command[1] == true),
+                "clock" => page.set_clock(command[1].as_str().map(String::from)),
+                "grid" => {
+                    page.set_grid(
+                        Model::find(command[1].as_str().unwrap()).unwrap(),
+                        (number(2) as u8, number(3) as u8),
+                    );
+                }
+                "look" => page.set_look(command[1].as_object().unwrap().clone()),
+                "mode" => {
+                    page.set_mode(command[1] == "display", command[2] == true);
+                    screen.turn(command[1] == "display");
+                }
+                other => panic!("what is {other}?"),
+            }
+        }
+    })
+    .await
+    .unwrap();
+    end.cancel();
+    stream.quit();
+    thread.join().unwrap();
+}

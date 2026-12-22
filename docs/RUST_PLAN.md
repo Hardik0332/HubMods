@@ -27,7 +27,7 @@ The Hub needs 12 to 17 ms to draw a picture. That does not change.
 
 1. **Screen and touch.** Monitors, grabbing with the graphics card (DXGI desktop duplication) with the old way as a fallback, compare, pack, touches. Measure it. **Done on 2026-12-22**, see below.
 2. **Dock.** Framing, models, dock and deck, tunnel. Tested with the same stand-in for the Stream Deck app. **Framing, models, dock and deck done on 2026-12-22**; the tunnel comes with the relay in step 5.
-3. **Page server and stream.** HTTP, WebSocket, allowed screens, sending pictures, settings, clock.
+3. **Page server and stream.** HTTP, WebSocket, allowed screens, sending pictures, settings, clock. **Done on 2026-12-22**, see below.
 4. **The Nest Hub.** Finding it, opening the page and keeping it open (Google Cast).
 5. **Relay.** The part inside WSL as one Linux program, so that it needs no Python there either.
 6. **Stream Deck connection.** Links, app keys, profiles.
@@ -58,3 +58,12 @@ On the development PC (NVIDIA RTX 4060 Ti), `cargo run --release --example measu
 - The 13 tests of the dock and the 2 of the framing are moved to Rust and pass.
 - `tools/compare_docks.py` feeds the Python and the Rust dock the same messages, about 2,000 for each of the five models, some of them damaged. All answers and all pictures were the same, byte for byte.
 - Not tested yet: the real Stream Deck app. That needs the relay (step 5).
+
+## Step 3, checked
+
+- All tests of the settings, the clock, the allowed screens, the page server and the stream are moved to Rust and pass, with a few new ones. The code of the extra monitor itself follows in step 7; the stream is tested with a stand-in for it.
+- `tools/compare_pages.py` does the same 3,000 random things to the Python and the Rust page server: 4,289 messages to the page and 552 actions were the same.
+- The user's real `settings.json` reads the same in both, value by value.
+- In a desktop browser with a painted screen: 65 pictures a second (30 before), 9 MB, 4 % of one core at half that speed.
+- The files of the page are part of the program now, so nothing can be missing or changed.
+- **TEST with the Nest Hub:** it confirms each picture, so it cannot get too many. But at 60 a second it may have no time left for touches. If so, give it a limit.

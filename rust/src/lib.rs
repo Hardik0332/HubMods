@@ -3,10 +3,16 @@
 //! This is the Rust version, in the making. See docs/RUST_PLAN.md.
 
 pub mod card;
+pub mod clock;
 pub mod cora;
 pub mod display;
 pub mod dock;
 pub mod grab;
 pub mod models;
+pub mod page;
 pub mod picture;
+pub mod screens;
+pub mod secrets;
+pub mod settings;
+pub mod stream;
 pub mod touch;
