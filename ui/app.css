@@ -186,6 +186,13 @@ button:focus-visible, input:focus-visible, select:focus-visible { outline: 2px s
 .primary { background: var(--accent); border-color: var(--accent); color: #221703; font-weight: 600; }
 #show { white-space: nowrap; }
 
+#apps { display: grid; gap: 2px; width: 100%; }
+#apps:empty { display: none; }
+#apps label { padding: 4px 0; }
+#apps label.done { grid-template-columns: 18px 1fr auto; color: var(--quiet); cursor: default; }
+#apps label.done::before { content: "✓"; color: var(--good); font-weight: 700; text-align: center; }
+#apps small { color: var(--quiet); }
+
 #hubs { display: grid; gap: 6px; width: 100%; }
 #hubs:empty { display: none; }
 #hubs button { text-align: left; display: grid; }

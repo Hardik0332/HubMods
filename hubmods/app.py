@@ -19,6 +19,7 @@ from PIL import Image
 
 from . import elgato, keeper
 from .engine import Engine
+from .profiles import ProfileError
 from .settings import DATA, WEB_PORT, Settings
 
 log = logging.getLogger("hubmods.app")
@@ -29,6 +30,7 @@ ICON = ROOT / "ui" / "icon.ico"
 LOG_FILE = DATA / "logs" / "hubmods.log"
 RUN_KEY = r"Software\Microsoft\Windows\CurrentVersion\Run"
 STOP_SECONDS = 10
+PROFILE_SECONDS = 60  # takes about one, but Stream Deck can be busy
 
 
 class Background:
@@ -49,8 +51,8 @@ class Background:
             self._loop.call_soon_threadsafe(self._task.cancel)
             self._thread.join(STOP_SECONDS)
 
-    def call(self, coroutine):
-        return asyncio.run_coroutine_threadsafe(coroutine, self._loop).result(STOP_SECONDS)
+    def call(self, coroutine, seconds: float = STOP_SECONDS):
+        return asyncio.run_coroutine_threadsafe(coroutine, self._loop).result(seconds)
 
     def _run(self) -> None:
         asyncio.set_event_loop(self._loop)
@@ -97,6 +99,21 @@ class Api:
 
     def search(self) -> list[dict]:
         return keeper.search()
+
+    def app_keys(self) -> dict:
+        """The apps that can get keys: {apps: [{name, state}], problem}"""
+        try:
+            return {"apps": self._background.call(self._background.engine.app_profiles.offer()), "problem": ""}
+        except (ProfileError, TimeoutError) as error:
+            return {"apps": [], "problem": str(error) or "Stream Deck does not answer."}
+
+    def add_app_keys(self, name: str) -> str:
+        """Returns what went wrong, or an empty string."""
+        try:
+            self._background.call(self._background.engine.app_profiles.add(name), PROFILE_SECONDS)
+        except (ProfileError, TimeoutError) as error:
+            return str(error) or "Stream Deck does not answer."
+        return ""
 
     def set_autostart(self, wanted: bool) -> None:
         set_autostart(wanted)

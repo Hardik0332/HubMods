@@ -214,6 +214,7 @@ function connectControls() {
 
   $('show').addEventListener('click', () => change({ show: !settings.show }));
   $('search').addEventListener('click', search);
+  $('choose-apps').addEventListener('click', chooseOrAddApps);
   for (const id of ['copy', 'step-copy']) $(id).addEventListener('click', () => copyAddress($(id)));
   $('get-app').addEventListener('click', () => api.get_stream_deck());
   $('step-search').addEventListener('click', search);
@@ -250,6 +251,76 @@ async function search() {
     console.error(error);
   } finally {
     $('search').disabled = false;
+  }
+}
+
+// ---- keys for apps
+
+let addingKeys = false;
+
+function drawApps(apps) {
+  $('apps').replaceChildren(...apps.map(({ name, state }) => {
+    const row = document.createElement('label');
+    row.className = 'row check';
+    if (state === 'done') {
+      const note = document.createElement('small');
+      note.textContent = 'has keys';
+      row.classList.add('done');
+      row.append(name, note);
+    } else {
+      const box = document.createElement('input');
+      box.type = 'checkbox';
+      box.value = name;
+      box.addEventListener('change', nameAddButton);
+      row.append(box, name);
+    }
+    return row;
+  }));
+  nameAddButton();
+}
+
+const chosenApps = () => [...$('apps').querySelectorAll(':checked')].map((box) => box.value);
+
+// One button for both steps: first it lists the apps, then it adds the keys.
+function nameAddButton() {
+  const count = chosenApps().length;
+  const left = $('apps').querySelectorAll('input').length;
+  $('choose-apps').textContent = count ? `Add keys for ${count} ${count === 1 ? 'app' : 'apps'}` : 'Choose apps';
+  $('choose-apps').classList.toggle('primary', count > 0);
+  $('choose-apps').hidden = $('apps').childElementCount > 0 && !count && left > 0;
+}
+
+async function listApps() {
+  const { apps, problem } = await api.app_keys();
+  drawApps(apps);
+  if (problem) return problem;
+  if (!apps.some(({ state }) => state !== 'done')) return apps.length ? 'All your supported apps have keys.' : 'None of the supported apps was found.';
+  return '';
+}
+
+async function chooseOrAddApps() {
+  if (addingKeys) return;
+  addingKeys = true;
+  $('choose-apps').disabled = true;
+  const names = chosenApps();
+  let text = '';
+  try {
+    for (const box of $('apps').querySelectorAll('input')) box.disabled = true;
+    for (const name of names) {
+      $('apps-text').textContent = `Adding keys for ${name}…`;
+      text = await api.add_app_keys(name);
+      if (text) break;
+    }
+    const about = await listApps();
+    if (!text && names.length) text = 'Done. Close the Stream Deck window to use them: it does not switch keys while it is open.';
+    text = text || about || (names.length ? '' : 'Tick the apps you use.');
+  } catch (error) {
+    text = 'That did not work. Try again.';
+    console.error(error);
+  } finally {
+    $('apps-text').textContent = text;
+    $('choose-apps').disabled = false;
+    addingKeys = false;
   }
 }
 

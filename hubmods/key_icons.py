@@ -2,12 +2,15 @@
 
 from __future__ import annotations
 
+import os
 from functools import lru_cache
 from pathlib import Path
 
 from PIL import Image, ImageDraw, ImageFont
 
 SIZE = 288
+FONTS = Path(os.environ.get("SystemRoot", r"C:\Windows")) / "Fonts"
+SYMBOLS = ("SegoeIcons.ttf", "segmdl2.ttf")  # Windows 11, Windows 10: the same codes
 COLOURS = {  # top left, bottom right
     "blue": ("#2f6fd6", "#1b3f8f"),
     "green": ("#2fa866", "#14603a"),
@@ -17,6 +20,10 @@ COLOURS = {  # top left, bottom right
     "teal": ("#25a0a6", "#0f5a60"),
     "grey": ("#5c6470", "#2f343c"),
 }
+
+
+def symbol_font() -> Path:
+    return next((FONTS / name for name in SYMBOLS if (FONTS / name).exists()), FONTS / "segoeui.ttf")
 
 
 def _rgb(text: str) -> tuple[int, int, int]:
@@ -36,12 +43,12 @@ def _tile(colour: str) -> Image.Image:
 def draw(symbol: str, colour: str) -> Image.Image:
     """`symbol` is a hexadecimal character code, or text between quotes."""
     if symbol.startswith('"'):
-        text, file, size = symbol.strip('"'), "seguisb.ttf", 118
+        text, file, size = symbol.strip('"'), FONTS / "seguisb.ttf", 118
         if len(text) > 2:
             size = 96
     else:
-        text, file, size = chr(int(symbol, 16)), "SegoeIcons.ttf", 116
-    font = ImageFont.truetype(str(Path("C:/Windows/Fonts") / file), size)
+        text, file, size = chr(int(symbol, 16)), symbol_font(), 116
+    font = ImageFont.truetype(str(file), size)
     image = _tile(colour).copy()
     # A little above the middle, because Stream Deck writes the label below.
     ImageDraw.Draw(image).text((SIZE / 2, SIZE * 0.40), text, font=font, fill="white", anchor="mm")

@@ -1,9 +1,18 @@
-"""The keys for each app: 8 columns, 3 rows. The last row is the same everywhere.
+"""The apps HubMods has keys for: where they are installed, and what the keys do.
+
+Each table has 8 columns and 3 rows. profiles.py adds the last row.
 
 A key is "Label | symbol | shortcut | colour", "-" is an empty place. Symbols
 are characters of Segoe Fluent Icons, or plain text between quotes. Shortcuts
 are the apps' own defaults on Windows.
 """
+
+from __future__ import annotations
+
+import glob
+import os
+import re
+from dataclasses import dataclass
 
 CHROME = """
 Back | E72B | Alt+Left | blue
@@ -51,7 +60,7 @@ Snapshot | E722 | Shift+S | orange
 +10 s | "+10" | Alt+Right | blue
 +1 min | "+1m" | Ctrl+Right | blue
 Frame | E893 | E | purple
-Time | E917 | T | grey
+Time | E823 | T | grey
 
 Subtitle | E7F0 | V | orange
 Audio | E8D6 | B | orange
@@ -113,7 +122,7 @@ Trim out | "]" | Alt+BracketRight | purple
 
 New comp | E710 | Ctrl+N | green
 Solid | E91F | Ctrl+Y | green
-Adjust | E7A1 | Ctrl+Alt+Y | green
+Adjust | E793 | Ctrl+Alt+Y | green
 Precomp | E8B7 | Ctrl+Shift+C | teal
 Duplicate | E8C8 | Ctrl+D | teal
 Split | E8C6 | Ctrl+Shift+D | red
@@ -141,7 +150,7 @@ Group | E8B7 | Ctrl+G | green
 Transform | E740 | Ctrl+T | purple
 
 Deselect | E711 | Ctrl+D | red
-Invert | E7A1 | Ctrl+Shift+I | red
+Invert | E793 | Ctrl+Shift+I | red
 Levels | E9D9 | Ctrl+L | purple
 Hue | E790 | Ctrl+U | purple
 Undo | E7A7 | Ctrl+Z | grey
@@ -281,19 +290,57 @@ Close tab | E711 | Ctrl+W | red
 Properties | E946 | Alt+Return | grey
 """
 
-PROFILES = {  # name: (program, keys)
-    "Chrome": (r"C:\Program Files\Google\Chrome\Application\chrome.exe", CHROME),
-    "Brave": (r"C:\Program Files\BraveSoftware\Brave-Browser\Application\brave.exe", CHROME),
-    "VLC": (r"C:\Program Files\VideoLAN\VLC\vlc.exe", VLC),
-    "Premiere Pro": (r"C:\Program Files\Adobe\Adobe Premiere Pro 2026\Adobe Premiere Pro.exe", PREMIERE),
-    "After Effects": (r"C:\Program Files\Adobe\Adobe After Effects 2026\Support Files\AfterFX.exe", AFTER_EFFECTS),
-    "Photoshop": (r"C:\Program Files\Adobe\Adobe Photoshop 2026\Photoshop.exe", PHOTOSHOP),
-    "DaVinci Resolve": (r"C:\Program Files\Blackmagic Design\DaVinci Resolve\Resolve.exe", RESOLVE),
-    "Android Studio": (r"C:\Program Files\Android\Android Studio\bin\studio64.exe", JETBRAINS),
-    "IntelliJ IDEA": (r"C:\Program Files\JetBrains\IntelliJ IDEA 2026.1\bin\idea64.exe", JETBRAINS),
-    "VS Code": (r"%LOCALAPPDATA%\Programs\Microsoft VS Code\Code.exe", VS_CODE),
-    "Visual Studio": (
-        r"C:\Program Files\Microsoft Visual Studio\18\Insiders\Common7\IDE\devenv.exe", VISUAL_STUDIO,
-    ),
-}  # fmt: skip
-EXPLORER_PROGRAM = r"C:\Windows\explorer.exe"
+
+@dataclass(frozen=True)
+class App:
+    name: str  # also the name of its profile
+    table: str
+    places: tuple[str, ...]  # where the program can be; * stands for a version
+
+    def program(self) -> str:
+        """The installed program, the newest version if there are several, or ""."""
+        found = [path for place in self.places for path in glob.glob(os.path.expandvars(place))]
+        # Stream Deck compares paths letter by letter, so use the exact spelling.
+        return os.path.realpath(max(found, key=_version)) if found else ""
+
+
+def _version(path: str) -> list[int]:
+    return [int(number) for number in re.findall(r"\d+", path)]
+
+
+APPS = (
+    App("Chrome", CHROME, (
+        r"%ProgramFiles%\Google\Chrome\Application\chrome.exe",
+        r"%ProgramFiles(x86)%\Google\Chrome\Application\chrome.exe",
+        r"%LOCALAPPDATA%\Google\Chrome\Application\chrome.exe",
+    )),
+    App("Edge", CHROME, (
+        r"%ProgramFiles(x86)%\Microsoft\Edge\Application\msedge.exe",
+        r"%ProgramFiles%\Microsoft\Edge\Application\msedge.exe",
+    )),
+    App("Brave", CHROME, (
+        r"%ProgramFiles%\BraveSoftware\Brave-Browser\Application\brave.exe",
+        r"%LOCALAPPDATA%\BraveSoftware\Brave-Browser\Application\brave.exe",
+    )),
+    App("File Explorer", EXPLORER, (r"%SystemRoot%\explorer.exe",)),
+    App("VLC", VLC, (r"%ProgramFiles%\VideoLAN\VLC\vlc.exe", r"%ProgramFiles(x86)%\VideoLAN\VLC\vlc.exe")),
+    App("Photoshop", PHOTOSHOP, (r"%ProgramFiles%\Adobe\Adobe Photoshop *\Photoshop.exe",)),
+    App("Premiere Pro", PREMIERE, (r"%ProgramFiles%\Adobe\Adobe Premiere Pro *\Adobe Premiere Pro.exe",)),
+    App("After Effects", AFTER_EFFECTS, (r"%ProgramFiles%\Adobe\Adobe After Effects *\Support Files\AfterFX.exe",)),
+    App("DaVinci Resolve", RESOLVE, (r"%ProgramFiles%\Blackmagic Design\DaVinci Resolve\Resolve.exe",)),
+    App("VS Code", VS_CODE, (
+        r"%LOCALAPPDATA%\Programs\Microsoft VS Code\Code.exe", r"%ProgramFiles%\Microsoft VS Code\Code.exe",
+    )),
+    App("Visual Studio", VISUAL_STUDIO, (
+        r"%ProgramFiles%\Microsoft Visual Studio\*\*\Common7\IDE\devenv.exe",
+        r"%ProgramFiles(x86)%\Microsoft Visual Studio\*\*\Common7\IDE\devenv.exe",
+    )),
+    App("Android Studio", JETBRAINS, (
+        r"%ProgramFiles%\Android\Android Studio*\bin\studio64.exe",
+        r"%LOCALAPPDATA%\Programs\Android Studio*\bin\studio64.exe",
+    )),
+    App("IntelliJ IDEA", JETBRAINS, (
+        r"%ProgramFiles%\JetBrains\IntelliJ IDEA*\bin\idea64.exe",
+        r"%LOCALAPPDATA%\Programs\IntelliJ IDEA*\bin\idea64.exe",
+    )),
+)  # fmt: skip

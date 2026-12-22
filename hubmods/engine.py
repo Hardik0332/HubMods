@@ -13,6 +13,7 @@ from . import clock, keeper, links
 from .dock import Dock
 from .elgato import Connector
 from .keeper import DASHCAST, IDLE_APPS, Hub, Lost, Plan
+from .profiles import AppProfiles
 from .relay import DECK_PORT, Relay
 from .settings import WEB_PORT, Settings
 from .web import HubPage
@@ -56,21 +57,22 @@ class Engine:
         self.page.on_turn = self.dock.turn_dial
         self.page.on_strip = self.dock.touch_strip
         self.relay = Relay(self.dock, settings["distro"])
+        self._connector = Connector()
+        self.app_profiles = AppProfiles(self._connector, lambda: self.dock.deck_serial)
         self._hub_changed = asyncio.Event()
 
     async def run(self) -> None:
         """Runs until cancelled. Raises OSError if the page's port is taken."""
         await self.page.start("0.0.0.0", WEB_PORT)
         self.ready = True
-        connector = Connector()
         try:
             async with asyncio.TaskGroup() as parts:
                 parts.create_task(self.relay.run())
                 parts.create_task(self._keep_on_hub())
                 parts.create_task(self._keep_clock())
-                parts.create_task(links.watch(connector, lambda: self.dock.deck_serial))
+                parts.create_task(links.watch(self._connector, lambda: self.dock.deck_serial))
         finally:
-            await connector.close()
+            await self._connector.close()
             await self.page.stop()
 
     async def apply(self, changes: dict) -> None:
