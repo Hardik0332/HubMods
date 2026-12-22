@@ -26,7 +26,7 @@ ELGATO_VENDOR = 0x0FD9
 DOCK_PRODUCT = 0xFFFF
 # Version strings with the four bytes that precede them on the real devices.
 DOCK_FIRMWARE = bytes.fromhex("62856235") + b"1.01.013"
-DECK_FIRMWARE = bytes.fromhex("b2cdb135") + b"1.02.000"
+DECK_FIRMWARE_HEAD = bytes.fromhex("b2cdb135")
 
 
 def _pad(data: bytes, size: int = 512) -> bytes:
@@ -48,6 +48,7 @@ class Dock:
         on_clear: Callable[[int | None], None] = lambda key: None,
         on_brightness: Callable[[int], None] = lambda value: None,
         on_app: Callable[[bool], None] = lambda connected: None,
+        on_strip: Callable[[tuple[int, int, int, int], bytes], None] = lambda place, jpeg: None,
     ) -> None:
         self.model = model
         self.deck_serial = deck_serial
@@ -56,6 +57,7 @@ class Dock:
         self.on_image = on_image
         self.on_clear = on_clear
         self.on_brightness = on_brightness
+        self.on_strip = on_strip
         self.on_app = on_app
         self._servers: list[asyncio.Server] = []
         # The app opens one dock connection for each way it knows the dock: found
@@ -63,7 +65,8 @@ class Dock:
         self._docks: set[asyncio.StreamWriter] = set()
         self._deck: asyncio.StreamWriter | None = None
         self._pressed = bytearray(model.keys)
-        self._partial: dict[int, bytearray] = {}
+        self._dials = bytearray(model.dials)  # which are held down
+        self._partial: dict[int | tuple, bytearray] = {}  # by key, or by place on the strip
 
     @property
     def app_connected(self) -> bool:
@@ -97,6 +100,7 @@ class Dock:
             self._deck.close()
         self.model, self.deck_serial = model, deck_serial
         self._pressed = bytearray(model.keys)
+        self._dials = bytearray(model.dials)
         self._partial.clear()
         await asyncio.sleep(SWAP_SECONDS)
         for dock in docks & self._docks:
@@ -106,10 +110,38 @@ class Dock:
         if not 0 <= key < self.model.keys or self._pressed[key] == down:
             return
         self._pressed[key] = down
+        self._tell(0, bytes(self._pressed))
+
+    def press_dial(self, dial: int, down: bool) -> None:
+        if 0 <= dial < self.model.dials and self._dials[dial] != down:
+            self._dials[dial] = down
+            self._tell(3, b"\0" + bytes(self._dials))
+
+    def turn_dial(self, dial: int, steps: int) -> None:
+        """`steps` to the right, or to the left if negative."""
+        if 0 <= dial < self.model.dials and steps:
+            turned = [0] * self.model.dials
+            turned[dial] = max(-127, min(127, steps))
+            self._tell(3, struct.pack(f"<B{len(turned)}b", 1, *turned))
+
+    def touch_strip(self, kind: str, start: tuple[int, int], end: tuple[int, int] | None = None) -> None:
+        """`kind` is tap, hold or swipe; only a swipe has an end."""
+        if not self.model.dials:
+            return
+        number = {"tap": 1, "hold": 2, "swipe": 3}[kind]
+        places = [*start, *(end or start)] if kind == "swipe" else [*start, 0, 0]
+        width, height = self.model.strip
+        places = [max(0, min(size - 1, at)) for at, size in zip(places, (width, height) * 2)]
+        # The app is told a length that covers one place or two.
+        body = struct.pack("<BB4H", number, 0, *places)
+        self._tell(2, body, length=14 if kind == "swipe" else 10)
+
+    def _tell(self, what: int, body: bytes, length: int | None = None) -> None:
+        """Sends an input report: 0 keys, 2 touch strip, 3 dials."""
         if self._deck is None:
             return  # nobody to tell
-        head = b"\x01\x00" + struct.pack("<H", self.model.keys)
-        self._deck.write(Frame(_pad(head + bytes(self._pressed)), flags=VERBATIM).encode())
+        head = struct.pack("<BBH", 1, what, len(body) if length is None else length)
+        self._deck.write(Frame(_pad(head + body), flags=VERBATIM).encode())
 
     # ---- connections
 
@@ -123,6 +155,7 @@ class Dock:
                 previous.close()
             self._partial.clear()
             self._pressed[:] = bytes(self.model.keys)
+            self._dials[:] = bytes(self.model.dials)
             self.on_app(True)
         beat = asyncio.create_task(self._keep_alive(writer))
         frames = FrameReader()
@@ -143,6 +176,7 @@ class Dock:
             if self._deck is writer:
                 self._deck = None
                 self._pressed[:] = bytes(self.model.keys)
+                self._dials[:] = bytes(self.model.dials)
                 self.on_app(False)
 
     async def _keep_alive(self, writer: asyncio.StreamWriter) -> None:
@@ -211,7 +245,7 @@ class Dock:
     def _report(self, report: int) -> bytes | None:
         match report:
             case 0x05:
-                return b"\x05\x0c" + DECK_FIRMWARE
+                return b"\x05\x0c" + DECK_FIRMWARE_HEAD + self.model.firmware.encode("ascii")
             case 0x06:
                 return bytes([6, len(self.deck_serial)]) + self.deck_serial.encode("ascii")
             case 0x08:
@@ -224,6 +258,8 @@ class Dock:
         match payload[0], payload[1]:
             case 2, 7:
                 self._image_page(payload)
+            case 2, 0x0B | 0x0C if self.model.dials:  # the whole strip, or a part
+                self._strip_page(payload)
             case (3, 2) | (3, 5):  # show logo / fill the screen
                 self._partial.clear()
                 self.on_clear(None)
@@ -243,15 +279,38 @@ class Dock:
         if key >= self.model.keys or 8 + size > len(payload):
             log.warning("ignored a malformed image page for key %d", key)
             return
+        if image := self._collect(key, page, last, payload[8 : 8 + size]):
+            self.on_image(key, image)
+
+    def _strip_page(self, payload: bytes) -> None:
+        whole = payload[1] == 0x0B
+        if len(payload) < 16:
+            return
+        if whole:
+            _, _, _, last, size, page = struct.unpack_from("<BBBBHH", payload)
+            place, start = (0, 0, *self.model.strip), 8
+        else:
+            _, _, *place, last, page, size = struct.unpack_from("<BB4HBHH", payload)
+            place, start = tuple(place), 16
+        x, y, width, height = place
+        fits = width and height and x + width <= self.model.strip[0] and y + height <= self.model.strip[1]
+        if not fits or start + size > len(payload):
+            log.warning("ignored a malformed page for the strip at %s", place)
+            return
+        if image := self._collect(place, page, last, payload[start : start + size]):
+            self.on_strip(place, image)
+
+    def _collect(self, place: int | tuple, page: int, last: int, part: bytes) -> bytes | None:
+        """Puts the pages of an image together. Returns it with the last one."""
         if page == 0:
-            self._partial[key] = bytearray()
-        image = self._partial.get(key)
+            self._partial[place] = bytearray()
+        image = self._partial.get(place)
         if image is None:
-            return  # the start of this image was missed
-        image += payload[8 : 8 + size]
+            return None  # the start of this image was missed
+        image += part
         if len(image) > MAX_IMAGE_BYTES:
-            del self._partial[key]
-            log.warning("dropped an oversized image for key %d", key)
-        elif last:
-            del self._partial[key]
-            self.on_image(key, bytes(image))
+            log.warning("dropped an oversized image for %s", place)
+        elif not last:
+            return None
+        del self._partial[place]
+        return bytes(image) if len(image) <= MAX_IMAGE_BYTES else None

@@ -180,6 +180,42 @@ class DockTest(unittest.IsolatedAsyncioTestCase):
             await app.receive()  # empty
             self.assertEqual((await app.receive()).payload[94:98], b"NDXL")
 
+    async def test_dials_and_strip(self):
+        strips = []
+        self.dock.on_strip = lambda place, jpeg: strips.append((place, jpeg))
+        await self.dock.change_model(MODELS["plus"], "NDPLUS")
+        dock, deck = await self.connect(0), await self.connect(1)
+        await dock.receive(keepalives=True)
+        plugged = (await dock.ask(0x1C)).payload
+        self.assertEqual((plugged[5:7], plugged[28:30]), (bytes([2, 4]), b"\x84\x00"))
+        await deck.receive(keepalives=True)
+        deck.send(b"\x05".ljust(32, b"\0"), VERBATIM | WANTS_ACK, OP_GET, 1)
+        self.assertEqual((await deck.receive()).payload[6:14], b"2.00.026")  # the app refuses 1.x for this one
+
+        self.dock.press_dial(1, True)
+        self.dock.press_dial(1, True)  # nothing new
+        self.dock.turn_dial(2, -3)
+        self.dock.touch_strip("tap", (300, 40))
+        self.dock.touch_strip("swipe", (700, 40), (-5, 200))
+        self.dock.press_dial(4, True)  # there are only four
+        for expected in (
+            "01 03 0500 00 00010000", "01 03 0500 01 0000fd00",
+            "01 02 0a00 01 00 2c01 2800 0000 0000", "01 02 0e00 03 00 bc02 2800 0000 6300",
+        ):  # fmt: skip
+            expected = bytes.fromhex(expected)
+            self.assertEqual((await deck.receive()).payload[: len(expected)], expected)
+
+        jpeg = bytes(range(250)) * 8
+        for page, part in enumerate((jpeg[:1008], jpeg[1008:])):
+            head = struct.pack("<BB4HBHHB", 2, 12, 200, 0, 200, 100, page, page, len(part), 0)
+            deck.send((head + part).ljust(1024, b"\0"), VERBATIM | WANTS_ACK)
+        deck.send(struct.pack("<BBBBHH", 2, 11, 0, 1, 4, 0) + b"full".ljust(1016, b"\0"), VERBATIM | WANTS_ACK)
+        with self.assertLogs("hubmods.dock", "WARNING"):  # reaches over the edge
+            deck.send(struct.pack("<BB4HBHHB", 2, 12, 700, 0, 200, 100, 1, 0, 1, 0) + b"x", VERBATIM | WANTS_ACK)
+            for _ in range(4):
+                await deck.receive()
+        self.assertEqual(strips, [((200, 0, 200, 100), jpeg), ((0, 0, 800, 100), b"full")])
+
     async def test_reconnect(self):
         first = await self.connect(1)
         await first.receive(keepalives=True)

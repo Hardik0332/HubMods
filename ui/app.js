@@ -26,6 +26,7 @@ const CLOCK_AFTER = [1, 2, 5, 10, 15, 30, 60]; // minutes
 const LAYOUT_HINT = {
   xl: '',
   mk2: 'Stream Deck treats this as another device, with profiles of its own.',
+  plus: 'Stream Deck treats this as another device, a Stream Deck +, with profiles of its own. Turn a dial by moving your finger around it, tap to press it.',
   custom: 'Shows the top-left part of the 8 × 4 deck. Keys outside it stay in Stream Deck, but not on the Hub.',
 };
 

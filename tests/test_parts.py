@@ -323,6 +323,48 @@ class PageTest(unittest.IsolatedAsyncioTestCase):
         await asyncio.sleep(0.05)
         self.assertEqual(self.pressed, [(9, True), (9, False)])  # released when the page went away
 
+    async def test_dials_and_strip(self):
+        told = []
+        self.page.on_dial = lambda *event: told.append(("dial", *event))
+        self.page.on_turn = lambda *event: told.append(("turn", *event))
+        self.page.on_strip = lambda *event: told.append(("strip", *event))
+        async with self.http.ws_connect(self.url + "/ws") as socket:
+            await socket.send_json({"t": "dial", "d": 0, "down": True})  # this deck has none
+            await self.read(socket)
+            self.assertEqual(told, [])
+            self.page.set_grid(MODELS["plus"], (4, 2))
+            layout = (await self.read(socket))[0]["layout"]
+            self.assertEqual((layout["dials"], layout["strip"], len(layout["keys"])), (4, [800, 100], 8))
+            for message in (
+                {"t": "turn", "d": 3, "by": -2}, {"t": "turn", "d": 4, "by": 1}, {"t": "turn", "d": 0, "by": 0},
+                {"t": "turn", "d": 0, "by": 1.5}, {"t": "strip", "how": "tap", "x": 10, "y": 20},
+                {"t": "strip", "how": "swipe", "x": 700, "y": 20}, {"t": "strip", "how": "smash", "x": 1, "y": 1},
+                {"t": "strip", "how": "swipe", "x": 700, "y": 20, "x2": 100, "y2": 30},
+                {"t": "dial", "d": 1, "down": False}, {"t": "dial", "d": 2, "down": True},
+            ):  # fmt: skip
+                await socket.send_json(message)
+            await self.read(socket)
+        await asyncio.sleep(0.05)
+        self.assertEqual(told, [
+            ("turn", 3, -2), ("strip", "tap", (10, 20), None), ("strip", "swipe", (700, 20), (100, 30)),
+            ("dial", 2, True), ("dial", 2, False),  # let go when the page went away
+        ])  # fmt: skip
+
+    async def test_a_new_page_gets_the_strip(self):
+        self.page.set_grid(MODELS["plus"], (4, 2))
+        self.page.strip_image((200, 0, 200, 100), b"old")
+        self.page.strip_image((250, 10, 20, 20), b"part")
+        self.page.strip_image((400, 0, 200, 100), b"other")
+        self.page.strip_image((200, 0, 200, 100), b"new")  # covers the first two
+        self.assertEqual(list(self.page.strip.items()), [((400, 0, 200, 100), b"other"), ((200, 0, 200, 100), b"new")])
+        async with self.http.ws_connect(self.url + "/ws") as socket:
+            found = []
+            while len(found) < 2:
+                message = await socket.receive(timeout=2)
+                if message.type == aiohttp.WSMsgType.BINARY:
+                    found.append(message.data)
+        self.assertEqual(found[1], bytes.fromhex("0200 c800 0000 c800 6400") + b"new")
+
     async def test_a_touch_on_the_clock_presses_nothing(self):
         touches = []
 

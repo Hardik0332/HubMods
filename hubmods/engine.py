@@ -49,8 +49,12 @@ class Engine:
             on_image=self.page.image,
             on_clear=self.page.clear,
             on_brightness=self.page.set_brightness,
+            on_strip=self.page.strip_image,
             on_app=self.page.set_app,
         )
+        self.page.on_dial = self._dial
+        self.page.on_turn = self.dock.turn_dial
+        self.page.on_strip = self.dock.touch_strip
         self.relay = Relay(self.dock, settings["distro"])
         self._hub_changed = asyncio.Event()
 
@@ -109,6 +113,10 @@ class Engine:
     def _key(self, key: int, down: bool) -> None:
         log.info("key %d %s", key, "down" if down else "up")
         self.dock.set_key(key, down)
+
+    def _dial(self, dial: int, down: bool) -> None:
+        log.info("dial %d %s", dial, "down" if down else "up")
+        self.dock.press_dial(dial, down)
 
     def _look(self) -> dict:
         return {name: self.settings[name] for name in ("gap", "radius", "background")}

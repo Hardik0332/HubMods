@@ -6,6 +6,7 @@ import asyncio
 import hashlib
 import json
 import logging
+import struct
 import time
 from collections.abc import Callable
 from dataclasses import dataclass, field
@@ -26,6 +27,7 @@ class _Page:
     remote: str
     queue: asyncio.Queue = field(default_factory=asyncio.Queue)
     held: set[int] = field(default_factory=set)
+    held_dials: set[int] = field(default_factory=set)
     hidden_since: float | None = None
 
 
@@ -38,8 +40,12 @@ class HubPage:
         self.look = look
         self.on_key = on_key
         self.on_touch: Callable[[], None] = lambda: None
+        self.on_dial: Callable[[int, bool], None] = lambda dial, down: None
+        self.on_turn: Callable[[int, int], None] = lambda dial, steps: None
+        self.on_strip: Callable[[str, tuple, tuple | None], None] = lambda kind, start, end: None
         self.hub_host = ""
         self.images: dict[int, bytes] = {}
+        self.strip: dict[tuple[int, int, int, int], bytes] = {}  # parts of the touch strip, oldest first
         self.brightness = 100
         self.app_connected = False
         self.clock: str | None = None  # the time to show instead of the deck
@@ -89,11 +95,15 @@ class HubPage:
         for page in self._pages.values():
             for key in page.held:
                 self.on_key(key, False)
+            for dial in page.held_dials:
+                self.on_dial(dial, False)
             page.held.clear()
+            page.held_dials.clear()
         if model is not self.model:
             self.images.clear()
+            self.strip.clear()
         self.model, self.grid = model, grid
-        for message in [self._layout(), *self._visible_images()]:
+        for message in [self._layout(), *self._visible_images(), *self._strip_images()]:
             self._send(message)
 
     def set_look(self, look: dict) -> None:
@@ -107,7 +117,17 @@ class HubPage:
         if self._visible(key):
             self._send(self._image_message(key, jpeg))
 
+    def strip_image(self, place: tuple[int, int, int, int], jpeg: bytes) -> None:
+        x, y, width, height = place
+        for old in list(self.strip):  # drop what the new part covers
+            if x <= old[0] and y <= old[1] and old[0] + old[2] <= x + width and old[1] + old[3] <= y + height:
+                del self.strip[old]
+        self.strip[place] = jpeg
+        self._send(self._strip_message(place, jpeg))
+
     def clear(self, key: int | None) -> None:
+        if key is None:
+            self.strip.clear()
         for each in list(self.images) if key is None else [key]:
             self.images.pop(each, None)
         self._send({"t": "clear", "k": key})
@@ -135,10 +155,20 @@ class HubPage:
         columns, rows = self.grid
         stride = self.model.columns
         keys = [row * stride + column for row in range(rows) for column in range(columns)]
-        return {"t": "layout", "cols": columns, "rows": rows, "keys": keys, "rotate": self.model.image_rotation}
+        return {
+            "t": "layout", "cols": columns, "rows": rows, "keys": keys, "rotate": self.model.image_rotation,
+            "dials": self.model.dials, "strip": self.model.strip,
+        }  # fmt: skip
 
     def _visible_images(self) -> list[bytes]:
         return [self._image_message(key, jpeg) for key, jpeg in self.images.items() if self._visible(key)]
+
+    def _strip_images(self) -> list[bytes]:
+        return [self._strip_message(place, jpeg) for place, jpeg in self.strip.items()]
+
+    @staticmethod
+    def _strip_message(place: tuple[int, int, int, int], jpeg: bytes) -> bytes:
+        return struct.pack("<BB4H", 2, 0, *place) + jpeg
 
     @staticmethod
     def _image_message(key: int, jpeg: bytes) -> bytes:
@@ -177,6 +207,7 @@ class HubPage:
             {"t": "status", "app": self.app_connected},
             {"t": "clock", "text": self.clock},
             *self._visible_images(),
+            *self._strip_images(),
         ):
             page.queue.put_nowait(message)
         self._pages[socket] = page
@@ -191,6 +222,8 @@ class HubPage:
             del self._pages[socket]
             for key in page.held:
                 self._release(key)
+            for dial in page.held_dials:
+                self.on_dial(dial, False)
             log.info("page from %s disconnected after %.0f s", request.remote, time.monotonic() - opened)
         return socket
 
@@ -227,6 +260,11 @@ class HubPage:
                 elif key in page.held:
                     page.held.discard(key)
                     self._release(key)
+            case "dial" | "turn" | "strip" as kind:
+                asleep = self.clock is not None
+                self.on_touch()
+                if not asleep:
+                    self._dials_and_strip(page, kind, message)
             case "wake":
                 self.on_touch()
             case "beat":
@@ -236,6 +274,31 @@ class HubPage:
                     page.hidden_since = time.monotonic() if hidden else None
             case "note":
                 log.info("page on %s: %s", page.remote, str(message.get("text"))[:300])
+
+    def _dials_and_strip(self, page: _Page, kind: str, message: dict) -> None:
+        def number(name: str, low: int, high: int) -> int | None:
+            value = message.get(name)
+            return value if type(value) is int and low <= value <= high else None
+
+        if kind == "strip":
+            how, at = message.get("how"), [number(name, 0, 10000) for name in ("x", "y", "x2", "y2")]
+            if how == "swipe" and None not in at:
+                self.on_strip(how, tuple(at[:2]), tuple(at[2:]))
+            elif how in ("tap", "hold") and None not in at[:2]:
+                self.on_strip(how, tuple(at[:2]), None)
+            return
+        dial = number("d", 0, self.model.dials - 1)
+        if dial is None:
+            return
+        if kind == "turn":
+            if steps := number("by", -100, 100):
+                self.on_turn(dial, steps)
+        elif message.get("down") is True:
+            page.held_dials.add(dial)
+            self.on_dial(dial, True)
+        elif message.get("down") is False and dial in page.held_dials:
+            page.held_dials.discard(dial)
+            self.on_dial(dial, False)
 
     def _release(self, key: int) -> None:
         if not any(key in page.held for page in self._pages.values()):
