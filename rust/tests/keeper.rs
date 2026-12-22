@@ -171,7 +171,8 @@ async fn keep(host: &str, id: &str, there: &[(&'static str, &'static str)]) -> (
     let keeper = Keeper::new(Arc::new(Mutex::new(settings)), page, pace);
     assert_eq!(keeper.state(), HubState::None);
     let opening = async {
-        while keeper.state() != HubState::Opening {
+        // Its state says so only for a moment, which is easily missed.
+        while network.opened.lock().unwrap().iter().all(|(_, times)| *times == 0) {
             sleep(Duration::from_millis(2)).await;
         }
     };
