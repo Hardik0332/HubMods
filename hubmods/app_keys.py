@@ -1,6 +1,10 @@
 """The apps HubMods has keys for: where they are installed, and what the keys do.
 
-Each table has 8 columns and 3 rows. profiles.py adds the last row.
+Each table of keys has 8 columns and 3 rows, the most useful keys first.
+profiles.py arranges them for each deck and adds the keys that all apps share.
+
+A dial is "Label | symbol | turned left | turned right | pressed". A deck with
+four dials gets the first three and the volume, one with six gets them all.
 
 A key is "Label | symbol | shortcut | colour", "-" is an empty place. Symbols
 are characters of Segoe Fluent Icons, or plain text between quotes. Shortcuts
@@ -291,10 +295,92 @@ Properties | E946 | Alt+Return | grey
 """
 
 
+BROWSER_DIALS = """
+Tabs | E8A9 | Ctrl+Shift+Tab | Ctrl+Tab | Ctrl+T
+Zoom | E8A3 | Ctrl+Minus | Ctrl+Equal | Ctrl+0
+Scroll | E8CB | Up | Down | Home
+History | E823 | Alt+Left | Alt+Right | Ctrl+R
+Find | E721 | Ctrl+Shift+G | Ctrl+G | Ctrl+F
+"""
+
+VLC_DIALS = """
+10 s | E916 | Alt+Left | Alt+Right | Space
+3 s | E823 | Shift+Left | Shift+Right | E
+Speed | E9D2 | BracketLeft | BracketRight | Equal
+Track | E893 | P | N | F
+Subtitles | E7F0 | G | H | V
+"""
+
+PREMIERE_DIALS = """
+Frame | E8B2 | Left | Right | Space
+Zoom | E8A3 | Minus | Equal | Backslash
+Cuts | E8C6 | Up | Down | Ctrl+K
+5 frames | E916 | Shift+Left | Shift+Right | M
+Undo | E7A7 | Ctrl+Z | Ctrl+Shift+Z | Ctrl+S
+"""
+
+AFTER_EFFECTS_DIALS = """
+Frame | E8B2 | PageUp | PageDown | Space
+Zoom | E8A3 | Comma | Period | Shift+Slash
+Keyframe | E9D2 | J | K | F9
+10 frames | E916 | Shift+PageUp | Shift+PageDown | B
+Undo | E7A7 | Ctrl+Z | Ctrl+Shift+Z | Ctrl+S
+"""
+
+PHOTOSHOP_DIALS = """
+Brush | E771 | BracketLeft | BracketRight | B
+Zoom | E8A3 | Ctrl+Minus | Ctrl+Equal | Ctrl+0
+Undo | E7A7 | Ctrl+Z | Ctrl+Shift+Z | Ctrl+S
+Hardness | E793 | Shift+BracketLeft | Shift+BracketRight | X
+Layer | E8B7 | Alt+BracketLeft | Alt+BracketRight | Ctrl+J
+"""
+
+RESOLVE_DIALS = """
+Frame | E8B2 | Left | Right | Space
+Zoom | E8A3 | Ctrl+Minus | Ctrl+Equal | Shift+Z
+Cuts | E8C6 | Up | Down | Ctrl+B
+1 second | E916 | Shift+Left | Shift+Right | M
+Undo | E7A7 | Ctrl+Z | Ctrl+Shift+Z | Ctrl+S
+"""
+
+JETBRAINS_DIALS = """
+Tabs | E8A9 | Alt+Left | Alt+Right | Ctrl+F4
+Went to | E823 | Ctrl+Alt+Left | Ctrl+Alt+Right | Ctrl+B
+Problems | E7BA | Shift+F2 | F2 | Alt+Return
+Scroll | E8CB | Ctrl+Up | Ctrl+Down | Ctrl+E
+Undo | E7A7 | Ctrl+Z | Ctrl+Shift+Z | Ctrl+S
+"""
+
+VS_CODE_DIALS = """
+Tabs | E8A9 | Ctrl+PageUp | Ctrl+PageDown | Ctrl+W
+Went to | E823 | Alt+Left | Alt+Right | F12
+Problems | E7BA | Shift+F8 | F8 | Ctrl+Period
+Zoom | E8A3 | Ctrl+Minus | Ctrl+Equal | Ctrl+Numpad0
+Undo | E7A7 | Ctrl+Z | Ctrl+Y | Ctrl+S
+"""
+
+VISUAL_STUDIO_DIALS = """
+Tabs | E8A9 | Ctrl+Alt+PageUp | Ctrl+Alt+PageDown | Ctrl+F4
+Went to | E823 | Ctrl+Minus | Ctrl+Shift+Minus | F12
+Results | E7BA | Shift+F8 | F8 | Ctrl+Period
+Zoom | E8A3 | Ctrl+Shift+Comma | Ctrl+Shift+Period | Ctrl+Shift+F
+Undo | E7A7 | Ctrl+Z | Ctrl+Y | Ctrl+S
+"""
+
+EXPLORER_DIALS = """
+Select | E8CB | Up | Down | Return
+Went to | E823 | Alt+Left | Alt+Right | Alt+Up
+Page | E8A5 | PageUp | PageDown | Home
+Tabs | E8A9 | Ctrl+Shift+Tab | Ctrl+Tab | Ctrl+T
+Undo | E7A7 | Ctrl+Z | Ctrl+Y | F5
+"""
+
+
 @dataclass(frozen=True)
 class App:
     name: str  # also the name of its profile
     table: str
+    dials: str
     places: tuple[str, ...]  # where the program can be; * stands for a version
 
     def program(self) -> str:
@@ -309,37 +395,45 @@ def _version(path: str) -> list[int]:
 
 
 APPS = (
-    App("Chrome", CHROME, (
+    App("Chrome", CHROME, BROWSER_DIALS, (
         r"%ProgramFiles%\Google\Chrome\Application\chrome.exe",
         r"%ProgramFiles(x86)%\Google\Chrome\Application\chrome.exe",
         r"%LOCALAPPDATA%\Google\Chrome\Application\chrome.exe",
     )),
-    App("Edge", CHROME, (
+    App("Edge", CHROME, BROWSER_DIALS, (
         r"%ProgramFiles(x86)%\Microsoft\Edge\Application\msedge.exe",
         r"%ProgramFiles%\Microsoft\Edge\Application\msedge.exe",
     )),
-    App("Brave", CHROME, (
+    App("Brave", CHROME, BROWSER_DIALS, (
         r"%ProgramFiles%\BraveSoftware\Brave-Browser\Application\brave.exe",
         r"%LOCALAPPDATA%\BraveSoftware\Brave-Browser\Application\brave.exe",
     )),
-    App("File Explorer", EXPLORER, (r"%SystemRoot%\explorer.exe",)),
-    App("VLC", VLC, (r"%ProgramFiles%\VideoLAN\VLC\vlc.exe", r"%ProgramFiles(x86)%\VideoLAN\VLC\vlc.exe")),
-    App("Photoshop", PHOTOSHOP, (r"%ProgramFiles%\Adobe\Adobe Photoshop *\Photoshop.exe",)),
-    App("Premiere Pro", PREMIERE, (r"%ProgramFiles%\Adobe\Adobe Premiere Pro *\Adobe Premiere Pro.exe",)),
-    App("After Effects", AFTER_EFFECTS, (r"%ProgramFiles%\Adobe\Adobe After Effects *\Support Files\AfterFX.exe",)),
-    App("DaVinci Resolve", RESOLVE, (r"%ProgramFiles%\Blackmagic Design\DaVinci Resolve\Resolve.exe",)),
-    App("VS Code", VS_CODE, (
+    App("File Explorer", EXPLORER, EXPLORER_DIALS, (r"%SystemRoot%\explorer.exe",)),
+    App("VLC", VLC, VLC_DIALS, (
+        r"%ProgramFiles%\VideoLAN\VLC\vlc.exe", r"%ProgramFiles(x86)%\VideoLAN\VLC\vlc.exe",
+    )),
+    App("Photoshop", PHOTOSHOP, PHOTOSHOP_DIALS, (r"%ProgramFiles%\Adobe\Adobe Photoshop *\Photoshop.exe",)),
+    App("Premiere Pro", PREMIERE, PREMIERE_DIALS, (
+        r"%ProgramFiles%\Adobe\Adobe Premiere Pro *\Adobe Premiere Pro.exe",
+    )),
+    App("After Effects", AFTER_EFFECTS, AFTER_EFFECTS_DIALS, (
+        r"%ProgramFiles%\Adobe\Adobe After Effects *\Support Files\AfterFX.exe",
+    )),
+    App("DaVinci Resolve", RESOLVE, RESOLVE_DIALS, (
+        r"%ProgramFiles%\Blackmagic Design\DaVinci Resolve\Resolve.exe",
+    )),
+    App("VS Code", VS_CODE, VS_CODE_DIALS, (
         r"%LOCALAPPDATA%\Programs\Microsoft VS Code\Code.exe", r"%ProgramFiles%\Microsoft VS Code\Code.exe",
     )),
-    App("Visual Studio", VISUAL_STUDIO, (
+    App("Visual Studio", VISUAL_STUDIO, VISUAL_STUDIO_DIALS, (
         r"%ProgramFiles%\Microsoft Visual Studio\*\*\Common7\IDE\devenv.exe",
         r"%ProgramFiles(x86)%\Microsoft Visual Studio\*\*\Common7\IDE\devenv.exe",
     )),
-    App("Android Studio", JETBRAINS, (
+    App("Android Studio", JETBRAINS, JETBRAINS_DIALS, (
         r"%ProgramFiles%\Android\Android Studio*\bin\studio64.exe",
         r"%LOCALAPPDATA%\Programs\Android Studio*\bin\studio64.exe",
     )),
-    App("IntelliJ IDEA", JETBRAINS, (
+    App("IntelliJ IDEA", JETBRAINS, JETBRAINS_DIALS, (
         r"%ProgramFiles%\JetBrains\IntelliJ IDEA*\bin\idea64.exe",
         r"%LOCALAPPDATA%\Programs\IntelliJ IDEA*\bin\idea64.exe",
     )),

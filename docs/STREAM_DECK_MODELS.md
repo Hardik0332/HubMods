@@ -72,10 +72,6 @@ Large keys, a bar that shows the time or the page, and two touch points that tur
 - All pictures are turned by 90° to the left. The place of a strip picture is given for the upright strip, so its width and height are swapped in the picture.
 - For its first profile, the app installs the plugins of Elgato's sample keys by itself. On the development PC these were Clocks, Volume Controller, Wave Link, Weather, Window Mover, System Vitals, YouTube Ticker and Voicemod.
 
-## After that
-
-**App keys for every layout.** They only exist for 8 × 4 so far. The dials suit zoom and brush size in Photoshop, or moving through the timeline in Premiere. For most people this is probably worth more than another layout.
-
 ## Not worth building
 
 - **Mini:** older protocol with different commands and BMP pictures, for a worse result than custom 3 × 2.

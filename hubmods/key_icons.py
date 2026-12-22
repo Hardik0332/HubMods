@@ -40,6 +40,14 @@ def _tile(colour: str) -> Image.Image:
     return small.resize((SIZE, SIZE), Image.Resampling.BICUBIC)
 
 
+def draw_dial(symbol: str) -> Image.Image:
+    """The symbol alone, for the touch strip above a dial."""
+    image = Image.new("RGBA", (144, 144))
+    font = ImageFont.truetype(str(symbol_font()), 112)
+    ImageDraw.Draw(image).text((72, 72), chr(int(symbol, 16)), font=font, fill="white", anchor="mm")
+    return image
+
+
 def draw(symbol: str, colour: str) -> Image.Image:
     """`symbol` is a hexadecimal character code, or text between quotes."""
     if symbol.startswith('"'):

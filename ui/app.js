@@ -9,6 +9,8 @@ const PREVIEW = 'http://127.0.0.1:8765/?view';
 let api = null;
 let settings = null;
 let firstLook = true;
+let addingKeys = false;
+let appsFor = ''; // the layout whose apps are listed
 let changing = 0; // changes on their way; the state that comes back is older than them
 
 const HUB_TEXT = {
@@ -84,6 +86,12 @@ function render() {
   $('layout-hint').textContent = LAYOUT_HINT[settings.layout];
   drawMini($('custom-mini'), ...settings.custom);
   if (!$('picker').matches(':hover')) drawPicker(settings.custom);
+  if (appsFor !== settings.layout && !addingKeys) {
+    // Every layout has profiles of its own, so the list no longer fits.
+    appsFor = settings.layout;
+    drawApps([]);
+    $('apps-text').textContent = '';
+  }
 
   for (const [name, unit] of [['gap', ' px'], ['radius', '%'], ['background', '']]) {
     $(name).value = settings[name];
@@ -258,7 +266,6 @@ async function search() {
 
 // ---- keys for apps
 
-let addingKeys = false;
 
 function drawApps(apps) {
   $('apps').replaceChildren(...apps.map(({ name, state }) => {
