@@ -20,6 +20,7 @@ pub mod key_icons;
 pub mod links;
 pub mod logbook;
 pub mod models;
+pub mod moves;
 pub mod page;
 pub mod picture;
 pub mod profiles;

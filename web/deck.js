@@ -272,7 +272,7 @@ function connect() {
     if (typeof data === 'string') return receive(JSON.parse(data));
     const bytes = new Uint8Array(data);
     if (bytes[0] === 2) return drawStrip(bytes);
-    if (bytes[0] === 4) return screen_.draw(data);
+    if (bytes[0] === 5) return screen_.draw(data);
     const key = keys.get(bytes[1]);
     if (bytes[0] === 1 && key) setImage(key.image, new Blob([bytes.subarray(2)], { type: 'image/jpeg' }));
   };

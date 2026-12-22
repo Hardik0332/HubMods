@@ -1,11 +1,13 @@
 //! The screens Windows has.
 
 use windows::Win32::Foundation::{LPARAM, RECT};
+use windows::Win32::Graphics::Dwm::{DWMWA_EXTENDED_FRAME_BOUNDS, DwmGetWindowAttribute};
 use windows::Win32::Graphics::Gdi::{EnumDisplayMonitors, GetMonitorInfoW, HDC, HMONITOR, MONITORINFO, MONITORINFOEXW};
 use windows::Win32::System::Threading::GetCurrentProcessId;
 use windows::Win32::UI::HiDpi::{DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2, SetThreadDpiAwarenessContext};
 use windows::Win32::UI::WindowsAndMessaging::{
-    FindWindowExW, GetWindowRect, GetWindowThreadProcessId, IsIconic, IsWindowVisible, MONITORINFOF_PRIMARY,
+    FindWindowExW, GetForegroundWindow, GetWindowRect, GetWindowThreadProcessId, IsIconic, IsWindowVisible,
+    MONITORINFOF_PRIMARY,
 };
 use windows::core::{BOOL, PCWSTR, w};
 
@@ -87,6 +89,20 @@ pub fn shows_our_window(monitor: &Monitor) -> bool {
         }
     }
     false
+}
+
+/// The window in front, and where it is, counted from the corner of a screen.
+pub fn front_window(monitor: &Monitor) -> Option<(isize, [i32; 4])> {
+    unsafe {
+        let window = GetForegroundWindow();
+        let mut area = RECT::default();
+        // Without the invisible rim that windows have for the mouse.
+        let place = (&raw mut area).cast();
+        DwmGetWindowAttribute(window, DWMWA_EXTENDED_FRAME_BOUNDS, place, size_of::<RECT>() as u32).ok()?;
+        let (left, top) = (monitor.left, monitor.top);
+        let place = [area.left - left, area.top - top, area.right - left, area.bottom - top];
+        monitor.touches(area).then_some((window.0 as isize, place))
+    }
 }
 
 /// Text from one of Windows' fixed fields.

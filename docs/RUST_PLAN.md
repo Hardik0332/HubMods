@@ -151,3 +151,17 @@ The user found it laggy with "Sharp text" and blurred with "Fast". Each change w
 - On the Nest Hub (2nd gen), extra monitor, "Best quality": 22 to 39 pictures a second, 37 to 58 ms there and back, 18 to 30 KB each (before: up to 83 KB). The user calls it much better. The quality never had to drop.
 - Its browser is Chrome 152 on Fuchsia with 4 cores and 1024 × 600 pixels. It can play H.264 (`MediaSource`) and has `RTCPeerConnection`, but no `VideoDecoder`. So video would be possible as a next step. How much delay it brings is not known.
 - The log has two lines every 20 seconds: "ms there and back" from the PC and "ms each" from the page, which includes waiting for the picture before.
+
+### Moves, since 0.6.0
+
+On the Hub a large picture took 23 to 38 ms, mostly while something was scrolled or dragged. Most of such a picture is not new.
+
+- The PC keeps what each page shows (`Seen` in `stream.rs`) and looks for parts that only moved (`moves.rs`). The page moves them on its canvas, and only what is still different is sent.
+- Scrolling: rows are compared in strips of 64 pixels, four rows together. What stands still, such as a fixed header or a window on top, is left out, in up to 12 boxes.
+- Dragging: Windows says where the window in front was in the last 0.4 seconds. Pictures lag a little behind, so all pairs of places are tried on samples.
+- A move is used only if it saves at least 30 %. It need not be exact, because the rest is compared again. Only up and down, and only for screens that are not shrunk in the case of dragging.
+- Large changes never get complete colours any more (quality 79 at most), and get lighter from 55 ms there and back.
+- Test with a stand-in that draws all it gets: after 90 random steps of scrolling, dragging and typing its picture is the same as the screen, less than 2 of 255 apart on average.
+- In a desktop browser with a painted page that scrolls all the time: 58 pictures a second, 16 KB each, all with moves.
+- The log says how many pictures had a move. **TEST on the Nest Hub.**
+

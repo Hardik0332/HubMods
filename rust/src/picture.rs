@@ -5,6 +5,7 @@ use std::thread;
 use jpeg_encoder::{ColorType, Encoder, SamplingFactor};
 
 use crate::display::Size;
+use crate::moves::Move;
 use crate::region::TILE;
 
 /// From this quality on, the colours of neighbours are not mixed, so coloured text stays sharp.
@@ -38,6 +39,17 @@ impl Area {
         }
     }
 
+    /// The part of it that is inside another one.
+    pub fn within(self, other: Self) -> Option<Self> {
+        let both = Self {
+            left: self.left.max(other.left),
+            top: self.top.max(other.top),
+            right: self.right.min(other.right),
+            bottom: self.bottom.min(other.bottom),
+        };
+        (both.left < both.right && both.top < both.bottom).then_some(both)
+    }
+
     fn pixels(self) -> u32 {
         (self.right - self.left) * (self.bottom - self.top)
     }
@@ -53,10 +65,10 @@ impl Area {
     }
 }
 
-/// A message for the page: how many parts, then for each its place and length, then all of them
-/// as JPEG. `pixels` is the whole picture, blue first, four bytes for each pixel. Each part comes
+/// A message for the page: how many moves and how many parts. Then for each move the box and where
+/// it goes, for each part its place and length, and at last all parts as JPEG. `pixels` is the whole picture, blue first, four bytes for each pixel. Each part comes
 /// with its quality.
-pub fn pack(pixels: &[u8], size: Size, parts: &[(Area, u8)]) -> Vec<u8> {
+pub fn pack(pixels: &[u8], size: Size, moves: &[Move], parts: &[(Area, u8)]) -> Vec<u8> {
     let parts: Vec<_> = parts.iter().flat_map(|(area, quality)| area.strips().map(|strip| (strip, *quality))).collect();
     let packed: Vec<Vec<u8>> = thread::scope(|scope| {
         let work: Vec<_> = parts
@@ -71,7 +83,13 @@ pub fn pack(pixels: &[u8], size: Size, parts: &[(Area, u8)]) -> Vec<u8> {
             .collect()
     });
     let mut message = Vec::with_capacity(2 + packed.iter().map(|each| each.len() + 12).sum::<usize>());
-    message.extend([4, parts.len() as u8]);
+    message.extend([5, moves.len() as u8, parts.len() as u8]);
+    for each in moves {
+        let (from, to) = (each.area, each.target());
+        for number in [from.left, from.top, from.right - from.left, from.bottom - from.top, to.left, to.top] {
+            message.extend((number as u16).to_le_bytes());
+        }
+    }
     for ((area, _), bytes) in parts.iter().zip(&packed) {
         for number in [area.left, area.top, area.right - area.left, area.bottom - area.top] {
             message.extend((number as u16).to_le_bytes());
@@ -113,16 +131,18 @@ mod tests {
         let mut pixels = vec![0; (SIZE.0 * SIZE.1 * 4) as usize];
         pixels.as_chunks_mut().0.fill([30, 80, 220, 0]); // blue, green, red
         let small = Area { left: 32, top: 64, right: 64, bottom: 96 };
-        let message = pack(&pixels, SIZE, &[(small, 92), (Area::whole(SIZE), 50)]);
+        let shift = Move { area: small, right: -10, down: 300 };
+        let message = pack(&pixels, SIZE, &[shift], &[(small, 92), (Area::whole(SIZE), 50)]);
+        assert_eq!([3, 5, 7, 9, 11, 13].map(|at| number(&message[at..at + 2])), [32, 64, 32, 32, 22, 364]);
         // The large one in strips of whole tiles.
-        assert_eq!(message[..2], [4, 5]);
-        let mut at = 2 + 5 * 12;
+        assert_eq!(message[..3], [5, 1, 5]);
+        let mut at = 15 + 5 * 12;
         for (part, wanted) in
             [[32, 64, 32, 32], [0, 0, 1000, 160], [0, 160, 1000, 160], [0, 320, 1000, 160], [0, 480, 1000, 120]]
                 .into_iter()
                 .enumerate()
         {
-            let head = &message[2 + part * 12..][..12];
+            let head = &message[15 + part * 12..][..12];
             assert_eq!([0, 2, 4, 6].map(|each| number(&head[each..each + 2])), wanted);
             let length = number(&head[8..]);
             let mut decoder = jpeg_decoder::Decoder::new(&message[at..at + length]);

@@ -38,11 +38,16 @@ impl Pictures for Painting {
             return Grab::Same;
         }
         self.last = left;
+        let scrolled = (self.start.elapsed().as_millis() / 4) as u32 % 4000;
         for (at, pixel) in self.pixels.as_chunks_mut::<4>().0.iter_mut().enumerate() {
             let (x, y) = (at as u32 % width, at as u32 / width);
             let inside = (left..left + 100).contains(&x) && (height - 160..height - 60).contains(&y);
-            let down = if self.scroll { y + left * 2 } else { y };
-            let line = x % 64 == 0 || down % 64 == 0 || (self.scroll && x * 7 % 13 < 5 && down % 24 < 12);
+            // Something like lines of text, no two of them alike.
+            let down = if self.scroll { y + scrolled } else { y };
+            let letter = (x / 4).wrapping_mul(0x9E37_79B1) ^ (down / 2).wrapping_mul(0x85EB_CA6B);
+            let text =
+                self.scroll && x > 60 && down % 22 < 14 && (letter ^ letter >> 15).wrapping_mul(0xC2B2_AE3D) >> 30 > 1;
+            let line = text || (!self.scroll && (x % 64 == 0 || y % 64 == 0));
             *pixel = if inside {
                 [84, 180, 255, 0]
             } else if line {
@@ -83,6 +88,9 @@ impl Windows for Painted {
     fn lift_all(&mut self) {}
     fn shows_our_window(&mut self, _: &Monitor) -> bool {
         false
+    }
+    fn front_window(&mut self, _: &Monitor) -> Option<(isize, [i32; 4])> {
+        None
     }
 }
 

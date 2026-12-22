@@ -30,26 +30,33 @@ const screen_ = (() => {
   function setSize({ w, h }) {
     canvas.width = w;
     canvas.height = h;
+    pen.imageSmoothingEnabled = false; // moves go by whole pixels
     // The largest size with the same shape that fits.
     canvas.style.setProperty('--shape', w / h);
   }
 
-  // A picture has several parts. The browser unpacks them at the same time, then all are drawn
-  // at once. Pictures are drawn in order, and the PC waits for each "drawn".
+  // A picture has boxes that only move, and several new parts. The browser unpacks the parts at
+  // the same time, then all is drawn at once. Pictures are drawn in order, and the PC waits for
+  // each "drawn".
   function draw(data) {
     const began = performance.now();
     const head = new DataView(data);
+    const [moving, coming] = [head.getUint8(1), head.getUint8(2)];
+    const number = (at) => head.getUint16(at, true);
+    const moves = [];
     const parts = [];
-    let place = 2;
-    let start = 2 + head.getUint8(1) * 12;
-    for (let left = head.getUint8(1); left > 0; left -= 1, place += 12) {
-      const [x, y] = [head.getUint16(place, true), head.getUint16(place + 2, true)];
+    let place = 3;
+    for (let left = moving; left > 0; left -= 1, place += 12) moves.push([0, 2, 4, 6, 8, 10].map((at) => number(place + at)));
+    let start = place + coming * 12;
+    for (let left = coming; left > 0; left -= 1, place += 12) {
+      const [x, y] = [number(place), number(place + 2)];
       const length = head.getUint32(place + 8, true);
       const jpeg = new Blob([new Uint8Array(data, start, length)], { type: 'image/jpeg' });
       parts.push(createImageBitmap(jpeg).then((picture) => ({ picture, x, y }), () => null));
       start += length;
     }
     queue = queue.then(() => Promise.all(parts)).then((all) => {
+      for (const [x, y, width, height, toX, toY] of moves) pen.drawImage(canvas, x, y, width, height, toX, toY, width, height);
       for (const part of all) {
         if (!part) continue;
         pen.drawImage(part.picture, part.x, part.y);

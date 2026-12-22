@@ -4,8 +4,9 @@
 //! what changes meanwhile is collected. So a slow display gets fewer pictures, but never old
 //! ones.
 //!
-//! Small changes, such as typing, are sent sharp. Large ones are sent lighter, so that they
-//! arrive sooner, and each part of the screen is sent once more, but sharp, when it rests.
+//! What only moved is moved by the display itself: a page that is scrolled, a window that is
+//! dragged. Small changes, such as typing, are sent sharp. Large ones are sent lighter, so that
+//! they arrive sooner, and each part of the screen is sent once more, but sharp, when it rests.
 //!
 //! If the extra monitor is chosen, it is part of the desktop only while a display shows it, so
 //! that no window gets lost on it.
@@ -25,6 +26,7 @@ use windows::Win32::Media::{timeBeginPeriod, timeEndPeriod};
 
 use crate::display::{self, Monitor, Size, choose, fit};
 use crate::grab::{Grab, Grabber};
+use crate::moves::{self, Move};
 use crate::picture::{Area, pack};
 use crate::region::Region;
 use crate::settings::DisplayChoice;
@@ -40,8 +42,14 @@ const SHARPEN: f32 = 0.3;
 const SHARPEN_ALONG: f32 = 0.1;
 /// If a display needs longer for a large picture, the next ones get lighter, and heavier again
 /// if it is quicker than the second.
-const TOO_SLOW: Duration = Duration::from_millis(90);
-const QUICK_ENOUGH: Duration = Duration::from_millis(60);
+const TOO_SLOW: Duration = Duration::from_millis(55);
+const QUICK_ENOUGH: Duration = Duration::from_millis(35);
+/// Large pictures never get complete colours, which take a display half as long again.
+const HEAVIEST: u8 = 79;
+/// A move has to save so much of what would be sent otherwise.
+const WORTH_MOVING: f32 = 0.7;
+/// So long the places of a dragged window count. Pictures are a little behind Windows.
+const LATELY: Duration = Duration::from_millis(400);
 const LIGHTEST: f32 = 40.0;
 /// Displays show 60 pictures a second. More would only keep them busy.
 const CLOSEST: Duration = Duration::from_millis(15);
@@ -115,6 +123,8 @@ pub trait Windows {
     fn lift_all(&mut self);
     /// Whether the window of HubMods can be seen on this screen.
     fn shows_our_window(&mut self, monitor: &Monitor) -> bool;
+    /// The window in front and where it is on this screen: left, top, right and bottom.
+    fn front_window(&mut self, monitor: &Monitor) -> Option<(isize, [i32; 4])>;
 }
 
 /// The monitor that exists only in Windows.
@@ -180,6 +190,9 @@ impl Windows for Desktop {
     fn shows_our_window(&mut self, monitor: &Monitor) -> bool {
         display::shows_our_window(monitor)
     }
+    fn front_window(&mut self, monitor: &Monitor) -> Option<(isize, [i32; 4])> {
+        display::front_window(monitor)
+    }
 }
 
 /// While there is no extra monitor.
@@ -219,12 +232,9 @@ struct Viewer {
     trip: Duration,
     /// Of large changes. Never more than what the user chose.
     quality: f32,
-    changed: Region,
-    /// Sent, but not yet sharp.
-    rough: Region,
     next_at: Option<Instant>,
-    /// Pictures and bytes since the last report.
-    report: (Instant, u32, usize, Duration),
+    /// Since when, then pictures, bytes, all trips and pictures with a move since the last report.
+    report: (Instant, u32, usize, Duration, u32),
     /// Its own number for a finger, and the one Windows knows.
     fingers: BTreeMap<i64, u32>,
 }
@@ -292,6 +302,7 @@ impl ScreenStream {
                     extra_on: None,
                     on_place: Box::new(on_place),
                     told: Instant::now(),
+                    seen: HashMap::new(),
                     pace,
                 }
                 .run();
@@ -333,8 +344,7 @@ impl ScreenStream {
         self.tell(|state| {
             state.numbers += 1;
             number = state.numbers;
-            let known = state.size.0 > 0;
-            if known {
+            if state.size.0 > 0 {
                 let _ = out.send(about(state.size));
             }
             state.viewers.push(Viewer {
@@ -346,10 +356,8 @@ impl ScreenStream {
                 last_sent: None,
                 trip: Duration::ZERO,
                 quality: state.choice.quality.into(),
-                changed: if known { Region::whole(state.size) } else { Region::none(state.size) },
-                rough: Region::none(state.size),
                 next_at: None,
-                report: (Instant::now(), 0, 0, Duration::ZERO),
+                report: (Instant::now(), 0, 0, Duration::ZERO, 0),
                 fingers: BTreeMap::new(),
             });
             state.rearrange = true;
@@ -409,19 +417,20 @@ impl Viewer {
         self.quality = self.quality.min(most);
         self.report.1 += 1;
         self.report.3 += trip;
-        let (since, pictures, bytes, trips) = self.report;
+        let (since, pictures, bytes, trips, moves) = self.report;
         let took = now - since;
         if took >= REPORT {
             if !self.preview && pictures > 20 {
                 info!(
-                    "{:.0} pictures a second, {} ms there and back, {} KB each, large ones in quality {:.0}",
+                    "{:.0} pictures a second, {} ms there and back, {} KB each, {} % with a move, large ones in quality {:.0}",
                     pictures as f32 / took.as_secs_f32(),
                     (trips / pictures).as_millis(),
                     bytes / pictures as usize / 1024,
+                    moves * 100 / pictures,
                     self.quality,
                 );
             }
-            self.report = (now, 0, 0, Duration::ZERO);
+            self.report = (now, 0, 0, Duration::ZERO, 0);
         }
     }
 
@@ -431,21 +440,139 @@ impl Viewer {
         let gap = if self.under_way.is_empty() { CLOSEST } else { CLOSEST.max(self.trip / 2) };
         self.under_way.len() < UNDER_WAY && self.last_sent.is_none_or(|sent| now >= sent + gap)
     }
+}
 
-    /// What to send next, with the quality of each part. `rests` knows the tiles that do not move.
-    fn next(&mut self, rests: impl Fn(usize) -> bool) -> (Vec<(Area, u8)>, bool) {
-        let changed = self.changed.take_all();
+/// The screen as it is now.
+#[derive(Default)]
+struct Source {
+    size: Size,
+    pixels: Vec<u8>,
+    /// Counts the pictures.
+    version: u64,
+    /// When each tile last changed.
+    last_moves: Vec<Instant>,
+    /// The window in front and where it was lately.
+    front: isize,
+    places: VecDeque<(Instant, [i32; 4])>,
+}
+
+impl Source {
+    /// Takes over a new picture. Returns whether anything is different.
+    fn see(&mut self, pixels: &[u8], now: Instant) -> bool {
+        let changed = if self.pixels.is_empty() {
+            Region::whole(self.size)
+        } else {
+            Region::difference(&self.pixels, pixels, self.size)
+        };
+        if changed.is_empty() {
+            return false;
+        }
+        self.pixels.clear();
+        self.pixels.extend_from_slice(pixels);
+        self.version += 1;
+        self.last_moves.resize(Region::whole(self.size).numbers().count(), now);
+        changed.numbers().for_each(|tile| self.last_moves[tile] = now);
+        true
+    }
+
+    fn see_front(&mut self, front: Option<(isize, [i32; 4])>, now: Instant) {
+        let Some((window, place)) = front else {
+            self.places.clear();
+            return;
+        };
+        let size = |place: [i32; 4]| (place[2] - place[0], place[3] - place[1]);
+        if window != self.front || self.places.back().is_some_and(|(_, last)| size(*last) != size(place)) {
+            self.places.clear();
+        }
+        self.front = window;
+        match self.places.back_mut() {
+            Some((seen, last)) if *last == place => *seen = now,
+            _ => self.places.push_back((now, place)),
+        }
+        // The last one stays: it is where a drag begins.
+        while self.places.len() > 1 && (now - self.places[0].0 > LATELY || self.places.len() > 9) {
+            self.places.pop_front();
+        }
+    }
+
+    fn rests(&self, tile: usize, now: Instant, rest: Duration) -> bool {
+        self.last_moves.get(tile).is_none_or(|last| now - *last > rest)
+    }
+}
+
+/// What a page shows, after all that is under way to it.
+struct Seen {
+    pixels: Vec<u8>,
+    version: u64,
+    /// Sent, but not yet sharp.
+    rough: Region,
+}
+
+struct Frame {
+    moves: Vec<Move>,
+    /// With the quality of each.
+    parts: Vec<(Area, u8)>,
+    large: bool,
+}
+
+impl Seen {
+    fn new(size: Size) -> Self {
+        Self { pixels: Vec::new(), version: 0, rough: Region::none(size) }
+    }
+
+    /// What it needs to show the screen as it is now. `rests` knows the tiles that do not move.
+    fn next(&mut self, source: &Source, quality: u8, rests: impl Fn(usize) -> bool) -> Frame {
+        let (size, mut moves) = (source.size, Vec::new());
+        let mut changed = if self.pixels.is_empty() {
+            Region::whole(size)
+        } else if self.version == source.version {
+            Region::none(size)
+        } else {
+            Region::difference(&self.pixels, &source.pixels, size)
+        };
+        if changed.share() > SMALL / 2.0
+            && !self.pixels.is_empty()
+            && let Some((ways, left)) = self.find_moves(source, &changed)
+        {
+            ways.iter().for_each(|way| self.rough.follow(way));
+            (moves, changed) = (ways, left);
+        }
         let large = changed.share() > SMALL;
         if large {
             self.rough.add(&changed);
         } else {
             self.rough.remove(&changed);
         }
-        let quality = if large { self.quality.round() as u8 } else { SHARP };
+        let quality = if large { quality.min(HEAVIEST) } else { SHARP };
         let along = if changed.is_empty() { SHARPEN } else { SHARPEN_ALONG };
         let sharp = self.rough.take(along, rests);
+        if self.version != source.version {
+            self.pixels.clear();
+            self.pixels.extend_from_slice(&source.pixels);
+            self.version = source.version;
+        }
         let parts = |region: Region, quality| region.areas().into_iter().map(move |area| (area, quality));
-        (parts(changed, quality).chain(parts(sharp, SHARP)).collect(), large)
+        Frame { moves, parts: parts(changed, quality).chain(parts(sharp, SHARP)).collect(), large }
+    }
+
+    /// Parts that only moved, and what is still different after that, if it saves enough.
+    fn find_moves(&self, source: &Source, changed: &Region) -> Option<(Vec<Move>, Region)> {
+        let (old, new, size) = (&self.pixels, &source.pixels, source.size);
+        let try_it = |ways: Vec<Move>| {
+            if ways.is_empty() {
+                return None;
+            }
+            let mut moved = old.clone();
+            ways.iter().for_each(|way| way.apply(&mut moved, size));
+            let left = Region::difference(&moved, new, size);
+            (left.share() < changed.share() * WORTH_MOVING).then_some((ways, left))
+        };
+        let places: Vec<[i32; 4]> = source.places.iter().map(|(_, place)| *place).collect();
+        let dragged = (places.len() > 1).then(|| moves::dragged(old, new, size, &places)).flatten();
+        dragged.and_then(|way| try_it(vec![way])).or_else(|| {
+            let around = changed.areas().into_iter().reduce(Area::join)?;
+            try_it(moves::scrolled(old, new, size, around))
+        })
     }
 }
 
@@ -520,6 +647,8 @@ struct Worker<W, E> {
     on_place: Box<dyn Fn((i32, i32))>,
     /// When Windows last heard about the fingers.
     told: Instant,
+    /// What each page shows.
+    seen: HashMap<u64, Seen>,
     pace: Pace,
 }
 
@@ -546,7 +675,6 @@ impl<W: Windows, E: Extra> Worker<W, E> {
                 let mut state = stream.state();
                 (state.monitor, state.size) = (None, (0, 0));
                 for viewer in &mut state.viewers {
-                    (viewer.changed, viewer.rough) = (Region::none((0, 0)), Region::none((0, 0)));
                     viewer.under_way.clear();
                     viewer.fingers.clear();
                 }
@@ -561,10 +689,10 @@ impl<W: Windows, E: Extra> Worker<W, E> {
     fn show(&mut self) {
         let stream = self.stream.clone();
         let mut pictures: Option<W::Pictures> = None;
-        let (mut before, mut shown) = (Vec::new(), None); // the last picture, and what it is a picture of
+        let (mut source, mut shown) = (Source::default(), None); // the last picture, and what it is a picture of
+        self.seen.clear();
         let start = Instant::now();
         let (mut look_again, mut moved, mut next_look) = (start, start, start);
-        let mut last_moves: Vec<Instant> = Vec::new(); // of each tile
         let _fine = FineClock::start();
         let mut seen: Option<Instant> = None; // when a display last showed it. The preview does not count
         let mut problem = String::new();
@@ -603,7 +731,7 @@ impl<W: Windows, E: Extra> Worker<W, E> {
                                 info!("showing {}, {width} x {height} as {} x {}", monitor.device, size.0, size.1);
                             }
                         }
-                        before.clear();
+                        source = Source { size: shown.as_ref().map_or((0, 0), |(size, _)| *size), ..Source::default() };
                         self.present(shown.as_ref().filter(|_| pictures.is_some()));
                     }
                 }
@@ -615,25 +743,13 @@ impl<W: Windows, E: Extra> Worker<W, E> {
                     mirrored = preview && self.windows.shows_our_window(monitor);
                 }
                 if let Some(pictures) = &mut pictures {
-                    let size = shown.as_ref().map_or((0, 0), |(size, _)| *size);
                     if now >= next_look {
-                        if pictures.grab() == Grab::New {
-                            let changed = if before.is_empty() {
-                                Region::whole(size)
-                            } else {
-                                Region::difference(&before, pictures.pixels(), size)
-                            };
-                            if !changed.is_empty() {
-                                moved = now;
-                                before.clear();
-                                before.extend_from_slice(pictures.pixels());
-                                last_moves.resize(Region::whole(size).numbers().count(), now);
-                                changed.numbers().for_each(|tile| last_moves[tile] = now);
-                                for viewer in &mut stream.state().viewers {
-                                    viewer.changed.add(&changed);
-                                }
-                            }
+                        if pictures.grab() == Grab::New && source.see(pictures.pixels(), now) {
+                            moved = now;
                         }
+                        // Only of a screen that is not shrunk: otherwise nothing moves by whole pixels.
+                        let front = shown.as_ref().filter(|(size, monitor)| monitor.size() == *size);
+                        source.see_front(front.and_then(|(_, monitor)| self.windows.front_window(monitor)), now);
                         let pace = match now.duration_since(moved) < self.pace.calm_after {
                             _ if pictures.eager() => self.pace.eager,
                             true => self.pace.quick,
@@ -641,8 +757,8 @@ impl<W: Windows, E: Extra> Worker<W, E> {
                         };
                         next_look = now + pace;
                     }
-                    if !before.is_empty() {
-                        self.send(&before, size, now, &last_moves, mirrored);
+                    if !source.pixels.is_empty() {
+                        self.send(&source, now, mirrored);
                     }
                 } else {
                     next_look = now + self.pace.not_there;
@@ -654,12 +770,10 @@ impl<W: Windows, E: Extra> Worker<W, E> {
                     Next::Stop => return,
                     Next::Send if stream.state().rearrange => break,
                     Next::Send => {
-                        if let (false, Some((size, _))) = (before.is_empty(), &shown) {
-                            let now = Instant::now();
-                            self.send(&before, *size, now, &last_moves, mirrored);
-                        } else {
+                        if source.pixels.is_empty() {
                             break;
                         }
+                        self.send(&source, Instant::now(), mirrored);
                     }
                 }
             }
@@ -668,6 +782,7 @@ impl<W: Windows, E: Extra> Worker<W, E> {
 
     /// Tells the pages which screen they get now.
     fn present(&mut self, shown: Option<&(Size, Monitor)>) {
+        self.seen.clear(); // the pages start with an empty picture
         let mut state = self.stream.state();
         let Some((size, monitor)) = shown else {
             state.monitor = None;
@@ -676,7 +791,6 @@ impl<W: Windows, E: Extra> Worker<W, E> {
         (state.monitor, state.size) = (Some(monitor.clone()), *size);
         for viewer in &mut state.viewers {
             let _ = viewer.out.send(about(*size));
-            (viewer.changed, viewer.rough) = (Region::whole(*size), Region::none(*size));
         }
         if state.choice.monitor == EXTRA && state.place != Some((monitor.left, monitor.top)) {
             state.place = Some((monitor.left, monitor.top));
@@ -725,36 +839,34 @@ impl<W: Windows, E: Extra> Worker<W, E> {
         }
     }
 
-    /// `last_moves` is when each tile last changed, `mirrored` whether the preview shows itself.
-    fn send(&self, pixels: &[u8], size: Size, now: Instant, last_moves: &[Instant], mirrored: bool) {
-        let rests = |tile: usize| last_moves.get(tile).is_none_or(|last| now - *last > self.pace.rest);
-        // Decided while nobody else can change it, packed while they can.
-        let jobs: Vec<_> = {
-            let mut state = self.stream.state();
-            let mut jobs = Vec::new();
-            for viewer in &mut state.viewers {
-                let slow = mirrored && viewer.preview;
-                if !viewer.is_ready(now) || (slow && viewer.next_at.is_some_and(|next| now < next)) {
-                    continue;
-                }
-                let (parts, large) = viewer.next(|tile| !slow && rests(tile));
-                if parts.is_empty() {
-                    continue;
-                }
-                viewer.under_way.push_back((now, large));
+    /// Gives every page that is ready what it needs. `mirrored` is whether the preview shows itself.
+    fn send(&mut self, source: &Source, now: Instant, mirrored: bool) {
+        let ready: Vec<_> = {
+            let state = self.stream.state();
+            self.seen.retain(|number, _| state.viewers.iter().any(|viewer| viewer.number == *number));
+            let slow = |viewer: &Viewer| mirrored && viewer.preview;
+            let ready = state.viewers.iter().filter(|viewer| {
+                viewer.is_ready(now) && !(slow(viewer) && viewer.next_at.is_some_and(|next| now < next))
+            });
+            ready
+                .map(|viewer| (viewer.number, viewer.quality.round() as u8, slow(viewer), viewer.out.clone()))
+                .collect()
+        };
+        for (number, quality, slow, out) in ready {
+            let seen = self.seen.entry(number).or_insert_with(|| Seen::new(source.size));
+            let frame = seen.next(source, quality, |tile| !slow && source.rests(tile, now, self.pace.rest));
+            if frame.moves.is_empty() && frame.parts.is_empty() {
+                continue;
+            }
+            let message = pack(&source.pixels, source.size, &frame.moves, &frame.parts);
+            if let Some(viewer) = self.stream.state().viewer(number) {
+                viewer.under_way.push_back((now, frame.large));
                 viewer.last_sent = Some(now);
                 viewer.next_at = slow.then(|| now + self.pace.preview);
-                jobs.push((viewer.number, parts, viewer.out.clone()));
+                viewer.report.2 += message.len();
+                viewer.report.4 += u32::from(!frame.moves.is_empty());
             }
-            jobs
-        };
-        let mut packed: HashMap<Vec<(Area, u8)>, Message> = HashMap::new();
-        for (number, parts, out) in jobs {
-            let message = packed.entry(parts).or_insert_with_key(|parts| Message::binary(pack(pixels, size, parts)));
-            if let (Some(viewer), Message::Binary(bytes)) = (self.stream.state().viewer(number), &*message) {
-                viewer.report.2 += bytes.len();
-            }
-            let _ = out.send(message.clone());
+            let _ = out.send(Message::binary(message));
         }
     }
 

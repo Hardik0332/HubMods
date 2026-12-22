@@ -28,6 +28,9 @@ fn both() -> Vec<Monitor> {
 struct World {
     monitors: Vec<Monitor>,
     painted: Vec<([u32; 4], u8)>,
+    /// Instead of the above: a whole picture.
+    picture: Option<Vec<u8>>,
+    front: Option<(isize, [i32; 4])>,
     locked: bool,
     open: i32,
     window_here: bool,
@@ -67,6 +70,10 @@ impl Pictures for Painting {
         if world.locked {
             return Grab::Locked;
         }
+        if let Some(picture) = &world.picture {
+            self.pixels.copy_from_slice(picture);
+            return Grab::New;
+        }
         self.pixels.fill(40);
         for &([left, top, right, bottom], colour) in &world.painted {
             for row in top..bottom.min(self.size.1) {
@@ -102,6 +109,9 @@ impl Windows for Shared {
     fn lift_all(&mut self) {}
     fn shows_our_window(&mut self, _: &Monitor) -> bool {
         self.get().window_here
+    }
+    fn front_window(&mut self, _: &Monitor) -> Option<(isize, [i32; 4])> {
+        self.get().front
     }
 }
 
@@ -217,9 +227,10 @@ impl Setup {
         let number = |bytes: &[u8]| -> usize { bytes.iter().rev().fold(0, |sum, each| sum << 8 | usize::from(*each)) };
         pictures
             .map(|bytes| {
-                assert_eq!(bytes[0], 4);
-                let mut start = 2 + usize::from(bytes[1]) * 12;
-                let parts = bytes[2..start].chunks(12).map(|head| {
+                assert_eq!(bytes[0], 5);
+                let heads = 3 + usize::from(bytes[1]) * 12;
+                let mut start = heads + usize::from(bytes[2]) * 12;
+                let parts = bytes[heads..start].chunks(12).map(|head| {
                     let place = [0, 2, 4, 6].map(|at| number(&head[at..at + 2]));
                     let jpeg = &bytes[start..start + number(&head[8..])];
                     start += jpeg.len();
@@ -512,4 +523,172 @@ fn a_problem_with_the_extra_monitor_ends_nothing() {
     setup.until("several tries", |setup| setup.asked().len() > 3);
     setup.world.get().broken = false;
     setup.first_picture();
+}
+
+// ---- moves
+
+/// A display that draws what it gets, and answers after a moment.
+struct Display {
+    size: Size,
+    pixels: Vec<u8>, // three bytes for each
+    moves: usize,
+    bytes: usize,
+}
+
+impl Display {
+    fn draw(&mut self, message: &[u8]) {
+        let number = |at: usize| usize::from(u16::from_le_bytes([message[at], message[at + 1]]));
+        let (moves, parts, line) = (usize::from(message[1]), usize::from(message[2]), self.size.0 as usize * 3);
+        self.moves += moves;
+        self.bytes += message.len();
+        for at in (0..moves).map(|each| 3 + each * 12) {
+            let [x, y, width, height, to_x, to_y] = [0, 2, 4, 6, 8, 10].map(|part| number(at + part));
+            let old = self.pixels.clone();
+            for row in 0..height {
+                let (from, to) = ((y + row) * line + x * 3, (to_y + row) * line + to_x * 3);
+                self.pixels[to..to + width * 3].copy_from_slice(&old[from..from + width * 3]);
+            }
+        }
+        let mut start = 3 + (moves + parts) * 12;
+        for at in (0..parts).map(|each| 3 + (moves + each) * 12) {
+            let [x, y, width, height] = [0, 2, 4, 6].map(|part| number(at + part));
+            let length = u32::from_le_bytes(message[at + 8..at + 12].try_into().unwrap()) as usize;
+            let picture = jpeg_decoder::Decoder::new(&message[start..start + length]).decode().unwrap();
+            start += length;
+            for row in 0..height {
+                let to = (y + row) * line + x * 3;
+                self.pixels[to..to + width * 3].copy_from_slice(&picture[row * width * 3..][..width * 3]);
+            }
+        }
+    }
+
+    /// How far it is from the screen: on average, and at the worst place.
+    fn apart(&self, screen: &[u8]) -> (f64, u8) {
+        let pairs = self.pixels.as_chunks::<3>().0.iter().zip(screen.as_chunks::<4>().0);
+        let apart: Vec<u8> =
+            pairs.map(|(seen, real)| seen[0].abs_diff(real[2]).max(seen[2].abs_diff(real[0]))).collect();
+        (apart.iter().map(|each| f64::from(*each)).sum::<f64>() / apart.len() as f64, *apart.iter().max().unwrap())
+    }
+}
+
+/// A desk with a page that can be scrolled and a window that can be dragged.
+struct Desk {
+    page: Vec<u8>,
+    scrolled: u32,
+    window: Place,
+    typed: u32,
+}
+
+const DESK: Size = (800, 600);
+const WINDOW: (i32, i32) = (320, 240);
+
+impl Desk {
+    fn new() -> Self {
+        let mut number = 12345_u32;
+        let mut random = || {
+            number = number.wrapping_mul(1_103_515_245).wrapping_add(12345);
+            (number >> 16) as u8
+        };
+        Self { page: (0..400 * 2000).map(|_| random()).collect(), scrolled: 500, window: (300, 200), typed: 0 }
+    }
+
+    fn paint(&self) -> Vec<u8> {
+        let mut pixels = vec![0; (DESK.0 * DESK.1 * 4) as usize];
+        // Letters of four by two pixels in lines, dark on light.
+        let ink = |x: u32, y: u32, seed: u32| {
+            y % 22 < 14 && self.page[((y / 2 * 400 + x / 4 + seed) % self.page.len() as u32) as usize] > 140
+        };
+        for y in 0..DESK.1 {
+            for x in 0..DESK.0 {
+                let (in_x, in_y) = (x as i32 - self.window.0, y as i32 - self.window.1);
+                let value = if (0..WINDOW.0).contains(&in_x) && (0..WINDOW.1).contains(&in_y) {
+                    if ink(in_x as u32, in_y as u32, 999) { 200 } else { 40 }
+                } else if x < 120 {
+                    if (40..60).contains(&y) && x < 20 + self.typed * 6 { 220 } else { 90 }
+                } else if ink(x, y + self.scrolled, 0) {
+                    30
+                } else {
+                    245
+                };
+                pixels[((y * DESK.0 + x) * 4) as usize..][..4].fill(value);
+            }
+        }
+        pixels
+    }
+
+    fn place(&self) -> [i32; 4] {
+        let (left, top) = self.window;
+        [left, top, left + WINDOW.0, top + WINDOW.1]
+    }
+}
+
+/// Lets a desk change, and returns the display after it has come to rest.
+fn play(steps: usize, mut act: impl FnMut(&mut Desk, usize)) -> Display {
+    let mut desk = Desk::new();
+    let mut setup = Setup::new("B", |world| world.picture = Some(desk.paint()));
+    setup.stream.turn(true);
+    let mut display = Display { size: DESK, pixels: vec![0; (DESK.0 * DESK.1 * 3) as usize], moves: 0, bytes: 0 };
+    let mut drawn = 0;
+    let mut draw = |setup: &mut Setup, display: &mut Display| {
+        let all = setup.all().iter().filter_map(|each| match each {
+            Message::Binary(bytes) => Some(bytes.clone()),
+            _ => None,
+        });
+        let new: Vec<_> = all.skip(drawn).collect();
+        for message in new {
+            display.draw(&message);
+            drawn += 1;
+            setup.drawn();
+        }
+    };
+    let rest = |setup: &mut Setup, display: &mut Display, draw: &mut dyn FnMut(&mut Setup, &mut Display)| {
+        for _ in 0..60 {
+            sleep(Duration::from_millis(10));
+            draw(setup, display);
+        }
+    };
+    rest(&mut setup, &mut display, &mut draw);
+    (display.moves, display.bytes) = (0, 0);
+    for step in 0..steps {
+        act(&mut desk, step);
+        {
+            let mut world = setup.world.get();
+            world.picture = Some(desk.paint());
+            world.front = Some((7, desk.place()));
+        }
+        sleep(Duration::from_millis(16));
+        draw(&mut setup, &mut display);
+    }
+    rest(&mut setup, &mut display, &mut draw);
+    let (average, worst) = display.apart(&desk.paint());
+    assert!(average < 2.0 && worst < 70, "{average:.2} on average, {worst} at worst");
+    display
+}
+
+#[test]
+fn a_scrolled_page_is_moved_and_comes_out_right() {
+    let display = play(25, |desk, step| desk.scrolled = 500 + step as u32 * 23);
+    assert!(display.moves >= 15, "{} moves", display.moves);
+    let still = play(25, |desk, step| desk.scrolled = if step % 2 == 0 { 500 } else { 1100 }); // pages apart: nothing to move
+    assert!(display.bytes * 2 < still.bytes, "{} and {} bytes", display.bytes, still.bytes);
+}
+
+#[test]
+fn a_dragged_window_is_moved_and_comes_out_right() {
+    let display = play(25, |desk, step| desk.window = (300 + step as i32 * 6, 200 - step as i32 * 5));
+    assert!(display.moves >= 15, "{} moves", display.moves);
+}
+
+#[test]
+fn whatever_happens_the_picture_ends_right() {
+    let display = play(90, |desk, step| match step / 6 % 7 {
+        0 => desk.scrolled += 40,
+        1 => desk.window.0 -= 25,
+        2 => desk.typed = (desk.typed + 1) % 16,
+        3 => (desk.scrolled, desk.window.1) = (desk.scrolled - 17, desk.window.1 + 9), // both at once
+        4 => desk.scrolled = (desk.scrolled * 7) % 1200,
+        5 => desk.window = (desk.window.0 + 60, desk.window.1 - 20), // partly over the edge later
+        _ => {}
+    });
+    assert!(display.moves > 5, "{} moves", display.moves);
 }

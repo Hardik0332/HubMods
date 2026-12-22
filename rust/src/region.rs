@@ -4,6 +4,7 @@
 //! a pointer in another are enough. Tiles keep them apart.
 
 use crate::display::Size;
+use crate::moves::Move;
 use crate::picture::Area;
 
 /// Tiles hold whole JPEG blocks, so parts of a picture fit together without traces.
@@ -65,6 +66,36 @@ impl Region {
         self.tiles.iter_mut().zip(&other.tiles).for_each(|(mine, other)| *mine &= !other);
     }
 
+    /// The tiles that any part of this area is in.
+    fn touched(&self, area: Area) -> impl Iterator<Item = usize> + use<> {
+        let columns = self.columns;
+        let across = (area.left / TILE) as usize..area.right.div_ceil(TILE) as usize;
+        ((area.top / TILE) as usize..area.bottom.div_ceil(TILE) as usize)
+            .flat_map(move |row| across.clone().map(move |column| row * columns + column))
+    }
+
+    /// Follows a part of the picture that moved.
+    pub fn follow(&mut self, way: &Move) {
+        let (from, to) = (way.area, way.target());
+        let box_of = |number: usize| {
+            let (left, top) = ((number % self.columns) as u32 * TILE, (number / self.columns) as u32 * TILE);
+            Area { left, top, right: (left + TILE).min(self.size.0), bottom: (top + TILE).min(self.size.1) }
+        };
+        let arrive: Vec<usize> = self
+            .touched(from)
+            .filter(|number| self.tiles[*number])
+            .filter_map(|number| box_of(number).within(from))
+            .flat_map(|part| self.touched(Move { area: part, ..*way }.target()))
+            .collect();
+        for number in self.touched(to).collect::<Vec<_>>() {
+            // What is only partly covered keeps what it had.
+            if box_of(number).within(to) == Some(box_of(number)) {
+                self.tiles[number] = false;
+            }
+        }
+        arrive.into_iter().for_each(|number| self.tiles[number] = true);
+    }
+
     /// How much of the picture it is, from 0 to 1.
     pub fn share(&self) -> f32 {
         self.tiles.iter().filter(|tile| **tile).count() as f32 / self.tiles.len().max(1) as f32
@@ -73,12 +104,6 @@ impl Region {
     /// The numbers of its tiles, from the top left.
     pub fn numbers(&self) -> impl Iterator<Item = usize> {
         self.tiles.iter().enumerate().filter(|(_, tile)| **tile).map(|(number, _)| number)
-    }
-
-    /// Takes out everything.
-    pub fn take_all(&mut self) -> Self {
-        let empty = Self { tiles: vec![false; self.tiles.len()], ..*self };
-        std::mem::replace(self, empty)
     }
 
     /// Takes out the first tiles that `fit`, but not more than this share of the picture.
@@ -183,6 +208,17 @@ mod tests {
             assert_eq!(hits.count(), 1, "{x} {y}");
         }
         assert!(areas.len() <= MOST_PARTS);
+    }
+
+    #[test]
+    fn follows_what_moved() {
+        let size = (320, 320);
+        let mut region = Region::none(size);
+        region.tiles[5 * 10 + 2] = true; // the tile at 64, 160
+        let up = Move { area: Area { left: 0, top: 96, right: 320, bottom: 320 }, right: 0, down: -40 };
+        region.follow(&up);
+        // It lies across two now, and its old place got something sharp.
+        assert_eq!(region.numbers().collect::<Vec<_>>(), [32, 42]);
     }
 
     #[test]

@@ -462,6 +462,9 @@ impl Windows for Touched {
     fn shows_our_window(&mut self, _: &Monitor) -> bool {
         false
     }
+    fn front_window(&mut self, _: &Monitor) -> Option<(isize, [i32; 4])> {
+        None
+    }
 }
 
 #[tokio::test]
