@@ -350,6 +350,27 @@ class PageTest(unittest.IsolatedAsyncioTestCase):
             ("dial", 2, True), ("dial", 2, False),  # let go when the page went away
         ])  # fmt: skip
 
+    async def test_touch_points(self):
+        self.page.set_grid(MODELS["neo"], (4, 2))
+        self.page.set_point(1, b"\xa1\xc5\xff")
+        async with self.http.ws_connect(self.url + "/ws") as socket:
+            messages, _ = await self.read(socket)
+            self.assertEqual((messages["layout"]["points"], messages["points"]["colours"]), (2, ["#000000", "#a1c5ff"]))
+            for key in (9, 10):
+                await socket.send_json({"t": "key", "k": key, "down": True})
+            await self.read(socket)
+        await asyncio.sleep(0.05)
+        self.assertEqual(self.pressed, [(9, True), (9, False)])
+        self.page.set_grid(MODELS["xl"], (8, 4))
+        self.assertEqual((self.page.points, self.page._layout()["points"]), ({}, 0))
+
+    async def test_the_strip_does_not_grow_for_ever(self):
+        self.page.set_grid(MODELS["plusxl"], (9, 4))
+        for x in range(200):
+            self.page.strip_image((x, 0, 50, 50), b"x")
+        self.assertLessEqual(len(self.page.strip), 60)
+        self.assertIn((199, 0, 50, 50), self.page.strip)
+
     async def test_a_new_page_gets_the_strip(self):
         self.page.set_grid(MODELS["plus"], (4, 2))
         self.page.strip_image((200, 0, 200, 100), b"old")

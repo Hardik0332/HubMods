@@ -216,6 +216,38 @@ class DockTest(unittest.IsolatedAsyncioTestCase):
                 await deck.receive()
         self.assertEqual(strips, [((200, 0, 200, 100), jpeg), ((0, 0, 800, 100), b"full")])
 
+    async def test_info_bar_and_touch_points(self):
+        strips, points = [], []
+        self.dock.on_strip = lambda place, jpeg: strips.append((place, jpeg))
+        self.dock.on_point = lambda point, colour: points.append((point, colour.hex()))
+        await self.dock.change_model(MODELS["neo"], "NDNEO")
+        deck = await self.connect(1)
+        await deck.receive(keepalives=True)
+        self.dock.set_key(9, True)
+        self.dock.set_key(10, True)  # there is no such key
+        self.dock.turn_dial(0, 1)  # and no dial
+        self.dock.touch_strip("tap", (1, 1))  # and the bar only shows
+        self.dock.set_key(0, True)
+        for expected in ("0100 0a00 0000000000000000 0001", "0100 0a00 0100000000000000 0001"):
+            self.assertEqual((await deck.receive()).payload[:14], bytes.fromhex(expected))
+        deck.send(bytes.fromhex("0306 09 a1c5ff").ljust(32, b"\0"), VERBATIM | WANTS_ACK)  # as the app sends it
+        deck.send(bytes.fromhex("0306 03 000000").ljust(32, b"\0"), VERBATIM | WANTS_ACK)
+        deck.send((struct.pack("<BBBBHH", 2, 11, 0, 1, 3, 0) + b"bar").ljust(1024, b"\0"), VERBATIM | WANTS_ACK)
+        for _ in range(3):
+            await deck.receive()
+        self.assertEqual((points, self.cleared[-1], strips), ([(1, "a1c5ff")], 3, [((0, 0, 248, 58), b"bar")]))
+
+    async def test_nine_columns_and_six_dials(self):
+        await self.dock.change_model(MODELS["plusxl"], "NDPLUSXL")
+        deck = await self.connect(1)
+        await deck.receive(keepalives=True)
+        self.dock.set_key(35, True)
+        self.assertEqual((await deck.receive()).payload[:40], b"\x01\0\x24\0" + bytes(35) + b"\x01")
+        self.dock.turn_dial(5, 2)
+        self.assertEqual((await deck.receive()).payload[:11], bytes.fromhex("01030700 01 000000000002"))
+        self.dock.touch_strip("tap", (5000, 50))
+        self.assertEqual((await deck.receive()).payload[6:10], struct.pack("<HH", 1199, 50))
+
     async def test_reconnect(self):
         first = await self.connect(1)
         await first.receive(keepalives=True)

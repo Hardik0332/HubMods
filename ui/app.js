@@ -26,7 +26,9 @@ const CLOCK_AFTER = [1, 2, 5, 10, 15, 30, 60]; // minutes
 const LAYOUT_HINT = {
   xl: '',
   mk2: 'Stream Deck treats this as another device, with profiles of its own.',
+  neo: 'Stream Deck treats this as another device, a Stream Deck Neo, with profiles of its own. The bar shows the time or the page, and the buttons beside it turn pages.',
   plus: 'Stream Deck treats this as another device, a Stream Deck +, with profiles of its own. Turn a dial by moving your finger around it, tap to press it.',
+  plusxl: 'Stream Deck treats this as another device, a Stream Deck + XL, with profiles of its own. The first time, Stream Deck also installs the plugins for its sample keys.',
   custom: 'Shows the top-left part of the 8 × 4 deck. Keys outside it stay in Stream Deck, but not on the Hub.',
 };
 
@@ -64,7 +66,7 @@ function drawMini(element, columns, rows) {
   const size = `${columns}x${rows}`;
   if (element.dataset.drawn === size) return;
   element.dataset.drawn = size;
-  element.style.gridTemplateColumns = `repeat(${columns}, 6px)`;
+  element.style.gridTemplateColumns = `repeat(${columns}, auto)`;
   element.replaceChildren(...Array.from({ length: columns * rows }, () => document.createElement('i')));
 }
 

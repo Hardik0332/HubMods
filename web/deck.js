@@ -5,6 +5,7 @@ const deck = document.getElementById('deck');
 const grid = document.getElementById('grid');
 const strip = document.getElementById('strip');
 const dials = document.getElementById('dials');
+const points = [...document.querySelectorAll('.point')];
 const statusLine = document.getElementById('status');
 const clock = document.getElementById('clock');
 const startedAt = Date.now();
@@ -25,9 +26,27 @@ const STEP = 15; // degrees of a dial for one step, as on the real deck: 24 in a
 const LONG = 500; // milliseconds
 const MOVED = 12; // pixels a finger may slip and still tap
 
-function buildGrid({ cols, rows, keys: numbers, rotate, dials: count, strip: size }) {
-  deck.classList.toggle('dials', count > 0);
-  strip.hidden = dials.hidden = !count;
+let turned = 0; // degrees that turn the app's pictures upright
+
+// Sizes in units: k key, s strip, d dial, wide all together, tight share of the gap.
+function planFor(count, size) {
+  if (count > 4) return { k: 98, s: 84, d: 84, wide: 1000, tight: 0.5 };
+  if (count) return { k: 150, s: 120, d: 120, wide: 960, tight: 1 };
+  return { k: 205, s: 130, d: 0, wide: 1000, tight: 1, sWide: 130 * size[0] / size[1] };
+}
+
+function buildGrid({ cols, rows, keys: numbers, rotate, dials: count, strip: size, points: ends }) {
+  const mixed = size[0] > 0;
+  deck.classList.toggle('mixed', mixed);
+  if (mixed) {
+    const { k, s, d, wide, tight, sWide = wide } = planFor(count, size);
+    const plan = { k, s, d, wide, tight, 's-wide': sWide, high: rows * k + s + d, lines: rows + (d ? 2 : 1) };
+    for (const [name, value] of Object.entries(plan)) deck.style.setProperty(`--${name}`, value);
+  }
+  turned = rotate;
+  strip.hidden = !mixed;
+  dials.hidden = !count;
+  points.forEach((point) => { point.hidden = !ends; });
   [strip.width, strip.height] = size; // also empties it
   dials.replaceChildren(...Array.from({ length: count }, (_, number) => makeDial(number)));
   grid.style.setProperty('--cols', cols);
@@ -40,13 +59,17 @@ function buildGrid({ cols, rows, keys: numbers, rotate, dials: count, strip: siz
     image.alt = '';
     image.style.transform = `rotate(${rotate}deg)`;
     element.append(image);
-    if (!viewOnly) addTouch(element, number);
+    if (!viewOnly) addTouch(element, () => number);
     return [number, { element, image }];
   }));
   grid.replaceChildren(...[...keys.values()].map((key) => key.element));
+  firstPoint = cols * rows;
 }
 
-function addTouch(element, number) {
+let firstPoint = 0; // the app counts touch points as keys after the last one
+if (!viewOnly) points.forEach((point, index) => addTouch(point, () => firstPoint + index));
+
+function addTouch(element, numberOf) {
   const pointers = new Set();
   const down = (event) => {
     event.preventDefault();
@@ -55,13 +78,13 @@ function addTouch(element, number) {
     pointers.add(event.pointerId);
     if (pointers.size === 1) {
       element.classList.add('down');
-      send({ t: 'key', k: number, down: true });
+      send({ t: 'key', k: numberOf(), down: true });
     }
   };
   const up = (event) => {
     if (!pointers.delete(event.pointerId) || pointers.size) return;
     element.classList.remove('down');
-    send({ t: 'key', k: number, down: false });
+    send({ t: 'key', k: numberOf(), down: false });
   };
   element.addEventListener('pointerdown', down);
   for (const type of ['pointerup', 'pointercancel', 'lostpointercapture']) element.addEventListener(type, up);
@@ -141,7 +164,7 @@ function connectStrip() {
   const tell = (how, [x, y], [x2, y2] = []) => send({ t: 'strip', how, x, y, x2, y2 });
   strip.addEventListener('pointerdown', (event) => {
     event.preventDefault();
-    if (finger) return;
+    if (finger || dials.hidden) return; // an info bar only shows
     strip.setPointerCapture(event.pointerId);
     finger = { id: event.pointerId, start: at(event), done: false };
     finger.timer = setTimeout(() => { finger.done = true; tell('hold', finger.start); }, LONG);
@@ -172,7 +195,15 @@ function drawStrip(bytes) {
   const picture = createImageBitmap(new Blob([bytes.subarray(10)], { type: 'image/jpeg' }));
   drawn = drawn
     .then(() => picture)
-    .then((image) => strip.getContext('2d').drawImage(image, x, y, width, height))
+    .then((image) => {
+      const pen = strip.getContext('2d');
+      const [across, down] = turned % 180 ? [height, width] : [width, height];
+      pen.save();
+      pen.translate(x + width / 2, y + height / 2);
+      pen.rotate(turned * Math.PI / 180);
+      pen.drawImage(image, -across / 2, -down / 2, across, down);
+      pen.restore();
+    })
     .catch(() => {}); // a damaged picture: keep the old one
 }
 
@@ -204,6 +235,9 @@ function receive(message) {
       build = message.id;
       break;
     case 'layout': buildGrid(message); break;
+    case 'points':
+      message.colours.forEach((colour, index) => points[index].style.setProperty('--light', colour));
+      break;
     case 'clear':
       if (message.k === null) strip.getContext('2d').clearRect(0, 0, strip.width, strip.height);
       (message.k === null ? [...keys.values()] : [keys.get(message.k)]).forEach((key) => key && setImage(key.image, null));

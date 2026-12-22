@@ -114,7 +114,7 @@ legend { font-size: 15px; font-weight: 600; margin-bottom: 10px; }
 .hint { color: var(--quiet); font-size: 13px; }
 .hint:empty { display: none; }
 
-#layouts { grid-template-columns: repeat(2, 1fr); gap: 8px; justify-items: stretch; }
+#layouts { grid-template-columns: repeat(3, 1fr); gap: 8px; justify-items: stretch; }
 #layouts legend, #layouts .hint, #custom { grid-column: 1 / -1; }
 #layouts label {
   position: relative;
@@ -136,10 +136,18 @@ legend { font-size: 15px; font-weight: 600; margin-bottom: 10px; }
 
 .mini { display: grid; gap: 2px; height: 34px; margin-bottom: 6px; align-content: center; }
 .mini i { width: 6px; height: 6px; border-radius: 1.5px; background: var(--quiet); }
-.mini.knobs { gap: 3px; justify-items: center; }
-.knobs span { display: grid; gap: 2px 4px; }
-.knobs s { width: 36px; height: 4px; border-radius: 1.5px; background: var(--quiet); }
-.knobs span:last-child i { border-radius: 50%; }
+/* Keys with a strip, and dials or the bar's two buttons. */
+.mini.mixed { gap: 3px; justify-items: center; }
+.mixed span { display: grid; gap: 2px 4px; }
+.mixed s { width: 36px; height: 4px; border-radius: 1.5px; background: var(--quiet); }
+.mixed s ~ span i { border-radius: 50%; }
+.neo span { gap: 3px 4px; }
+.neo i { height: 9px; }
+.neo s { width: 18px; height: 5px; }
+.wide span { gap: 1px 2px; }
+.wide i { width: 4px; height: 4px; border-radius: 1px; }
+.wide s { width: 52px; height: 3px; }
+.wide s ~ span { gap: 5px; }
 label:has(:checked) .mini s { background: var(--accent); }
 label:has(:checked) .mini i { background: var(--accent); }
 

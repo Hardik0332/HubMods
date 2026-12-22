@@ -49,6 +49,7 @@ class Dock:
         on_brightness: Callable[[int], None] = lambda value: None,
         on_app: Callable[[bool], None] = lambda connected: None,
         on_strip: Callable[[tuple[int, int, int, int], bytes], None] = lambda place, jpeg: None,
+        on_point: Callable[[int, bytes], None] = lambda point, colour: None,
     ) -> None:
         self.model = model
         self.deck_serial = deck_serial
@@ -58,13 +59,14 @@ class Dock:
         self.on_clear = on_clear
         self.on_brightness = on_brightness
         self.on_strip = on_strip
+        self.on_point = on_point
         self.on_app = on_app
         self._servers: list[asyncio.Server] = []
         # The app opens one dock connection for each way it knows the dock: found
         # by itself, or added by address. Closing one makes it reconnect for ever.
         self._docks: set[asyncio.StreamWriter] = set()
         self._deck: asyncio.StreamWriter | None = None
-        self._pressed = bytearray(model.keys)
+        self._pressed = bytearray(model.inputs)
         self._dials = bytearray(model.dials)  # which are held down
         self._partial: dict[int | tuple, bytearray] = {}  # by key, or by place on the strip
 
@@ -99,7 +101,7 @@ class Dock:
         if self._deck:
             self._deck.close()
         self.model, self.deck_serial = model, deck_serial
-        self._pressed = bytearray(model.keys)
+        self._pressed = bytearray(model.inputs)
         self._dials = bytearray(model.dials)
         self._partial.clear()
         await asyncio.sleep(SWAP_SECONDS)
@@ -107,7 +109,7 @@ class Dock:
             dock.write(Frame(self._attached_deck()).encode())
 
     def set_key(self, key: int, down: bool) -> None:
-        if not 0 <= key < self.model.keys or self._pressed[key] == down:
+        if not 0 <= key < self.model.inputs or self._pressed[key] == down:
             return
         self._pressed[key] = down
         self._tell(0, bytes(self._pressed))
@@ -154,7 +156,7 @@ class Dock:
             if previous is not None:
                 previous.close()
             self._partial.clear()
-            self._pressed[:] = bytes(self.model.keys)
+            self._pressed[:] = bytes(self.model.inputs)
             self._dials[:] = bytes(self.model.dials)
             self.on_app(True)
         beat = asyncio.create_task(self._keep_alive(writer))
@@ -175,7 +177,7 @@ class Dock:
             self._docks.discard(writer)
             if self._deck is writer:
                 self._deck = None
-                self._pressed[:] = bytes(self.model.keys)
+                self._pressed[:] = bytes(self.model.inputs)
                 self._dials[:] = bytes(self.model.dials)
                 self.on_app(False)
 
@@ -258,13 +260,15 @@ class Dock:
         match payload[0], payload[1]:
             case 2, 7:
                 self._image_page(payload)
-            case 2, 0x0B | 0x0C if self.model.dials:  # the whole strip, or a part
+            case 2, 0x0B | 0x0C if self.model.strip[0]:  # the whole strip, or a part
                 self._strip_page(payload)
             case (3, 2) | (3, 5):  # show logo / fill the screen
                 self._partial.clear()
                 self.on_clear(None)
             case 3, 6 if len(payload) > 2 and payload[2] < self.model.keys:
                 self.on_clear(payload[2])
+            case 3, 6 if len(payload) > 5 and payload[2] < self.model.inputs:  # the light of a touch point
+                self.on_point(payload[2] - self.model.keys, payload[3:6])
             case 3, 8 if len(payload) > 2:
                 self.on_brightness(min(100, payload[2]))
             case 3, 0x0D:  # sleep timer: the page has no use for it
@@ -276,7 +280,7 @@ class Dock:
         if len(payload) < 8:
             return
         _, _, key, last, size, page = struct.unpack_from("<BBBBHH", payload)
-        if key >= self.model.keys or 8 + size > len(payload):
+        if key >= self.model.inputs or 8 + size > len(payload):
             log.warning("ignored a malformed image page for key %d", key)
             return
         if image := self._collect(key, page, last, payload[8 : 8 + size]):

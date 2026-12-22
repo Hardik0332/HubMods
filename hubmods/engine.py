@@ -51,6 +51,7 @@ class Engine:
             on_clear=self.page.clear,
             on_brightness=self.page.set_brightness,
             on_strip=self.page.strip_image,
+            on_point=self.page.set_point,
             on_app=self.page.set_app,
         )
         self.page.on_dial = self._dial

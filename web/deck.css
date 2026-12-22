@@ -33,33 +33,59 @@ html, body {
   place-content: center;
 }
 
-/* With dials: two rows of keys, the touch strip and the dials share the screen in
-   the proportions of the real deck. --u is one pixel of the strip's 960 × 540 plan. */
-.dials {
-  --u: min(calc((100vh - 5 * var(--gap)) / 540), calc((100vw - 2 * var(--gap)) / 960));
+/* Decks with more than keys: rows of keys, a strip and perhaps dials share the
+   screen in the proportions of the real deck. deck.js sets the plan: the sizes of
+   everything in units, and --u is how large a unit can be. */
+.mixed {
+  --space: calc(var(--gap) * var(--tight));
+  --u: min(
+    calc((100vh - (var(--lines) + 1) * var(--space)) / var(--high)),
+    calc((100vw - 2 * var(--space)) / var(--wide))
+  );
   display: grid;
   justify-content: center;
   align-content: center;
-  gap: var(--gap);
+  gap: var(--space);
 }
-.dials #grid {
-  --key: calc(150 * var(--u));
+.mixed #grid {
+  --key: calc(var(--k) * var(--u));
   height: auto;
-  width: calc(960 * var(--u));
-  grid-template-columns: repeat(4, 1fr);
-  column-gap: 0; /* like the dials below, so that they line up */
+  width: calc(var(--wide) * var(--u));
+  grid-template-columns: repeat(var(--cols), 1fr);
+  gap: var(--space) 0; /* across like the strip and dials below, so that they line up */
   justify-items: center;
 }
-.dials .key { width: var(--key); }
-#strip { width: calc(960 * var(--u)); height: calc(120 * var(--u)); border-radius: calc(10 * var(--u)); background: #141414; }
-#dials { display: grid; grid-template-columns: repeat(4, 1fr); justify-items: center; }
-#strip[hidden], #dials[hidden] { display: none; }
+.mixed .key { width: var(--key); }
+.mixed #bar { display: flex; justify-content: center; gap: var(--gap); width: calc(var(--wide) * var(--u)); }
+#strip { width: calc(var(--s-wide) * var(--u)); height: calc(var(--s) * var(--u)); border-radius: calc(10 * var(--u)); background: #141414; }
+#dials { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; justify-items: center; }
+#strip[hidden], #dials[hidden], .point[hidden] { display: none; }
+
+/* Touch points turn pages. The app gives them a colour, black when they do nothing. */
+.point {
+  flex: 1;
+  display: grid;
+  place-content: center;
+  border-radius: calc(16 * var(--u));
+  background: #141414;
+  color: var(--light, #000);
+}
+.point::before {
+  content: "";
+  width: calc(34 * var(--u));
+  aspect-ratio: 1;
+  border: solid currentColor;
+  border-width: calc(7 * var(--u)) 0 0 calc(7 * var(--u));
+  transform: translateX(20%) rotate(-45deg);
+}
+.point:last-child::before { transform: translateX(-20%) rotate(135deg); }
+.point.down { background: #2a2d33; }
 
 /* The whole column reacts, not only the round part: easier to hit. */
-.dial { width: 100%; height: calc(120 * var(--u)); display: grid; place-content: center; }
+.dial { width: 100%; height: calc(var(--d) * var(--u)); display: grid; place-content: center; }
 .dial i {
   position: relative;
-  width: calc(116 * var(--u));
+  width: calc((var(--d) - 4) * var(--u));
   aspect-ratio: 1;
   border-radius: 50%;
   background: radial-gradient(#444851, #23262c 72%);

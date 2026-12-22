@@ -20,6 +20,7 @@ log = logging.getLogger("hubmods.web")
 
 WEB_ROOT = Path(__file__).resolve().parent.parent / "web"
 THIS_PC = "127.0.0.1"
+STRIP_PARTS = 60
 
 
 @dataclass(eq=False)
@@ -46,6 +47,7 @@ class HubPage:
         self.hub_host = ""
         self.images: dict[int, bytes] = {}
         self.strip: dict[tuple[int, int, int, int], bytes] = {}  # parts of the touch strip, oldest first
+        self.points: dict[int, str] = {}  # colours of the touch points
         self.brightness = 100
         self.app_connected = False
         self.clock: str | None = None  # the time to show instead of the deck
@@ -102,8 +104,9 @@ class HubPage:
         if model is not self.model:
             self.images.clear()
             self.strip.clear()
+            self.points.clear()
         self.model, self.grid = model, grid
-        for message in [self._layout(), *self._visible_images(), *self._strip_images()]:
+        for message in [self._layout(), self._points_message(), *self._visible_images(), *self._strip_images()]:
             self._send(message)
 
     def set_look(self, look: dict) -> None:
@@ -123,7 +126,13 @@ class HubPage:
             if x <= old[0] and y <= old[1] and old[0] + old[2] <= x + width and old[1] + old[3] <= y + height:
                 del self.strip[old]
         self.strip[place] = jpeg
+        if len(self.strip) > STRIP_PARTS:  # animations can use ever different places
+            del self.strip[next(iter(self.strip))]
         self._send(self._strip_message(place, jpeg))
+
+    def set_point(self, point: int, colour: bytes) -> None:
+        self.points[point] = "#" + colour.hex()
+        self._send(self._points_message())
 
     def clear(self, key: int | None) -> None:
         if key is None:
@@ -151,17 +160,23 @@ class HubPage:
         row, column = divmod(key, self.model.columns)
         return column < self.grid[0] and 0 <= row < self.grid[1]
 
+    def _can_press(self, key: int) -> bool:
+        return self._visible(key) or self.model.keys <= key < self.model.inputs
+
     def _layout(self) -> dict:
         columns, rows = self.grid
         stride = self.model.columns
         keys = [row * stride + column for row in range(rows) for column in range(columns)]
         return {
             "t": "layout", "cols": columns, "rows": rows, "keys": keys, "rotate": self.model.image_rotation,
-            "dials": self.model.dials, "strip": self.model.strip,
+            "dials": self.model.dials, "strip": self.model.strip, "points": self.model.points,
         }  # fmt: skip
 
     def _visible_images(self) -> list[bytes]:
         return [self._image_message(key, jpeg) for key, jpeg in self.images.items() if self._visible(key)]
+
+    def _points_message(self) -> dict:
+        return {"t": "points", "colours": [self.points.get(point, "#000000") for point in range(self.model.points)]}
 
     def _strip_images(self) -> list[bytes]:
         return [self._strip_message(place, jpeg) for place, jpeg in self.strip.items()]
@@ -203,6 +218,7 @@ class HubPage:
             {"t": "build", "id": self._build},
             {"t": "look", **self.look},
             self._layout(),
+            self._points_message(),
             {"t": "brightness", "v": self.brightness},
             {"t": "status", "app": self.app_connected},
             {"t": "clock", "text": self.clock},
@@ -248,7 +264,7 @@ class HubPage:
         match message.get("t"):
             case "key":
                 key, down = message.get("k"), message.get("down")
-                if type(key) is not int or type(down) is not bool or not self._visible(key):
+                if type(key) is not int or type(down) is not bool or not self._can_press(key):
                     return
                 if down:
                     asleep = self.clock is not None

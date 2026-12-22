@@ -196,6 +196,7 @@ Opening the page plays the Hub's normal cast chime, so recasts are limited to on
 | → page | `{"t":"brightness","v":80}` | Dim the page to match the app's slider |
 | → page | `{"t":"status","app":true}` | Whether the Elgato app is connected |
 | → page | binary `02 00 <x> <y> <width> <height> <jpeg>` | Picture for a part of the touch strip |
+| → page | `{"t":"points","colours":["#ffffff","#000000"]}` | Colours of the touch points; black means they do nothing |
 | → bridge | `{"t":"turn","d":2,"by":-1}` | A dial was turned, in steps |
 | → bridge | `{"t":"dial","d":2,"down":true}` | A dial was pressed or let go |
 | → bridge | `{"t":"strip","how":"tap","x":300,"y":40}` | The strip was tapped, held or swiped (then also `x2`, `y2`) |
@@ -352,7 +353,8 @@ The source code stays in a private repository. People download only the installe
 
 - Done 2026-12-22: a layout with 8 keys, touch strip and 4 dials, which Stream Deck 8.0.0 accepts as a Stream Deck +. Tried with the real app: turning a dial, pressing one, and swiping the strip to turn the page. The app closes the connection right after the firmware question if the answer is an old version, so each model has its own (`hubmods/models.py`).
 - Done 2026-12-22: a dim clock after a time without touches, at night or at any time of day (`hubmods/clock.py`). Off until it is turned on. The PC decides and sends the time as text, so the Hub needs no clock setting of its own. The page can only draw dark: it cannot turn down the light of the screen.
-- The Neo and the + XL as further layouts, then app keys for every layout. All models were compared in [STREAM_DECK_MODELS.md](STREAM_DECK_MODELS.md).
+- Done 2026-12-22: the Neo and the + XL as further layouts, tried with the real app. All models are compared in [STREAM_DECK_MODELS.md](STREAM_DECK_MODELS.md).
+- App keys for every layout. They exist only for 8 × 4.
 - More than one Hub.
 
 ## 13. Risks
