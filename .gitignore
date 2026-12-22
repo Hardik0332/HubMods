@@ -7,3 +7,4 @@ docs/local/
 build/
 dist/
 rust/target/
+rust/relay/target/

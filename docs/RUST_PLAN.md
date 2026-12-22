@@ -29,7 +29,7 @@ The Hub needs 12 to 17 ms to draw a picture. That does not change.
 2. **Dock.** Framing, models, dock and deck, tunnel. Tested with the same stand-in for the Stream Deck app. **Framing, models, dock and deck done on 2026-12-22**; the tunnel comes with the relay in step 5.
 3. **Page server and stream.** HTTP, WebSocket, allowed screens, sending pictures, settings, clock. **Done on 2026-12-22**, see below.
 4. **The Nest Hub.** Finding it, opening the page and keeping it open (Google Cast). **Written on 2026-12-22**, see below.
-5. **Relay.** The part inside WSL as one Linux program, so that it needs no Python there either.
+5. **Relay.** The part inside WSL as one Linux program, so that it needs no Python there either. **Written on 2026-12-22**, see below.
 6. **Stream Deck connection.** Links, app keys, profiles.
 7. **Window and tray.** The same pages in WebView2, which is closed when the window is hidden. The extra monitor, start with Windows.
 8. **Installer.** Test in the virtual machine, then on the user's PC. Then the Python version goes.
@@ -73,3 +73,11 @@ On the development PC (NVIDIA RTX 4060 Ti), `cargo run --release --example measu
 - The tests of the decisions, of a Hub that is lost, and of one that moves to a new address are moved to Rust and pass. New: a stand-in that speaks Cast, for opening, closing, a launch that is cancelled once, and broken connections.
 - On the real network: the search finds the same device as the Python version. The connection to the Nest Hub takes 0.05 s, and shows which app is running. The Hub answers questions about itself only in HTTP/1.1.
 - **TEST with the Nest Hub:** opening the page, and coming back after another app. That needs the installed HubMods to be closed, so it is done together with step 5.
+
+## Step 5, checked
+
+- `rust/relay` is a program of its own for Linux, without any libraries: 0.45 MB, built on Windows for x86_64 and ARM (`cargo build --release --target x86_64-unknown-linux-musl`). It uses 0.4 MB of memory (Python: 21 MB) and is ready 0.06 s after `wsl.exe` was started.
+- What it announces is the same as from the Python version, byte for byte. It finds the addresses of WSL and Windows itself, so the Linux system needs no `ip`, `hostname` or Python.
+- In WSL: connections are joined within 15 ms, a byte goes there and back in 0.13 ms, and it ends with HubMods.
+- `rust/src/engine.rs` joins all parts of steps 1 to 5. With a stand-in for Stream Deck that came through WSL: 160 pictures in 0.3 s, a key press reached it after 0.17 ms, and the program used 5.5 MB.
+- **TEST with the real Stream Deck app and the Nest Hub.**

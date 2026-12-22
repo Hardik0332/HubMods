@@ -4,6 +4,7 @@ use std::time::{Duration, Instant};
 
 use serde::Deserialize;
 use windows::Win32::Globalization::{GetTimeFormatEx, TIME_NOSECONDS};
+use windows::Win32::System::SystemInformation::GetLocalTime;
 use windows::core::PCWSTR;
 
 #[derive(Clone, Copy, Debug, Deserialize, PartialEq, Eq)]
@@ -40,6 +41,12 @@ pub fn time_text() -> String {
     let mut text = [0; 80];
     unsafe { GetTimeFormatEx(PCWSTR::null(), TIME_NOSECONDS, None, PCWSTR::null(), Some(&mut text)) };
     crate::display::text(&text)
+}
+
+/// The time of day in minutes.
+pub fn minute_of_day() -> u32 {
+    let time = unsafe { GetLocalTime() };
+    u32::from(time.wHour) * 60 + u32::from(time.wMinute)
 }
 
 /// Knows how long nobody has touched the deck.

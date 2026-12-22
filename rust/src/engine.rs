@@ -1,0 +1,230 @@
+//! Everything that runs behind the window: dock, relay, page, pictures and the Hub.
+
+use std::net::Ipv4Addr;
+use std::sync::{Arc, Mutex, MutexGuard};
+use std::thread::JoinHandle;
+use std::time::{Duration, Instant};
+
+use log::{info, warn};
+use serde_json::{Map, Value, json};
+use tokio::sync::mpsc::{UnboundedReceiver, unbounded_channel};
+use tokio::time::interval;
+use tokio_util::sync::CancellationToken;
+
+use crate::clock::{Idle, minute_of_day, time_text};
+use crate::dock::{Dock, Event};
+use crate::keeper::{self, HomeNetwork, Keeper};
+use crate::page::{Action, HubPage};
+use crate::relay::{Ports, Relay};
+use crate::screens::Screens;
+use crate::settings::{Settings, WEB_PORT};
+use crate::stream::{self, Desktop, NoExtra, ScreenStream};
+
+pub struct Engine {
+    settings: Arc<Mutex<Settings>>,
+    pub dock: Dock,
+    pub page: HubPage,
+    pub relay: Relay,
+    pub keeper: Keeper,
+    stream: ScreenStream,
+    screen_thread: Mutex<Option<JoinHandle<()>>>,
+    idle: Mutex<Idle>,
+    waiting: Mutex<Option<(UnboundedReceiver<Event>, UnboundedReceiver<Action>)>>,
+}
+
+fn object(value: Value) -> Map<String, Value> {
+    match value {
+        Value::Object(object) => object,
+        _ => Map::new(),
+    }
+}
+
+impl Engine {
+    /// Fails if the made-up serial numbers cannot be saved.
+    pub fn new(settings: Settings, ports: Ports) -> Result<Self, String> {
+        let model = settings.model();
+        let (events, from_dock) = unbounded_channel();
+        let (actions, from_page) = unbounded_channel();
+        let deck_serial = settings.serial(&format!("deck-{}", model.id))?;
+        let dock = Dock::new(model, &deck_serial, &settings.serial("dock")?, ports.deck, events);
+        let relay = Relay::new(dock.clone(), settings.distro(), ports);
+        let (known, look, grid, hub) = (settings.screens(), settings.look(), settings.grid(), settings.hub());
+        let (choice, place) = (settings.display(), settings.place());
+        let settings = Arc::new(Mutex::new(settings));
+
+        let save = |settings: &Arc<Mutex<Settings>>| {
+            let settings = settings.clone();
+            move |changes: Value| {
+                let mut settings = settings.lock().unwrap_or_else(|broken| broken.into_inner());
+                if let Err(error) = settings.update(object(changes)) {
+                    warn!("{error}");
+                }
+            }
+        };
+        let save_screens = save(&settings);
+        let screens = Screens::new(known, move |known| save_screens(json!({"screens": known})));
+        let page = HubPage::new(model, grid, look, screens, actions);
+        page.set_hub(&hub.host);
+        let save_place = save(&settings);
+        let (stream, screen_thread) = ScreenStream::start(
+            choice,
+            place,
+            || (Desktop::default(), NoExtra),
+            move |(left, top)| save_place(json!({"place": [left, top]})),
+            stream::Pace::default(),
+        );
+        page.set_stream(stream.clone());
+        let engine = Self {
+            keeper: Keeper::new(settings.clone(), page.clone(), keeper::Pace::default()),
+            settings,
+            dock,
+            page,
+            relay,
+            stream,
+            screen_thread: Mutex::new(Some(screen_thread)),
+            idle: Mutex::new(Idle::new(Instant::now())),
+            waiting: Mutex::new(Some((from_dock, from_page))),
+        };
+        engine.show_mode();
+        Ok(engine)
+    }
+
+    pub fn settings(&self) -> MutexGuard<'_, Settings> {
+        self.settings.lock().unwrap_or_else(|broken| broken.into_inner())
+    }
+
+    /// Until it is cancelled. Fails if the page's port is taken.
+    pub async fn run(&self, port: u16) -> std::io::Result<()> {
+        let page = CancellationToken::new();
+        let _end = page.clone().drop_guard();
+        self.page.start((Ipv4Addr::UNSPECIFIED, port).into(), page).await?;
+        let waiting = self.waiting.lock().unwrap_or_else(|broken| broken.into_inner()).take();
+        let Some((from_dock, from_page)) = waiting else { return Ok(()) }; // it runs already
+        tokio::join!(
+            self.relay.run(),
+            self.keeper.run(&HomeNetwork),
+            self.keep_clock(),
+            self.show_deck(from_dock),
+            self.follow_page(from_page),
+        );
+        Ok(())
+    }
+
+    /// Ends the thread of the pictures. The rest ends with `run`.
+    pub fn stop(&self) {
+        self.stream.quit();
+        if let Some(thread) = self.screen_thread.lock().unwrap_or_else(|broken| broken.into_inner()).take() {
+            let _ = thread.join();
+        }
+    }
+
+    /// Saves the changes and puts them into effect. Says what is wrong if one is.
+    pub async fn apply(&self, changes: Map<String, Value>) -> Result<(), String> {
+        let changed = |names: &[&str]| names.iter().any(|name| changes.contains_key(*name));
+        let (before, after, serial) = {
+            let mut settings = self.settings();
+            let before = (settings.model(), settings.grid());
+            settings.update(changes.clone())?;
+            let after = (settings.model(), settings.grid());
+            (before, after, settings.serial(&format!("deck-{}", after.0.id))?)
+        };
+        if after != before {
+            self.page.set_grid(after.0, after.1);
+        }
+        if after.0 != before.0 {
+            self.dock.change_model(after.0, &serial).await;
+        }
+        if changed(&["gap", "radius", "background"]) {
+            let look = self.settings().look();
+            self.page.set_look(look);
+        }
+        if changed(&["mode", "display"]) {
+            let choice = self.settings().display();
+            self.stream.choose(choice);
+            self.show_mode();
+        }
+        if changed(&["clock"]) {
+            self.touched(); // starts the waiting time anew
+            self.page.set_clock(None);
+        }
+        if changed(&["hub", "show"]) {
+            let host = self.settings().hub().host;
+            self.page.set_hub(&host);
+            self.keeper.changed.notify_one();
+        }
+        Ok(())
+    }
+
+    fn show_mode(&self) {
+        let (display, button) = {
+            let settings = self.settings();
+            (settings.shows_display(), settings.display().button)
+        };
+        self.page.set_mode(display, button);
+        self.stream.turn(display);
+        if display {
+            self.page.set_clock(None);
+        }
+    }
+
+    fn touched(&self) {
+        self.idle.lock().unwrap_or_else(|broken| broken.into_inner()).touch(Instant::now());
+    }
+
+    async fn keep_clock(&self) {
+        let mut tick = interval(Duration::from_secs(1));
+        loop {
+            tick.tick().await;
+            let (deck, rule) = {
+                let settings = self.settings();
+                (!settings.shows_display(), settings.clock())
+            };
+            let idle = self.idle.lock().unwrap_or_else(|broken| broken.into_inner());
+            let wanted = deck && idle.wants_clock(Instant::now(), minute_of_day(), &rule);
+            drop(idle);
+            self.page.set_clock(wanted.then(time_text));
+        }
+    }
+
+    async fn show_deck(&self, mut events: UnboundedReceiver<Event>) {
+        while let Some(event) = events.recv().await {
+            match event {
+                Event::Image { key, jpeg } => self.page.image(key, jpeg),
+                Event::Strip { part, jpeg } => self.page.strip_image(part, &jpeg),
+                Event::Point { point, colour } => self.page.set_point(point, colour),
+                Event::Clear(key) => self.page.clear(key),
+                Event::Brightness(percent) => self.page.set_brightness(percent),
+                Event::App { connected } => self.page.set_app(connected),
+            }
+        }
+    }
+
+    async fn follow_page(&self, mut actions: UnboundedReceiver<Action>) {
+        let word = |down| if down { "down" } else { "up" };
+        while let Some(action) = actions.recv().await {
+            match action {
+                Action::Key { key, down } => {
+                    info!("key {key} {}", word(down));
+                    self.dock.set_key(key, down);
+                }
+                Action::Dial { dial, down } => {
+                    info!("dial {dial} {}", word(down));
+                    self.dock.press_dial(dial, down);
+                }
+                Action::Turn { dial, steps } => self.dock.turn_dial(dial, steps),
+                Action::Strip(stroke) => self.dock.touch_strip(stroke),
+                Action::Touch => self.touched(),
+                Action::Mode { display } => {
+                    let mode = if display { "display" } else { "deck" };
+                    info!("a screen switched to the {mode}");
+                    if let Err(error) = self.apply(object(json!({"mode": mode}))).await {
+                        warn!("{error}");
+                    }
+                }
+            }
+        }
+    }
+}
+
+/// Where the pages are served.
+pub const PAGE_PORT: u16 = WEB_PORT;
