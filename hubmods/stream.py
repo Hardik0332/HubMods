@@ -3,6 +3,9 @@
 A page confirms every picture it has drawn. Until then at most one more is under
 way, and what changes meanwhile is collected. So a slow display gets fewer
 pictures, but never old ones.
+
+If the extra monitor is chosen (see virtual.py), it is part of the desktop only
+while a display shows it, so that no window gets lost on it.
 """
 
 from __future__ import annotations
@@ -17,7 +20,7 @@ from dataclasses import dataclass, field
 
 from PIL import Image, ImageChops
 
-from . import display
+from . import display, virtual
 
 log = logging.getLogger("hubmods.stream")
 
@@ -32,8 +35,10 @@ SHARP = 92
 PREVIEW = 0.5  # the preview in the window shows itself, so keep that slow
 LOOK_AGAIN = 2.0  # for screens that were plugged in, removed or changed
 HOLD = 0.1
+AWAY = 20.0  # the extra monitor waits so long for a display that loads its page again
 LARGEST = (1920, 1200)
 NO_ROOM = (1024, 600)
+NOT_THERE = 0.5  # seconds until the next look for a screen that is missing
 
 
 @dataclass(eq=False)
@@ -73,8 +78,12 @@ def pack(image: Image.Image, box: Box, quality: int) -> bytes:
 
 
 class ScreenStream:
-    def __init__(self, choice: dict, windows=display) -> None:
+    def __init__(self, choice: dict, windows=display, extra=virtual) -> None:
         self.choice = choice  # the "display" setting
+        self.place: list[int] | None = None  # where the user put the extra monitor
+        self.on_place: Callable[[list[int]], None] = lambda place: None
+        self._extra = extra
+        self._extra_on, self._extra_size = False, (0, 0)
         self.viewers: list[Viewer] = []
         self._windows = windows
         self._on = asyncio.Event()
@@ -143,6 +152,38 @@ class ScreenStream:
         if self._touch:
             self._touch.lift_all()
 
+    def _arrange(self, wanted: str, room: tuple[int, int], watched: bool) -> display.Monitor | None:
+        """The screen to show now. Adds the extra monitor to the desktop, or takes it away."""
+        if wanted != virtual.EXTRA or not watched:
+            self._put_away()
+        if wanted != virtual.EXTRA:
+            return display.choose(self._windows.monitors(), wanted)
+        # Never another screen instead: the user did not choose to show that one.
+        screen = self._extra.find() if watched and self._extra.ours() else None
+        if screen is None:
+            return None
+        name, attached = screen
+        size = self._extra.size_for(room)
+        # Only when needed, or the user could not disconnect it or change its size in Windows.
+        if not self._extra_on or (attached and size != self._extra_size):
+            self._extra.turn_on(size, tuple(self.place or self._beside()))
+        self._extra_on, self._extra_size = True, size
+        return next((each for each in self._windows.monitors() if each.device == name), None)
+
+    def _beside(self) -> tuple[int, int]:
+        """To the right of all screens."""
+        return max((each.left + each.width for each in self._windows.monitors()), default=0), 0
+
+    def _put_away(self) -> None:
+        if self._extra_on:
+            self._extra_on = False
+            self._extra.turn_off()
+
+    def _tidy(self) -> None:
+        """Puts away an extra monitor that is left from a HubMods that could not do it."""
+        if self._extra.ours():
+            self._extra.turn_off()
+
     def _look(self, grabber, before: Image.Image | None) -> tuple[Image.Image | None, Box | None]:
         """A new picture, and where it differs from the one before."""
         image = grabber.grab()
@@ -160,16 +201,15 @@ class ScreenStream:
     def _about(self) -> dict:
         return {"t": "screen", "w": self._size[0], "h": self._size[1]}
 
-    def _wanted(self, found: list[display.Monitor]) -> tuple[display.Monitor | None, tuple[int, int]]:
-        monitor = display.choose(found, self.choice["monitor"])
+    def _room(self) -> tuple[int, int]:
         rooms = [viewer.room for viewer in self.viewers if not viewer.preview] or [NO_ROOM]
-        room = tuple(min(largest, max(side)) for largest, side in zip(LARGEST, zip(*rooms)))
-        return monitor, display.fit((monitor.width, monitor.height), room) if monitor else (0, 0)
+        return tuple(min(largest, max(side)) for largest, side in zip(LARGEST, zip(*rooms)))
 
     async def run(self) -> None:
         """Until cancelled. Does nothing while turned off or while nobody looks."""
         holding = asyncio.create_task(self._keep_holding())
         try:
+            await self._try(self._tidy)
             while True:
                 await self._on.wait()
                 try:
@@ -185,18 +225,36 @@ class ScreenStream:
 
     async def _show(self) -> None:
         grabber, image, look_again, moved = None, None, 0.0, time.monotonic()
+        seen = -AWAY  # when a display last showed it. The preview does not count
+        problem = ""
         try:
             while self._on.is_set():
                 started = time.monotonic()
-                if not self.viewers:
+                if any(not viewer.preview for viewer in self.viewers):
+                    seen = started
+                if not self.viewers and not self._extra_on:
                     await asyncio.sleep(CALM)
                     continue
                 if started >= look_again or grabber is None:
                     look_again = started + LOOK_AGAIN
-                    monitor, size = self._wanted(await self._run(self._windows.monitors))
+                    room, wanted = self._room(), self.choice["monitor"]
+                    try:
+                        monitor = await self._run(self._arrange, wanted, room, started - seen < AWAY)
+                    except virtual.ScreenError as error:
+                        monitor = None
+                        if problem != str(error):
+                            problem = str(error)
+                            log.warning("the extra monitor: %s", problem)
                     if monitor is None:
-                        await asyncio.sleep(1)
+                        if grabber:
+                            await self._run(grabber.close)
+                        grabber, image, self._monitor = None, None, None
+                        await asyncio.sleep(NOT_THERE)
                         continue
+                    if wanted == virtual.EXTRA and self.place != [monitor.left, monitor.top]:
+                        self.place = [monitor.left, monitor.top]
+                        self.on_place(self.place)
+                    size = display.fit((monitor.width, monitor.height), room)
                     if grabber is None or (monitor, size) != (self._monitor, self._size):
                         if grabber:
                             await self._run(grabber.close)
@@ -219,6 +277,13 @@ class ScreenStream:
         finally:
             if grabber:
                 await self._run(grabber.close)
+            await self._try(self._put_away)
+
+    async def _try(self, function) -> None:
+        try:
+            await self._run(function)
+        except virtual.ScreenError as error:
+            log.warning("the extra monitor: %s", error)
 
     async def _send(self, image: Image.Image, now: float, still: bool) -> None:
         packed: dict[tuple[Box, int], bytes] = {}

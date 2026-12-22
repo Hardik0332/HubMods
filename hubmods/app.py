@@ -17,7 +17,7 @@ import pystray
 import webview
 from PIL import Image
 
-from . import elgato, keeper
+from . import elgato, keeper, virtual
 from .engine import Engine
 from .profiles import ProfileError
 from .settings import DATA, WEB_PORT, Settings
@@ -115,9 +115,37 @@ class Api:
             return str(error) or "Stream Deck does not answer."
         return ""
 
-    def monitors(self) -> list[dict]:
-        """The screens Windows has: {device, name, width, height, main}"""
+    def monitors(self) -> dict:
+        """The screens Windows has, and whether HubMods can add one ("none", "ready", "other"):
+        {monitors: [{device, name, width, height, main}], extra}"""
         return self._background.call(self._background.engine.monitors())
+
+    def add_screen(self) -> str:
+        """Returns what went wrong or what is left to do, or an empty string."""
+        return self._change_screen(virtual.ADD)
+
+    def remove_screen(self) -> str:
+        """Returns what went wrong or what is left to do, or an empty string."""
+        problem = self._change_screen(virtual.REMOVE)
+        engine = self._background.engine
+        if not problem and engine.settings["display"]["monitor"] == virtual.EXTRA:
+            self._background.call(engine.apply({"display": engine.settings["display"] | {"monitor": ""}, "mode": "deck"}))
+        return problem
+
+    def _change_screen(self, what: str) -> str:
+        try:
+            restart = virtual.ask_windows(what)
+        except virtual.ScreenError as error:
+            log.warning("%s: %s", what, error)
+            return str(error)
+        log.info("%s worked%s", what, ", Windows wants a restart" if restart else "")
+        # It asked for one in the test although all worked. Only worth saying if the monitor is missing.
+        if what == virtual.ADD and restart and virtual.find() is None:
+            return "Restart Windows to finish."
+        return ""
+
+    def arrange_screens(self) -> None:
+        os.startfile("ms-settings:display")
 
     def allow_screen(self, code: str, wanted: bool) -> None:
         self._background.call(self._background.engine.allow_screen(code, wanted))
@@ -212,6 +240,9 @@ def _set_up_log() -> None:
 
 
 def main() -> None:
+    for what in (virtual.ADD, virtual.REMOVE):
+        if what in sys.argv:
+            os._exit(ctypes.c_int(virtual.as_administrator(what)).value)  # some numbers are too large
     if _already_running():
         return
     _set_up_log()

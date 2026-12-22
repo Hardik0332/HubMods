@@ -61,7 +61,13 @@
     <fieldset data-tab="display">
       <legend>Windows screen</legend>
       <div id="monitors" role="radiogroup" aria-label="Screen to show"></div>
-      <p class="hint">Shows a copy of this screen. To extend your desktop, Windows needs one more monitor, which HubMods cannot add yet.</p>
+      <p id="extra-text" class="hint"></p>
+      <button id="add-extra" type="button">Add an extra monitor</button>
+      <div id="extra-tools" class="tools" hidden>
+        <button id="arrange" type="button">Arrange in Windows</button>
+        <button id="remove-extra" type="button">Remove it</button>
+      </div>
+      <p id="extra-problem" class="hint" role="status"></p>
     </fieldset>
 
     <fieldset data-tab="display">

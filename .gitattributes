@@ -3,3 +3,5 @@
 *.cmd text eol=crlf
 *.png binary
 *.ico binary
+# Signed: one changed byte makes Windows refuse them.
+driver/MttVDD.* binary

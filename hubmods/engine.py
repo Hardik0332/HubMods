@@ -9,7 +9,7 @@ import time
 
 from pychromecast.error import PyChromecastError
 
-from . import clock, display, keeper, links
+from . import clock, display, keeper, links, virtual
 from .dock import Dock
 from .elgato import Connector
 from .keeper import DASHCAST, IDLE_APPS, Hub, Lost, Plan
@@ -62,6 +62,8 @@ class Engine:
             on_app=self.page.set_app,
         )
         self.stream = self.page.stream = ScreenStream(settings["display"])
+        self.stream.place = settings["place"]
+        self.stream.on_place = lambda place: settings.update({"place": place})
         self.page.on_mode = self._switch
         self._show_mode()
         self.page.on_dial = self._dial
@@ -118,12 +120,20 @@ class Engine:
         log.info("a screen switched to the %s", mode)
         self._switching = asyncio.create_task(self.apply({"mode": mode}))
 
-    async def monitors(self) -> list[dict]:
-        found = await asyncio.get_running_loop().run_in_executor(display.thread, display.monitors)
-        return [
-            {"device": each.device, "name": each.name, "width": each.width, "height": each.height, "main": each.main}
-            for each in found
-        ]
+    async def monitors(self) -> dict:
+        def look():
+            state = virtual.state()
+            extra = virtual.find() if state == "ready" else None  # not one of the others in the list
+            return state, [each for each in display.monitors() if not extra or each.device != extra[0]]
+
+        state, found = await asyncio.get_running_loop().run_in_executor(display.thread, look)
+        return {
+            "extra": state,
+            "monitors": [
+                {"device": each.device, "name": each.name, "width": each.width, "height": each.height, "main": each.main}
+                for each in found
+            ],
+        }
 
     async def allow_screen(self, code: str, wanted: bool) -> None:
         (self.page.screens.allow if wanted else self.page.screens.refuse)(code)

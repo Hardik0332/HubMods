@@ -9,6 +9,7 @@ import aiohttp
 from PIL import Image
 
 from hubmods import stream as streams
+from hubmods import virtual
 from hubmods.display import Monitor, choose, fit
 from hubmods.models import MODELS
 from hubmods.stream import ScreenStream, Viewer
@@ -54,12 +55,39 @@ class Windows:
         )
 
 
+class Extra:
+    """Plays the extra monitor."""
+
+    size_for = staticmethod(virtual.size_for)
+
+    def __init__(self, windows):
+        self.windows, self.mine, self.on, self.asked = windows, True, False, []
+
+    def ours(self):
+        return self.mine
+
+    def find(self):
+        return ("X", self.on)
+
+    def turn_on(self, size, at):
+        self.asked.append((size, at))
+        self.on, self.windows.found = True, [MAIN, SIDE, Monitor("X", "Extra", *at, *size, False)]
+
+    def turn_off(self):
+        if self.on:
+            self.asked.append("off")
+        self.on, self.windows.found = False, [MAIN, SIDE]
+
+
 class StreamTest(unittest.IsolatedAsyncioTestCase):
     async def asyncSetUp(self):
         self.windows = Windows()
         self.choice = {"monitor": "", "touch": True, "quality": 70, "button": False}
-        self.stream = ScreenStream(self.choice, self.windows)
-        for name, value in (("QUICK", 0.005), ("CALM", 0.005), ("LOOK_AGAIN", 0.02), ("STILL", 0.06)):
+        self.extra = Extra(self.windows)
+        self.stream = ScreenStream(self.choice, self.windows, self.extra)
+        for name, value in (
+            ("QUICK", 0.005), ("CALM", 0.005), ("LOOK_AGAIN", 0.02), ("STILL", 0.06), ("AWAY", 0.15), ("NOT_THERE", 0.01),
+        ):  # fmt: skip
             fast = mock.patch.object(streams, name, value)
             fast.start()
             self.addCleanup(fast.stop)
@@ -134,6 +162,58 @@ class StreamTest(unittest.IsolatedAsyncioTestCase):
         self.assertFalse(self.task.done())
         self.stream.turn(False)
         await self.until(lambda: self.windows.open == 0)
+
+    async def test_the_extra_monitor_is_there_only_while_a_display_shows_it(self):
+        self.choice["monitor"] = virtual.EXTRA
+        places = []
+        self.stream.on_place = places.append
+        self.stream.leave(self.viewer)
+        preview = Viewer(lambda message: None, preview=True)
+        self.stream.join(preview)
+        self.stream.turn(True)
+        await asyncio.sleep(0.05)
+        self.assertEqual(self.extra.asked, [])  # the preview in the window is not enough
+        self.stream.join(self.viewer)
+        await self.until(self.pictures)
+        self.assertEqual((self.extra.asked, places), ([((1024, 600), (2000, 0))], [[2000, 0]]))
+        self.assertIn({"t": "screen", "w": 1000, "h": 586}, self.sent)
+        self.viewer.room = (1280, 800)  # another display
+        await self.until(lambda: len(self.extra.asked) == 2)
+        self.windows.found[-1] = Monitor("X", "Extra", 0, 1000, 1280, 720, False)  # moved and changed in Windows
+        await self.until(lambda: len(places) == 2)
+        self.assertEqual((places[1], self.extra.asked[1:]), ([0, 1000], [((1280, 800), (2000, 0))]))
+        self.stream.leave(self.viewer)
+        await asyncio.sleep(0.05)
+        self.assertTrue(self.extra.on)  # a page may load again
+        await self.until(lambda: not self.extra.on)
+        self.stream.join(self.viewer)
+        await self.until(lambda: self.extra.on)
+        self.assertEqual(self.extra.asked[-1], ((1280, 800), (0, 1000)))  # where the user had put it
+        self.stream.turn(False)
+        await self.until(lambda: not self.extra.on)
+
+    async def test_the_extra_monitor_is_never_replaced_by_another_screen(self):
+        self.choice["monitor"] = virtual.EXTRA
+        self.extra.mine = False  # gone, or of another program
+        self.stream.turn(True)
+        await asyncio.sleep(0.1)
+        self.assertEqual((self.pictures(), self.extra.asked), ([], []))
+        self.extra.mine = True
+        await self.until(self.pictures)
+        self.extra.on, self.windows.found = False, [MAIN, SIDE]  # disconnected in Windows' settings
+        await asyncio.sleep(0.1)
+        self.assertEqual(len(self.extra.asked), 1)  # and that stays so
+        self.assertEqual(self.windows.open, 0)
+        self.choice["monitor"] = ""
+        await self.until(lambda: self.windows.open == 1)
+
+    async def test_a_problem_with_the_extra_monitor_ends_nothing(self):
+        self.choice["monitor"] = virtual.EXTRA
+        self.extra.turn_on = mock.Mock(side_effect=virtual.ScreenError("no"))
+        self.stream.turn(True)
+        with self.assertLogs("hubmods.stream", "WARNING") as logs:
+            await self.until(lambda: self.extra.turn_on.call_count > 3)
+        self.assertEqual(len(logs.records), 1)  # said once
 
     async def test_touches(self):
         self.choice["monitor"] = "B"

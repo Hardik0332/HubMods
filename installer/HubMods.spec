@@ -34,6 +34,7 @@ analysis = Analysis(
         (str(ROOT / "relay" / "mdns.py"), "relay"),
         (str(ROOT / "ui"), "ui"),
         (str(ROOT / "web"), "web"),
+        (str(ROOT / "driver"), "driver"),
         (str(ROOT / "THIRD_PARTY_NOTICES.md"), "licenses"),
         (str(ROOT / "build" / "licenses"), "licenses"),
     ],

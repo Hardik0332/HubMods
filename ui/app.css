@@ -47,6 +47,8 @@ body {
 #monitors label:has(:checked) { border-color: var(--accent); background: #ffb45414; }
 #monitors input { grid-row: 1 / 3; align-self: center; accent-color: var(--accent); }
 #monitors small { grid-column: 2; color: var(--quiet); }
+.tools { display: flex; flex-wrap: wrap; gap: 8px; }
+.tools[hidden] { display: none; }
 
 .columns {
   display: grid;

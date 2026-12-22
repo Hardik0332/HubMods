@@ -58,4 +58,6 @@ Filename: "{sys}\netsh.exe"; Parameters: "advfirewall firewall add rule name=""H
 Filename: "{app}\HubMods.exe"; Description: "{cm:LaunchProgram,HubMods}"; Flags: nowait postinstall skipifsilent
 
 [UninstallRun]
+; The extra monitor, if it was added. HubMods leaves one of another program alone.
+Filename: "{app}\HubMods.exe"; Parameters: "--remove-screen"; Flags: runhidden waituntilterminated; RunOnceId: "screen"; Check: IsAdminInstallMode
 Filename: "{sys}\netsh.exe"; Parameters: "advfirewall firewall delete rule name=""HubMods"""; Flags: runhidden; RunOnceId: "firewall"; Check: IsAdminInstallMode

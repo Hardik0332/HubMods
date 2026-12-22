@@ -130,31 +130,64 @@ function showTab(name) {
 function renderMode() {
   const showsDisplay = settings.mode === 'display';
   $('mode').hidden = tab === 'deck' && !showsDisplay;
-  $('mode-text').textContent = showsDisplay
-    ? 'The screen shows your Windows desktop now.'
-    : 'Show your Windows desktop on the screen instead of the deck.';
-  $('mode-button').textContent = showsDisplay ? 'Back to the deck' : 'Show my desktop';
+  const isExtra = settings.display.monitor === EXTRA;
+  let text = 'Show your Windows desktop on the screen instead of the deck.';
+  if (isExtra) text = 'Use the screen as an extra monitor instead of the deck.';
+  if (showsDisplay) text = isExtra ? 'The screen is an extra monitor now. Drag windows onto it.' : 'The screen shows your Windows desktop now.';
+  if (showsDisplay && isExtra && extra !== 'ready') text = 'The extra monitor is missing. Add it again, or choose another screen.';
+  $('mode-text').textContent = text;
+  $('mode-button').textContent = showsDisplay ? 'Back to the deck' : isExtra ? 'Extend my desktop' : 'Show my desktop';
   $('mode-button').classList.toggle('primary', !showsDisplay);
   const { monitor, touch, quality, button } = settings.display;
   $('touch').checked = touch;
   $('switch-button').checked = button;
   $('quality').value = quality;
   const radios = [...document.getElementsByName('monitor')];
-  const chosen = radios.find((radio) => radio.value === monitor) || radios[0]; // the main one is first
+  const chosen = radios.find((radio) => radio.value === monitor) || (isExtra ? null : radios[0]); // the main one is first
   if (chosen) chosen.checked = true;
+}
+
+const EXTRA = 'virtual';
+const EXTRA_TEXT = {
+  none: 'These show a copy. To extend your desktop onto the screen, add an extra monitor. Windows asks for your permission once.',
+  ready: 'It is there only while a display shows it. After that, its windows move back to your other screens.',
+  other: 'These show a copy. Another program has installed a virtual monitor of the kind HubMods uses, so HubMods cannot add its own.',
+};
+let extra = 'none'; // or 'ready', or 'other' for one that another program installed
+
+function monitorRow(device, name, about) {
+  const row = document.createElement('label');
+  const radio = Object.assign(document.createElement('input'), { type: 'radio', name: 'monitor', value: device });
+  radio.addEventListener('change', () => changeDisplay({ monitor: device }));
+  row.append(radio, name, Object.assign(document.createElement('small'), { textContent: about }));
+  return row;
 }
 
 async function listMonitors() {
   const found = await api.monitors();
-  $('monitors').replaceChildren(...found.map(({ device, width, height, main }, index) => {
-    const row = document.createElement('label');
-    const radio = Object.assign(document.createElement('input'), { type: 'radio', name: 'monitor', value: device });
-    const size = Object.assign(document.createElement('small'), { textContent: `${width} × ${height}` });
-    radio.addEventListener('change', () => changeDisplay({ monitor: device }));
-    row.append(radio, `Screen ${index + 1}${main ? ' (main)' : ''}`, size);
-    return row;
-  }));
+  extra = found.extra;
+  const rows = found.monitors.map(({ device, width, height, main }, index) =>
+    monitorRow(device, `Screen ${index + 1}${main ? ' (main)' : ''}`, `Copy, ${width} × ${height}`));
+  if (extra === 'ready') rows.push(monitorRow(EXTRA, 'Extra monitor', 'Extends your desktop'));
+  $('monitors').replaceChildren(...rows);
+  $('extra-text').textContent = EXTRA_TEXT[extra];
+  $('add-extra').hidden = extra !== 'none';
+  $('extra-tools').hidden = extra !== 'ready';
   renderMode();
+}
+
+async function changeExtra(button, act, busy) {
+  const label = button.textContent;
+  button.disabled = true;
+  button.textContent = busy;
+  $('extra-problem').textContent = '';
+  const problem = await act();
+  button.disabled = false;
+  button.textContent = label;
+  $('extra-problem').textContent = problem;
+  settings = (await api.state()).settings; // removing it also changes them
+  await listMonitors();
+  return !problem;
 }
 
 const changeDisplay = (part) => change({ display: { ...settings.display, ...part } });
@@ -305,6 +338,11 @@ function connectControls() {
 
   for (const name of ['deck', 'display']) $(`tab-${name}`).addEventListener('click', () => showTab(name));
   $('mode-button').addEventListener('click', () => change({ mode: settings.mode === 'display' ? 'deck' : 'display' }));
+  $('add-extra').addEventListener('click', async () => {
+    if (await changeExtra($('add-extra'), () => api.add_screen(), 'Adding…')) changeDisplay({ monitor: EXTRA });
+  });
+  $('remove-extra').addEventListener('click', () => changeExtra($('remove-extra'), () => api.remove_screen(), 'Removing…'));
+  $('arrange').addEventListener('click', () => api.arrange_screens());
   $('touch').addEventListener('change', () => changeDisplay({ touch: $('touch').checked }));
   $('switch-button').addEventListener('change', () => changeDisplay({ button: $('switch-button').checked }));
   $('quality').addEventListener('change', () => changeDisplay({ quality: Number($('quality').value) }));
