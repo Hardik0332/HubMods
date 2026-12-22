@@ -6,7 +6,6 @@ HubMods contains code adapted from, or protocol details learned from, these proj
 - **Haukcode.StreamDeck**, https://github.com/HakanL/Haukcode.StreamDeck, Copyright (c) 2026 Hakan Lindestaf. Its recording of a real Network Dock is the source of the replies in `hubmods/dock.py` and the announcement in `relay/mdns.py`.
 - **deck-emulator**, https://github.com/netdude78/deck-emulator, Copyright (c) 2026 David Stoll. Values for the Stream Deck XL.
 - **DeckBridge**, https://github.com/lukasMega/DeckBridge, Copyright (c) 2026 Lukas. Protocol details and the idea of a relay in WSL.
-- **python-elgato-streamdeck**, https://github.com/abcminiuser/python-elgato-streamdeck, Copyright (c) Dean Camera. Values and message formats of the Stream Deck +.
 
 Permission is hereby granted, free of charge, to any person obtaining a copy
 of this software and associated documentation files (the "Software"), to deal
@@ -25,3 +24,5 @@ AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
 LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
+
+The message formats of the Stream Deck + were checked against python-elgato-streamdeck (https://github.com/abcminiuser/python-elgato-streamdeck, by Dean Camera). HubMods contains no code from it.
