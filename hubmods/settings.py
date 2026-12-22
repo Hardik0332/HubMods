@@ -10,6 +10,7 @@ import re
 import secrets
 import string
 import sys
+import uuid
 from pathlib import Path
 
 from .models import MODELS
@@ -30,7 +31,7 @@ DEFAULTS = {
     "gap": 12,  # pixels between keys on the Hub
     "radius": 14,  # percent
     "background": "#000000",
-    "hub": {"host": "", "name": ""},
+    "hub": {"host": "", "name": "", "id": ""},  # the id stays when the address changes
     "show": True,  # keep the deck on the Hub
     "setup_done": False,  # whether the first-start guide is finished
     "distro": "",  # WSL distribution for the relay; "" = find one
@@ -57,10 +58,14 @@ def _check(name: str, value):
         case "background":
             good = isinstance(value, str) and re.fullmatch(r"#[0-9a-fA-F]{6}", value)
         case "hub":
-            good = isinstance(value, dict) and set(value) == {"host", "name"}
+            if isinstance(value, dict):
+                value = {"id": ""} | value  # versions up to 0.1.2 did not save it
+            good = isinstance(value, dict) and set(value) == {"host", "name", "id"}
             good = good and all(isinstance(text, str) for text in value.values())
             if good and value["host"]:
                 ipaddress.IPv4Address(value["host"])  # raises ValueError itself
+            if good and value["id"]:
+                uuid.UUID(value["id"])  # and so does this
         case "show" | "setup_done":
             good = type(value) is bool
         case "distro":

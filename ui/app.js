@@ -14,7 +14,7 @@ let changing = 0; // changes on their way; the state that comes back is older th
 const HUB_TEXT = {
   none: 'Choose your Nest Hub on the right.',
   connecting: 'Connecting…',
-  unreachable: 'Not reachable. Is it on, and on the same network as this PC?',
+  unreachable: 'Not reachable. HubMods keeps looking for it. Is it on, and on the same network as this PC?',
   idle: 'Shows its own clock.',
   opening: 'Opening the deck…',
   showing: 'Shows your deck.',
@@ -89,7 +89,8 @@ function render() {
   $('show').textContent = settings.show ? 'Stop showing' : 'Show on the Hub';
   $('show').classList.toggle('primary', !settings.show);
   for (const button of $('hubs').children) {
-    button.setAttribute('aria-pressed', button.dataset.host === settings.hub.host);
+    const { host, id } = settings.hub;
+    button.setAttribute('aria-pressed', id ? button.dataset.id === id : button.dataset.host === host);
   }
 }
 
@@ -215,9 +216,10 @@ async function search() {
       const model = document.createElement('small');
       button.type = 'button';
       button.dataset.host = hub.host;
+      button.dataset.id = hub.id;
       model.textContent = hub.model;
       button.append(hub.name, model);
-      button.addEventListener('click', () => change({ hub: { host: hub.host, name: hub.name }, show: true }));
+      button.addEventListener('click', () => change({ hub: { host: hub.host, name: hub.name, id: hub.id }, show: true }));
       return button;
     }));
     $('search-text').textContent = hubs.length ? '' : 'Nothing found. Check that the Hub is on the same network as this PC.';

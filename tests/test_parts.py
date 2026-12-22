@@ -9,12 +9,14 @@ from unittest import mock
 import aiohttp
 
 from hubmods import relay
-from hubmods.keeper import DASHCAST, Plan
+from hubmods.engine import Engine
+from hubmods.keeper import DASHCAST, Hub, Lost, Plan
 from hubmods.models import MODELS
 from hubmods.settings import DEFAULTS, Settings
 from hubmods.web import HubPage
 
 CLOCK = "E8C28D3C"
+HUB, OTHER = "3083479e-0000-4000-8000-000000000001", "3083479e-0000-4000-8000-000000000002"
 
 
 class SettingsTest(unittest.TestCase):
@@ -26,7 +28,7 @@ class SettingsTest(unittest.TestCase):
     def test_saved_and_loaded(self):
         settings = Settings(self.folder)
         self.assertEqual(settings.values, DEFAULTS)
-        settings.update({"layout": "custom", "custom": [4, 3], "hub": {"host": "10.0.0.5", "name": "Küche"}})
+        settings.update({"layout": "custom", "custom": [4, 3], "hub": {"host": "10.0.0.5", "name": "Küche", "id": HUB}})
         again = Settings(self.folder)
         self.assertEqual(again.values, settings.values)
         self.assertEqual((again.model.id, again.grid), ("xl", (4, 3)))
@@ -39,11 +41,17 @@ class SettingsTest(unittest.TestCase):
             {"layout": "xxl"}, {"layout": ["xl"]}, {"custom": [9, 1]}, {"custom": [0, 1]}, {"custom": [True, 1]},
             {"custom": [1]}, {"gap": "12"}, {"gap": 41}, {"radius": -1}, {"background": "red"},
             {"background": "#00000g"}, {"hub": {"host": "evil.example", "name": ""}}, {"hub": {"host": "10.0.0.5"}},
+            {"hub": {"host": "10.0.0.5", "name": "", "id": "mine"}},
             {"show": 1}, {"unknown": 1}, {"gap": 5, "radius": 99},
         ):  # fmt: skip
             with self.assertRaises(ValueError, msg=wrong):
                 settings.update(wrong)
         self.assertEqual(settings.values, DEFAULTS)
+
+    def test_hub_saved_before_it_had_an_id(self):
+        self.folder.mkdir()
+        (self.folder / "settings.json").write_text('{"hub": {"host": "10.0.0.5", "name": "Hub"}}', encoding="utf-8")
+        self.assertEqual(Settings(self.folder)["hub"], {"host": "10.0.0.5", "name": "Hub", "id": ""})
 
     def test_damaged_file(self):
         self.folder.mkdir()
@@ -155,6 +163,91 @@ class PlanTest(unittest.TestCase):
         self.assertIsNone(plan.next(0, True, DASHCAST, False, 0))
         self.assertEqual(plan.next(42, True, DASHCAST, False, 0), "close")
         self.assertEqual(plan.next(44, True, CLOCK, False, 0), "open")
+
+
+class LostTest(unittest.TestCase):
+    def test_looks_after_a_while_and_not_all_the_time(self):
+        lost = Lost()
+        self.assertFalse(lost.due(0, True))
+        self.assertEqual([now for now in range(1, 150) if lost.due(now, False)], [11, 71, 131])
+        lost.due(150, True)
+        self.assertEqual([now for now in range(151, 200) if lost.due(now, False)], [161])
+
+
+class HubTest(unittest.TestCase):
+    def test_a_hub_that_is_off_does_not_stop_everything(self):
+        with mock.patch("urllib.request.urlopen", side_effect=AssertionError("asked the Hub")):
+            hub = Hub("192.0.2.1")
+        self.assertFalse(hub.connected)
+
+
+class FakeHub:
+    """Stands for the Hub at one address."""
+
+    there: dict[str, str] = {}  # address: id of the device that has it
+    made: list["FakeHub"] = []
+
+    def __init__(self, host):
+        self.host, self.id, self.app, self.app_name, self.opened = host, None, CLOCK, "", []
+        self.made.append(self)
+
+    connected = property(lambda self: self.host in self.there)
+
+    def connect(self): ...
+    def disconnect(self): ...
+    def close(self): ...
+
+    def identify(self):
+        self.id = self.there[self.host]
+
+    def open(self, url):
+        self.opened.append(url)
+
+
+class MovedHubTest(unittest.IsolatedAsyncioTestCase):
+    async def run_engine(self, hub, there, until):
+        """Lets the engine keep the deck on the Hub until `until(engine)` is true."""
+        folder = tempfile.TemporaryDirectory()
+        self.addCleanup(folder.cleanup)
+        settings = Settings(Path(folder.name))
+        settings.update({"hub": hub})
+        FakeHub.there, FakeHub.made = there, []
+
+        def locate(id):
+            return next((host for host, device in there.items() if device == id), "")
+
+        with (
+            mock.patch("hubmods.engine.Hub", FakeHub), mock.patch("hubmods.engine.keeper.locate", locate),
+            mock.patch("hubmods.engine.POLL_SECONDS", 0.01), mock.patch.object(Lost, "WAIT", 0.05),
+        ):  # fmt: skip
+            engine = Engine(settings)
+            task = asyncio.create_task(engine._keep_on_hub())
+            try:
+                async with asyncio.timeout(5):
+                    while not until(engine):
+                        self.assertFalse(task.done())
+                        await asyncio.sleep(0.01)
+            finally:
+                task.cancel()
+                await asyncio.gather(task, return_exceptions=True)
+        return Settings(Path(folder.name))["hub"], {hub.host: len(hub.opened) for hub in FakeHub.made}
+
+    async def test_learns_the_id(self):
+        old = {"host": "127.0.0.2", "name": "Hub", "id": ""}
+        saved, opened = await self.run_engine(old, {"127.0.0.2": HUB}, lambda e: e.hub_state == "opening")
+        self.assertEqual((saved, opened), (old | {"id": HUB}, {"127.0.0.2": 1}))
+
+    async def test_follows_the_hub_to_a_new_address(self):
+        hub = {"host": "127.0.0.2", "name": "Hub", "id": HUB}
+        saved, opened = await self.run_engine(hub, {"127.0.0.3": HUB}, lambda e: e.hub_state == "opening")
+        self.assertEqual((saved, opened), (hub | {"host": "127.0.0.3"}, {"127.0.0.2": 0, "127.0.0.3": 1}))
+
+    async def test_leaves_another_device_alone(self):
+        hub = {"host": "127.0.0.2", "name": "Hub", "id": HUB}
+        there = {"127.0.0.2": OTHER, "127.0.0.3": HUB}
+        with self.assertLogs("hubmods.engine", "WARNING"):
+            saved, opened = await self.run_engine(hub, there, lambda e: e.hub_state == "opening")
+        self.assertEqual((saved["host"], opened), ("127.0.0.3", {"127.0.0.2": 0, "127.0.0.3": 1}))
 
 
 class PageTest(unittest.IsolatedAsyncioTestCase):

@@ -228,7 +228,7 @@ The dock protocol has no password, and anyone who can press a key can run its ac
 - The web port accepts only the Hub and this PC, and refuses connections made by other web pages.
 - The installed app keeps its settings in `%APPDATA%\HubMods`. A copy run from source keeps them in `data/`, which is not in git, like `docs/local/`.
 
-HubMods remembers the Hub by its IP address, so reserve that address in the router. If it changes, choose the Hub again in HubMods.
+HubMods remembers the Hub's address and its Cast id. If the address stops answering, it searches for the id once a minute and moves to the new address. If another device has the old address, HubMods leaves it alone. Tested 2026-12-22 with the real Hub and a wrong saved address: found again after 21 seconds.
 
 ## 11. Project layout
 

@@ -7,11 +7,16 @@ connection has to be held, and closing it gives the screen back to the Hub.
 from __future__ import annotations
 
 import time
+import uuid
+from collections.abc import Iterator
+from contextlib import contextmanager
 
 import pychromecast
 import zeroconf
+from pychromecast import dial
 from pychromecast.controllers.dashcast import DashCastController
 from pychromecast.discovery import CastBrowser, SimpleCastListener
+from pychromecast.models import CastInfo, HostServiceInfo
 
 DASHCAST = "84912283"
 IDLE_APPS = (None, "", "E8C28D3C")  # nothing, or the Hub's own clock and photos
@@ -68,17 +73,45 @@ class Plan:
         return "open"
 
 
+class Lost:
+    """Decides when to look for a Hub that does not answer."""
+
+    WAIT = 10  # seconds, because short interruptions end by themselves
+    REPEAT = 60
+
+    def __init__(self) -> None:
+        self._look_at: float | None = None
+
+    def due(self, now: float, answers: bool) -> bool:
+        if answers:
+            self._look_at = None
+        elif self._look_at is None:
+            self._look_at = now + self.WAIT
+        elif now >= self._look_at:
+            self._look_at = now + self.REPEAT
+            return True
+        return False
+
+
 class Hub:
     """A connection to one Hub. Its methods block."""
 
     def __init__(self, host: str) -> None:
         self.host = host
-        self._device = pychromecast.get_chromecast_from_host((host, 8009, None, None, None))
+        self.id: str | None = None  # not asked yet; "" if it did not say
+        # With the type given, the library does not stop everything for up to
+        # 30 seconds to ask a device that may be off.
+        place = {HostServiceInfo(host, 8009)}
+        self._device = pychromecast.Chromecast(CastInfo(place, None, None, None, host, 8009, "cast", None))
         self._dashcast = DashCastController()
         self._device.register_handler(self._dashcast)
 
     def connect(self) -> None:
         self._device.wait(timeout=10)
+
+    def identify(self) -> None:
+        info = dial.get_device_info(self.host, timeout=5)
+        self.id = str(info.uuid) if info and info.uuid else ""
 
     @property
     def connected(self) -> bool:
@@ -103,19 +136,42 @@ class Hub:
         self._device.disconnect(timeout=5)
 
 
-def search(seconds: float = 5) -> list[dict]:
-    """Finds devices that can show a page, smart displays first. Blocks."""
+@contextmanager
+def _browser() -> Iterator[CastBrowser]:
     network = zeroconf.Zeroconf()
     browser = CastBrowser(SimpleCastListener(), network)
     try:
         browser.start_discovery()
-        time.sleep(seconds)
-        found = list(browser.devices.values())
+        yield browser
     finally:
         browser.stop_discovery()
         network.close()
+
+
+def locate(id: str, seconds: float = 5) -> str:
+    """The present address of the Hub with this id, or "" if it is not found. Blocks."""
+    wanted, end = uuid.UUID(id), time.monotonic() + seconds
+    with _browser() as browser:
+        while time.monotonic() < end:
+            found = browser.devices.get(wanted)
+            if found and ":" not in found.host:
+                return found.host
+            time.sleep(0.1)
+    return ""
+
+
+def search(seconds: float = 5) -> list[dict]:
+    """Finds devices that can show a page, smart displays first. Blocks."""
+    with _browser() as browser:
+        time.sleep(seconds)
+        found = list(browser.devices.values())
     hubs = [
-        {"host": each.host, "name": each.friendly_name or each.host, "model": each.model_name or ""}
+        {
+            "host": each.host,
+            "name": each.friendly_name or each.host,
+            "id": str(each.uuid),
+            "model": each.model_name or "",
+        }
         for each in found
         if each.cast_type == "cast" and ":" not in each.host
     ]

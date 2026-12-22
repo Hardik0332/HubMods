@@ -9,10 +9,10 @@ import time
 
 from pychromecast.error import PyChromecastError
 
-from . import links
+from . import keeper, links
 from .dock import Dock
 from .elgato import Connector
-from .keeper import DASHCAST, IDLE_APPS, Hub, Plan
+from .keeper import DASHCAST, IDLE_APPS, Hub, Lost, Plan
 from .relay import DECK_PORT, Relay
 from .settings import WEB_PORT, Settings
 from .web import HubPage
@@ -115,7 +115,7 @@ class Engine:
 
     async def _keep_on_hub(self) -> None:
         hub: Hub | None = None
-        plan = Plan()
+        plan, lost = Plan(), Lost()
         try:
             while True:
                 host = self.settings["hub"]["host"]
@@ -127,13 +127,20 @@ class Engine:
                 else:
                     if hub is None:
                         self.hub_state = "connecting"
-                        hub, plan = Hub(host), Plan()
+                        hub, plan, lost = Hub(host), Plan(), Lost()
                         try:
                             await asyncio.to_thread(hub.connect)
                         except PyChromecastError:
                             pass  # it keeps trying by itself
                     try:
-                        await self._step(hub, plan)
+                        right = await self._is_right(hub)
+                        if right:
+                            await self._step(hub, plan)
+                        else:
+                            self.hub_state = "unreachable"
+                        answers = right and (hub.connected or self.page.on_hub)
+                        if lost.due(time.monotonic(), answers):
+                            await self._find_hub()
                     except PyChromecastError as error:
                         log.warning("the Hub did not do as asked: %r", error)
                 try:
@@ -144,6 +151,28 @@ class Engine:
         finally:
             if hub:
                 await asyncio.to_thread(hub.disconnect)
+
+    async def _is_right(self, hub: Hub) -> bool:
+        """False if another device has the Hub's address now."""
+        if hub.connected and hub.id is None:
+            await asyncio.to_thread(hub.identify)
+            saved = self.settings["hub"]
+            if hub.id and not saved["id"] and saved["host"] == hub.host:
+                self.settings.update({"hub": saved | {"id": hub.id}})
+            elif hub.id and hub.id != saved["id"]:
+                log.warning("the device at %s is not the chosen Hub", hub.host)
+        wanted = self.settings["hub"]["id"]
+        return not (hub.id and wanted and hub.id != wanted)
+
+    async def _find_hub(self) -> None:
+        """Looks for the chosen Hub at another address."""
+        saved = self.settings["hub"]
+        if not saved["id"]:
+            return
+        host = await asyncio.to_thread(keeper.locate, saved["id"])
+        if host and host != saved["host"] and self.settings["hub"] == saved:  # not changed meanwhile
+            log.info("the Hub moved from %s to %s", saved["host"], host)
+            await self.apply({"hub": saved | {"host": host}})
 
     async def _step(self, hub: Hub, plan: Plan) -> None:
         on_hub = self.page.on_hub
