@@ -16,12 +16,14 @@ from aiohttp import WSMsgType, web
 
 from .models import Model
 from .screens import Screens
+from .stream import ScreenStream, Viewer
 
 log = logging.getLogger("hubmods.web")
 
 WEB_ROOT = Path(__file__).resolve().parent.parent / "web"
 THIS_PC = "127.0.0.1"
 COOKIE = "hubmods"
+SCREEN = web.RequestKey("screen", str)  # the id of the allowed browser that asks
 YEARS_10 = 10 * 365 * 24 * 3600
 STRIP_PARTS = 60
 
@@ -30,6 +32,7 @@ STRIP_PARTS = 60
 class _Page:
     remote: str
     screen: str | None = None  # the id of an allowed browser
+    viewer: Viewer | None = None  # its part in showing a Windows screen
     queue: asyncio.Queue = field(default_factory=asyncio.Queue)
     held: set[int] = field(default_factory=set)
     held_dials: set[int] = field(default_factory=set)
@@ -50,6 +53,9 @@ class HubPage:
         self.on_strip: Callable[[str, tuple, tuple | None], None] = lambda kind, start, end: None
         self.hub_host = ""
         self.screens = Screens([], lambda known: None)
+        self.stream: ScreenStream | None = None
+        self.on_mode: Callable[[str], None] = lambda mode: None
+        self.mode, self.button = "deck", False
         self.images: dict[int, bytes] = {}
         self.strip: dict[tuple[int, int, int, int], bytes] = {}  # parts of the touch strip, oldest first
         self.points: dict[int, str] = {}  # colours of the touch points
@@ -124,6 +130,23 @@ class HubPage:
         self.model, self.grid = model, grid
         for message in [self._layout(), self._points_message(), *self._visible_images(), *self._strip_images()]:
             self._send(message)
+
+    def set_mode(self, mode: str, button: bool) -> None:
+        """`mode` is deck or display. `button` puts one on the deck to switch over."""
+        if mode == "display":
+            for page in self._pages.values():
+                for key in page.held:
+                    self.on_key(key, False)
+                for dial in page.held_dials:
+                    self.on_dial(dial, False)
+                page.held.clear()
+                page.held_dials.clear()
+        self.mode, self.button = mode, button
+        self._send(self._mode_message())
+
+    def _mode_message(self) -> dict:
+        # The screen always has a way back to the deck.
+        return {"t": "mode", "mode": self.mode, "button": self.button or self.mode == "display"}
 
     def set_look(self, look: dict) -> None:
         self.look = look
@@ -211,8 +234,8 @@ class HubPage:
 
     @web.middleware
     async def _guard(self, request: web.Request, handler):
-        request["screen"] = self.screens.find(request.cookies.get(COOKIE, ""))
-        if request.remote in (THIS_PC, self.hub_host) or request["screen"] or request.path == "/join":
+        request[SCREEN] = self.screens.find(request.cookies.get(COOKIE, ""))
+        if request.remote in (THIS_PC, self.hub_host) or request[SCREEN] or request.path == "/join":
             response = await handler(request)
         elif request.path == "/":
             # Any browser at home may ask to become a screen, and sees nothing else.
@@ -255,7 +278,8 @@ class HubPage:
         socket = web.WebSocketResponse(heartbeat=10, max_msg_size=4096)
         await socket.prepare(request)
         log.info("page connected from %s", request.remote)
-        page = _Page(request.remote, request["screen"])
+        page = _Page(request.remote, request[SCREEN])
+        page.viewer = Viewer(page.queue.put_nowait, preview="view" in request.query)
         for message in (
             {"t": "build", "id": self._build},
             {"t": "look", **self.look},
@@ -264,11 +288,14 @@ class HubPage:
             {"t": "brightness", "v": self.brightness},
             {"t": "status", "app": self.app_connected},
             {"t": "clock", "text": self.clock},
+            self._mode_message(),
             *self._visible_images(),
             *self._strip_images(),
         ):
             page.queue.put_nowait(message)
         self._pages[socket] = page
+        if self.stream:
+            self.stream.join(page.viewer)
         sender = asyncio.create_task(self._pump(socket, page.queue))
         opened = time.monotonic()
         try:
@@ -278,6 +305,8 @@ class HubPage:
         finally:
             sender.cancel()
             del self._pages[socket]
+            if self.stream:
+                self.stream.leave(page.viewer)
             for key in page.held:
                 self._release(key)
             for dial in page.held_dials:
@@ -304,6 +333,12 @@ class HubPage:
         if not isinstance(message, dict):
             return
         match message.get("t"):
+            case "drawn" | "room" | "finger" as kind if self.stream:
+                self._screen_message(page, kind, message)
+            case "mode" if message.get("to") == "deck" or (message.get("to") == "display" and self.button):
+                self.on_mode(message["to"])
+            case "key" | "dial" | "turn" | "strip" if self.mode == "display":
+                pass  # the deck is not to be seen
             case "key":
                 key, down = message.get("k"), message.get("down")
                 if type(key) is not int or type(down) is not bool or not self._can_press(key):
@@ -332,6 +367,21 @@ class HubPage:
                     page.hidden_since = time.monotonic() if hidden else None
             case "note":
                 log.info("page on %s: %s", page.remote, str(message.get("text"))[:300])
+
+    def _screen_message(self, page: _Page, kind: str, message: dict) -> None:
+        def number(name: str, high: float) -> float | None:
+            value = message.get(name)
+            return value if type(value) in (int, float) and 0 <= value <= high else None
+
+        if kind == "drawn":
+            self.stream.drawn(page.viewer)
+        elif kind == "room":
+            if (width := number("w", 10000)) and (height := number("h", 10000)):
+                page.viewer.room = (int(width), int(height))
+        elif self.mode == "display" and not page.viewer.preview:
+            finger, x, y = message.get("n"), number("x", 1), number("y", 1)
+            if type(finger) is int and message.get("k") in ("down", "move", "up") and None not in (x, y):
+                self.stream.finger(page.viewer, finger, message["k"], x, y)
 
     def _dials_and_strip(self, page: _Page, kind: str, message: dict) -> None:
         def number(name: str, low: int, high: int) -> int | None:

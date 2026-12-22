@@ -36,6 +36,10 @@ DEFAULTS = {
     "clock": {"when": "never", "after": 5, "from": "23:00", "to": "07:00"},
     "hub": {"host": "", "name": "", "id": ""},  # the id stays when the address changes
     "show": True,  # keep the deck on the Hub
+    "mode": "deck",  # what the screens show: the deck, or a Windows screen ("display")
+    # The Windows screen to show ("" = the main one), whether touches go back, the quality
+    # of the pictures in percent, and whether the deck has a button to switch over.
+    "display": {"monitor": "", "touch": True, "quality": 70, "button": False},
     "screens": [],  # allowed browsers: {id, name, key}, where key is the fingerprint of a secret
     "setup_done": False,  # whether the first-start guide is finished
     "distro": "",  # WSL distribution for the relay; "" = find one
@@ -78,6 +82,12 @@ def _check(name: str, value):
                 ipaddress.IPv4Address(value["host"])  # raises ValueError itself
             if good and value["id"]:
                 uuid.UUID(value["id"])  # and so does this
+        case "mode":
+            good = value in ("deck", "display")
+        case "display":
+            good = isinstance(value, dict) and set(value) == {"monitor", "touch", "quality", "button"}
+            good = good and isinstance(value["monitor"], str) and _whole(value["quality"], 30, 95)
+            good = good and type(value["touch"]) is bool and type(value["button"]) is bool
         case "screens":
             good = isinstance(value, list) and len(value) <= 100
             good = good and all(isinstance(each, dict) and set(each) == {"id", "name", "key"} for each in value)

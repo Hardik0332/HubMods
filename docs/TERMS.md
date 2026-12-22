@@ -34,7 +34,7 @@ An update of the Stream Deck app, the Hub or Windows can stop HubMods from worki
 
 HubMods has no account, no advertising and no usage tracking. Its settings and log stay on your PC, in `%APPDATA%\HubMods`. The log holds device names, addresses in your home network, the times of key presses and the numbers of the keys, but not what the keys do.
 
-The deck's pictures and touches travel between your PC and your screens inside your home network, without encryption. To open the deck, a Google display loads the DashCast page from the internet, so the provider of that page can see your internet address, like any website you visit.
+The deck's pictures and touches travel between your PC and your screens inside your home network, without encryption. If you use a screen as a display, the same is true for the picture of your desktop, and everyone who can see that screen can see it. To open the deck, a Google display loads the DashCast page from the internet, so the provider of that page can see your internet address, like any website you visit.
 
 ## 6. No guarantee
 

@@ -146,6 +146,34 @@ html, body {
 }
 #clock.on { visibility: visible; opacity: 1; transition: opacity 2s; }
 
+/* A Windows screen instead of the deck. --shape is its width divided by its height. */
+#screen {
+  display: none;
+  position: fixed;
+  top: 0; right: 0; bottom: 0; left: 0;
+  margin: auto;
+  width: min(100vw, calc(100vh * var(--shape, 1.7)));
+  height: min(100vh, calc(100vw / var(--shape, 1.7)));
+  background: #000;
+}
+.display #screen { display: block; }
+.display #deck, .display #status, .display #clock { display: none; }
+.display { background: #000 !important; }
+
+#switch {
+  position: fixed;
+  top: 0;
+  left: 50%;
+  transform: translateX(-50%);
+  padding: 6px 22px 8px;
+  border: 0;
+  border-radius: 0 0 14px 14px;
+  background: #000a;
+  color: #fffb;
+  font: 600 16px system-ui, sans-serif;
+}
+#switch[hidden] { display: none; }
+
 #start {
   position: fixed;
   top: 0; right: 0; bottom: 0; left: 0;

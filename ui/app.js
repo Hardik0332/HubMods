@@ -11,6 +11,7 @@ let settings = null;
 let firstLook = true;
 let addingKeys = false;
 let appsFor = ''; // the layout whose apps are listed
+let tab = 'deck'; // what the window shows; what the screen shows is settings.mode
 let changing = 0; // changes on their way; the state that comes back is older than them
 
 const HUB_TEXT = {
@@ -19,7 +20,7 @@ const HUB_TEXT = {
   unreachable: 'Not reachable. HubMods keeps looking for it. Is it on, and on the same network as this PC?',
   idle: 'Shows its own clock.',
   opening: 'Opening the deck…',
-  showing: 'Shows your deck.',
+  showing: 'Connected.',
   other: 'Shows something else. The deck comes back when that ends.',
 };
 
@@ -105,6 +106,7 @@ function render() {
     // Not while typing: half a time would be replaced under the fingers.
     if (document.activeElement !== $(`clock-${end}`)) $(`clock-${end}`).value = settings.clock[end];
   }
+  renderMode();
   $('hub-name').textContent = settings.hub.name || settings.hub.host || 'No Google display chosen';
   $('show').hidden = !settings.hub.host;
   $('show').textContent = settings.show ? 'Stop showing' : 'Show the deck';
@@ -114,6 +116,48 @@ function render() {
     button.setAttribute('aria-pressed', id ? button.dataset.id === id : button.dataset.host === host);
   }
 }
+
+// ---- deck or display
+
+function showTab(name) {
+  tab = name;
+  for (const each of ['deck', 'display']) $(`tab-${each}`).setAttribute('aria-selected', each === name);
+  for (const part of document.querySelectorAll('[data-tab]')) part.hidden = part.dataset.tab !== name;
+  if (name === 'display') listMonitors();
+  render();
+}
+
+function renderMode() {
+  const showsDisplay = settings.mode === 'display';
+  $('mode').hidden = tab === 'deck' && !showsDisplay;
+  $('mode-text').textContent = showsDisplay
+    ? 'The screen shows your Windows desktop now.'
+    : 'Show your Windows desktop on the screen instead of the deck.';
+  $('mode-button').textContent = showsDisplay ? 'Back to the deck' : 'Show my desktop';
+  $('mode-button').classList.toggle('primary', !showsDisplay);
+  const { monitor, touch, quality, button } = settings.display;
+  $('touch').checked = touch;
+  $('switch-button').checked = button;
+  $('quality').value = quality;
+  const radios = [...document.getElementsByName('monitor')];
+  const chosen = radios.find((radio) => radio.value === monitor) || radios[0]; // the main one is first
+  if (chosen) chosen.checked = true;
+}
+
+async function listMonitors() {
+  const found = await api.monitors();
+  $('monitors').replaceChildren(...found.map(({ device, width, height, main }, index) => {
+    const row = document.createElement('label');
+    const radio = Object.assign(document.createElement('input'), { type: 'radio', name: 'monitor', value: device });
+    const size = Object.assign(document.createElement('small'), { textContent: `${width} × ${height}` });
+    radio.addEventListener('change', () => changeDisplay({ monitor: device }));
+    row.append(radio, `Screen ${index + 1}${main ? ' (main)' : ''}`, size);
+    return row;
+  }));
+  renderMode();
+}
+
+const changeDisplay = (part) => change({ display: { ...settings.display, ...part } });
 
 function setLink(id, kind, text) {
   $(id).className = kind;
@@ -129,7 +173,7 @@ function renderStatus({ status, problem, autostart }) {
   setLink('app-link', status.app ? 'good' : '', status.app ? 'Connected' : 'Not connected yet. It looks for the deck every 30 seconds.');
   if (status.relay_problem) setLink('relay-link', 'bad', status.relay_problem);
   else setLink('relay-link', status.address ? 'good' : '', status.address ? `Running at ${status.address}` : 'Starting…');
-  $('pair').hidden = status.app || !status.address || !settings.setup_done;
+  $('pair').hidden = tab !== 'deck' || status.app || !status.address || !settings.setup_done;
   $('address').textContent = status.address;
   $('autostart').checked = autostart;
   renderScreens(status.screens);
@@ -258,6 +302,12 @@ function connectControls() {
     input.addEventListener('change', () => { if (input.value) changeClock({ [end]: input.value }); });
     input.addEventListener('blur', () => { input.value = settings.clock[end]; });
   }
+
+  for (const name of ['deck', 'display']) $(`tab-${name}`).addEventListener('click', () => showTab(name));
+  $('mode-button').addEventListener('click', () => change({ mode: settings.mode === 'display' ? 'deck' : 'display' }));
+  $('touch').addEventListener('change', () => changeDisplay({ touch: $('touch').checked }));
+  $('switch-button').addEventListener('change', () => changeDisplay({ button: $('switch-button').checked }));
+  $('quality').addEventListener('change', () => changeDisplay({ quality: Number($('quality').value) }));
 
   $('show').addEventListener('click', () => change({ show: !settings.show }));
   $('search').addEventListener('click', search);
@@ -390,6 +440,7 @@ async function start() {
   api = window.pywebview.api;
   settings = (await api.state()).settings;
   connectControls();
+  showTab(settings.mode);
   poll();
   if (!settings.hub.host) search();
 }

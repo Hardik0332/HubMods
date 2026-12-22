@@ -27,6 +27,27 @@ body {
   user-select: text;
 }
 
+.tabs { display: flex; gap: 4px; padding: 10px 28px 0; border-bottom: 1px solid var(--line); background: var(--raised); }
+.tabs button {
+  padding: 9px 22px 10px;
+  border: 0;
+  border-bottom: 3px solid transparent;
+  border-radius: 8px 8px 0 0;
+  background: none;
+  color: var(--quiet);
+  font-size: 15px;
+  font-weight: 600;
+}
+.tabs button:hover { color: var(--text); }
+.tabs button[aria-selected="true"] { color: var(--text); border-bottom-color: var(--accent); }
+
+.mode { grid-template-columns: 1fr auto; align-items: center; }
+#monitors { display: grid; gap: 6px; width: 100%; }
+#monitors label { display: grid; grid-template-columns: 18px 1fr; gap: 0 10px; padding: 8px 12px; border: 1px solid var(--line); border-radius: 8px; cursor: pointer; }
+#monitors label:has(:checked) { border-color: var(--accent); background: #ffb45414; }
+#monitors input { grid-row: 1 / 3; align-self: center; accent-color: var(--accent); }
+#monitors small { grid-column: 2; color: var(--quiet); }
+
 .columns {
   display: grid;
   grid-template-columns: minmax(0, 1fr) 300px;

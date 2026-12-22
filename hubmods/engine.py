@@ -9,7 +9,7 @@ import time
 
 from pychromecast.error import PyChromecastError
 
-from . import clock, keeper, links
+from . import clock, display, keeper, links
 from .dock import Dock
 from .elgato import Connector
 from .keeper import DASHCAST, IDLE_APPS, Hub, Lost, Plan
@@ -17,6 +17,7 @@ from .profiles import AppProfiles
 from .relay import DECK_PORT, Relay
 from .screens import Screens
 from .settings import WEB_PORT, Settings
+from .stream import ScreenStream
 from .web import HubPage
 
 log = logging.getLogger("hubmods.engine")
@@ -60,6 +61,9 @@ class Engine:
             on_point=self.page.set_point,
             on_app=self.page.set_app,
         )
+        self.stream = self.page.stream = ScreenStream(settings["display"])
+        self.page.on_mode = self._switch
+        self._show_mode()
         self.page.on_dial = self._dial
         self.page.on_turn = self.dock.turn_dial
         self.page.on_strip = self.dock.touch_strip
@@ -77,6 +81,7 @@ class Engine:
                 parts.create_task(self.relay.run())
                 parts.create_task(self._keep_on_hub())
                 parts.create_task(self._keep_clock())
+                parts.create_task(self.stream.run())
                 parts.create_task(links.watch(self._connector, lambda: self.dock.deck_serial))
         finally:
             await self._connector.close()
@@ -92,11 +97,33 @@ class Engine:
             await self.dock.change_model(self.settings.model, self._deck_serial())
         if changes.keys() & {"gap", "radius", "background"}:
             self.page.set_look(self._look())
+        if changes.keys() & {"mode", "display"}:
+            self.stream.choice = self.settings["display"]
+            self._show_mode()
         if "clock" in changes:
             self._touched()  # starts the waiting time anew
         if changes.keys() & {"hub", "show"}:
             self.page.hub_host = self.settings["hub"]["host"]
             self._hub_changed.set()
+
+    def _show_mode(self) -> None:
+        mode = self.settings["mode"]
+        self.page.set_mode(mode, self.settings["display"]["button"])
+        self.stream.turn(mode == "display")
+        if mode == "display":
+            self.page.set_clock(None)
+
+    def _switch(self, mode: str) -> None:
+        """Asked for on a screen."""
+        log.info("a screen switched to the %s", mode)
+        self._switching = asyncio.create_task(self.apply({"mode": mode}))
+
+    async def monitors(self) -> list[dict]:
+        found = await asyncio.get_running_loop().run_in_executor(display.thread, display.monitors)
+        return [
+            {"device": each.device, "name": each.name, "width": each.width, "height": each.height, "main": each.main}
+            for each in found
+        ]
 
     async def allow_screen(self, code: str, wanted: bool) -> None:
         (self.page.screens.allow if wanted else self.page.screens.refuse)(code)
@@ -154,7 +181,7 @@ class Engine:
     async def _keep_clock(self) -> None:
         while True:
             here = time.localtime()
-            wanted = self._idle.wants_clock(time.monotonic(), here.tm_hour * 60 + here.tm_min, self.settings["clock"])
+            wanted = self.settings["mode"] == "deck" and self._idle.wants_clock(time.monotonic(), here.tm_hour * 60 + here.tm_min, self.settings["clock"])
             self.page.set_clock(clock.time_text() if wanted else None)
             await asyncio.sleep(1)
 

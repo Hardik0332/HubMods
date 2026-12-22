@@ -257,19 +257,22 @@ function receive(message) {
       // Never fully black: a black screen would look like a fault.
       deck.style.opacity = Math.max(0.1, message.v / 100);
       break;
+    case 'mode': screen_.setMode(message); break;
+    case 'screen': screen_.setSize(message); break;
     case 'clock': showClock(message.text); break;
     case 'status': statusLine.textContent = message.app ? '' : 'Waiting for the Stream Deck app'; break;
   }
 }
 
 function connect() {
-  socket = new WebSocket(`ws://${location.host}/ws`);
+  socket = new WebSocket(`ws://${location.host}/ws${viewOnly ? '?view' : ''}`);
   socket.binaryType = 'arraybuffer';
   socket.onopen = () => { lostAt = null; beat(); };
   socket.onmessage = ({ data }) => {
     if (typeof data === 'string') return receive(JSON.parse(data));
     const bytes = new Uint8Array(data);
     if (bytes[0] === 2) return drawStrip(bytes);
+    if (bytes[0] === 3) return screen_.draw(bytes);
     const key = keys.get(bytes[1]);
     if (bytes[0] === 1 && key) setImage(key.image, new Blob([bytes.subarray(2)], { type: 'image/jpeg' }));
   };
@@ -297,4 +300,3 @@ if (!viewOnly) connectStrip();
 setInterval(beat, 15000);
 document.addEventListener('visibilitychange', beat);
 document.addEventListener('contextmenu', (event) => event.preventDefault());
-connect();

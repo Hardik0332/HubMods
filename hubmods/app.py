@@ -115,6 +115,10 @@ class Api:
             return str(error) or "Stream Deck does not answer."
         return ""
 
+    def monitors(self) -> list[dict]:
+        """The screens Windows has: {device, name, width, height, main}"""
+        return self._background.call(self._background.engine.monitors())
+
     def allow_screen(self, code: str, wanted: bool) -> None:
         self._background.call(self._background.engine.allow_screen(code, wanted))
 

@@ -8,6 +8,11 @@
 <body>
 <p id="problem" role="alert" hidden></p>
 
+<div class="tabs" role="tablist" aria-label="Use the screen as">
+  <button id="tab-deck" type="button" role="tab" aria-controls="panel" aria-selected="true">Deck</button>
+  <button id="tab-display" type="button" role="tab" aria-controls="panel" aria-selected="false">Display</button>
+</div>
+
 <div class="columns">
   <section class="stage" aria-label="Deck">
     <div id="guide" class="guide" hidden>
@@ -27,6 +32,8 @@
 
     <div id="joining"></div>
 
+    <div id="mode" class="note mode"><p id="mode-text"></p><button id="mode-button" type="button"></button></div>
+
     <div class="hub">
       <div class="screen"><iframe id="preview" title="What the screen shows" tabindex="-1"></iframe></div>
     </div>
@@ -39,7 +46,7 @@
       <button id="show" type="button" hidden></button>
     </div>
 
-    <ul class="links">
+    <ul class="links" data-tab="deck">
       <li id="app-link"><b>Stream Deck app</b><span></span></li>
       <li id="relay-link"><b>Relay</b><span></span></li>
     </ul>
@@ -50,8 +57,26 @@
     </div>
   </section>
 
-  <div class="panel">
-    <fieldset id="layouts">
+  <div class="panel" id="panel">
+    <fieldset data-tab="display">
+      <legend>Windows screen</legend>
+      <div id="monitors" role="radiogroup" aria-label="Screen to show"></div>
+      <p class="hint">Shows a copy of this screen. To extend your desktop, Windows needs one more monitor, which HubMods cannot add yet.</p>
+    </fieldset>
+
+    <fieldset data-tab="display">
+      <legend>Picture and touch</legend>
+      <label class="row">Picture<select id="quality">
+        <option value="85">Sharp text</option>
+        <option value="70">Balanced</option>
+        <option value="50">Fast</option>
+      </select></label>
+      <label class="row check"><input id="touch" type="checkbox">Touches control Windows</label>
+      <label class="row check"><input id="switch-button" type="checkbox">Button on the deck to switch to this</label>
+      <p class="hint">Everyone who can see the screen sees your desktop. Games, films and sound are not what it is made for.</p>
+    </fieldset>
+
+    <fieldset id="layouts" data-tab="deck">
       <legend>Keys</legend>
       <label><input type="radio" name="layout" value="xl"><span class="mini" data-grid="8x4"></span>
         <b>8 × 4</b><small>Sharpest icons</small></label>
@@ -71,7 +96,7 @@
       <p id="layout-hint" class="hint"></p>
     </fieldset>
 
-    <fieldset id="app-keys">
+    <fieldset id="app-keys" data-tab="deck">
       <legend>App keys</legend>
       <p class="hint">Give your apps their own keys. The deck shows them when you open the app.</p>
       <div id="apps" role="group" aria-label="Apps"></div>
@@ -79,14 +104,14 @@
       <p id="apps-text" class="hint" role="status"></p>
     </fieldset>
 
-    <fieldset>
+    <fieldset data-tab="deck">
       <legend>Look</legend>
       <label class="row">Gap<input id="gap" type="range" min="0" max="40"><output></output></label>
       <label class="row">Corners<input id="radius" type="range" min="0" max="50"><output></output></label>
       <label class="row">Background<input id="background" type="color"><output></output></label>
     </fieldset>
 
-    <fieldset>
+    <fieldset data-tab="deck">
       <legend>Clock</legend>
       <label class="row">Show<select id="clock-when">
         <option value="never">Never</option>
