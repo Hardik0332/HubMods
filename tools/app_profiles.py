@@ -1,0 +1,299 @@
+"""The keys for each app: 8 columns, 3 rows. The last row is the same everywhere.
+
+A key is "Label | symbol | shortcut | colour", "-" is an empty place. Symbols
+are characters of Segoe Fluent Icons, or plain text between quotes. Shortcuts
+are the apps' own defaults on Windows.
+"""
+
+CHROME = """
+Back | E72B | Alt+Left | blue
+Forward | E72A | Alt+Right | blue
+Reload | E72C | Ctrl+R | blue
+New tab | E710 | Ctrl+T | green
+Close tab | E711 | Ctrl+W | red
+Reopen | E81C | Ctrl+Shift+T | green
+Prev tab | E76B | Ctrl+Shift+Tab | purple
+Next tab | E76C | Ctrl+Tab | purple
+
+Window | E78B | Ctrl+N | green
+Private | E727 | Ctrl+Shift+N | grey
+Address | E774 | Ctrl+L | blue
+Find | E721 | Ctrl+F | orange
+Find tab | E773 | Ctrl+Shift+A | orange
+Bookmark | E734 | Ctrl+D | orange
+History | E823 | Ctrl+H | teal
+Downloads | E896 | Ctrl+J | teal
+
+Zoom - | E71F | Ctrl+Minus | grey
+100% | "1:1" | Ctrl+0 | grey
+Zoom + | E8A3 | Ctrl+Equal | grey
+Full | E740 | F11 | grey
+Top | E74A | Home | blue
+Bottom | E74B | End | blue
+Print | E749 | Ctrl+P | teal
+DevTools | E943 | F12 | purple
+"""
+
+VLC = """
+Play | E768 | Space | green
+Stop | E71A | S | red
+Previous | E892 | P | blue
+Next | E893 | N | blue
+Full | E740 | F | purple
+Open | E8E5 | Ctrl+O | teal
+Playlist | EA37 | Ctrl+L | teal
+Snapshot | E722 | Shift+S | orange
+
+-1 min | "-1m" | Ctrl+Left | blue
+-10 s | "-10" | Alt+Left | blue
+-3 s | "-3" | Shift+Left | blue
++3 s | "+3" | Shift+Right | blue
++10 s | "+10" | Alt+Right | blue
++1 min | "+1m" | Ctrl+Right | blue
+Frame | E893 | E | purple
+Time | E917 | T | grey
+
+Subtitle | E7F0 | V | orange
+Audio | E8D6 | B | orange
+Sub - | "S-" | G | grey
+Sub + | "S+" | H | grey
+Slower | "-x" | BracketLeft | teal
+Normal | "1x" | Equal | teal
+Faster | "+x" | BracketRight | teal
+Loop | E8EE | L | purple
+"""
+
+PREMIERE = """
+Select | E8B0 | V | blue
+Razor | E8C6 | C | red
+Ripple | E7C2 | B | blue
+Track sel | E8AB | A | blue
+Slip | E8CB | Y | blue
+Pen | ED63 | P | blue
+Text | E8D2 | T | blue
+Hand | E815 | H | blue
+
+Mark In | "{" | I | green
+Mark Out | "}" | O | green
+Clear I/O | E711 | Ctrl+Shift+X | grey
+Marker | E7C1 | M | green
+Cut here | E8C6 | Ctrl+K | red
+Trim left | "|<" | Q | orange
+Trim right | ">|" | W | orange
+Ripple del | E74D | Shift+Delete | red
+
+Undo | E7A7 | Ctrl+Z | grey
+Redo | E7A6 | Ctrl+Shift+Z | grey
+Transition | E799 | Ctrl+D | purple
+Speed | E916 | Ctrl+R | purple
+Snap | E71B | S | purple
+Fit | E9A6 | Backslash | teal
+Save | E74E | Ctrl+S | teal
+Export | E72D | Ctrl+M | green
+"""
+
+AFTER_EFFECTS = """
+Select | E8B0 | V | blue
+Hand | E815 | H | blue
+Rotate | E7AD | W | blue
+Anchor | E7C2 | Y | blue
+Shape | E739 | Q | blue
+Pen | ED63 | G | blue
+Text | E8D2 | Ctrl+T | blue
+Preview | E768 | Space | green
+
+Position | "P" | P | orange
+Scale | "S" | S | orange
+Rotation | "R" | R | orange
+Opacity | "T" | T | orange
+Keyframes | "U" | U | orange
+Easy ease | E9D2 | F9 | purple
+Trim in | "[" | Alt+BracketLeft | purple
+Trim out | "]" | Alt+BracketRight | purple
+
+New comp | E710 | Ctrl+N | green
+Solid | E91F | Ctrl+Y | green
+Adjust | E7A1 | Ctrl+Alt+Y | green
+Precomp | E8B7 | Ctrl+Shift+C | teal
+Duplicate | E8C8 | Ctrl+D | teal
+Split | E8C6 | Ctrl+Shift+D | red
+Undo | E7A7 | Ctrl+Z | grey
+Render | E72D | Ctrl+M | green
+"""
+
+PHOTOSHOP = """
+Move | E7C2 | V | blue
+Brush | E771 | B | blue
+Eraser | E75C | E | blue
+Crop | E7A8 | C | blue
+Lasso | EF20 | L | blue
+Wand | E8B0 | W | blue
+Clone | E8C8 | S | blue
+Text | E8D2 | T | blue
+
+Smaller | "-" | BracketLeft | orange
+Bigger | "+" | BracketRight | orange
+Swap col | E8AB | X | orange
+New layer | E710 | Ctrl+Shift+N | green
+Duplicate | E8C8 | Ctrl+J | green
+Merge | E74B | Ctrl+E | green
+Group | E8B7 | Ctrl+G | green
+Transform | E740 | Ctrl+T | purple
+
+Deselect | E711 | Ctrl+D | red
+Invert | E7A1 | Ctrl+Shift+I | red
+Levels | E9D9 | Ctrl+L | purple
+Hue | E790 | Ctrl+U | purple
+Undo | E7A7 | Ctrl+Z | grey
+Redo | E7A6 | Ctrl+Shift+Z | grey
+Save | E74E | Ctrl+S | teal
+Export | E72D | Ctrl+Alt+Shift+W | teal
+"""
+
+RESOLVE = """
+Media | E8B7 | Shift+2 | grey
+Cut | E8C6 | Shift+3 | grey
+Edit | E70F | Shift+4 | grey
+Fusion | E945 | Shift+5 | grey
+Color | E790 | Shift+6 | grey
+Fairlight | E8D6 | Shift+7 | grey
+Deliver | E72D | Shift+8 | grey
+Projects | E80F | Shift+1 | grey
+
+Select | E8B0 | A | blue
+Blade | E8C6 | B | red
+Trim | E78A | T | blue
+Mark In | "{" | I | green
+Mark Out | "}" | O | green
+Marker | E7C1 | M | green
+Snap | E71B | N | purple
+Split | "|" | Ctrl+B | red
+
+Ripple del | E74D | Delete | red
+Transition | E799 | Ctrl+T | purple
+Speed | E916 | Ctrl+R | purple
+Fit | E9A6 | Shift+Z | teal
+Viewer | E740 | Ctrl+F | teal
+Undo | E7A7 | Ctrl+Z | grey
+Redo | E7A6 | Ctrl+Shift+Z | grey
+Save | E74E | Ctrl+S | teal
+"""
+
+JETBRAINS = """
+Run | E768 | Shift+F10 | green
+Debug | EBE8 | Shift+F9 | green
+Stop | E71A | Ctrl+F2 | red
+Build | E90F | Ctrl+F9 | green
+Sync | E895 | Ctrl+Shift+O | green
+Commit | E8FB | Ctrl+K | teal
+Push | E898 | Ctrl+Shift+K | teal
+Pull | E896 | Ctrl+T | teal
+
+Actions | E721 | Ctrl+Shift+A | orange
+Go to file | E8E5 | Ctrl+Shift+N | orange
+Find all | E773 | Ctrl+Shift+F | orange
+Recent | E823 | Ctrl+E | orange
+Declared | E8A7 | Ctrl+B | blue
+Usages | E8FD | Alt+F7 | blue
+Quick fix | EA80 | Alt+Return | purple
+Generate | E710 | Alt+Insert | purple
+
+Format | E8E4 | Ctrl+Alt+L | purple
+Rename | E8AC | Shift+F6 | purple
+Comment | "//" | Ctrl+Slash | grey
+Breakpt | E7C8 | Ctrl+F8 | red
+Step over | E7A6 | F8 | blue
+Step into | E74B | F7 | blue
+Resume | E893 | F9 | green
+Terminal | E756 | Alt+F12 | grey
+"""
+
+VS_CODE = """
+Commands | E721 | Ctrl+Shift+P | orange
+Go to file | E8E5 | Ctrl+P | orange
+Find all | E773 | Ctrl+Shift+F | orange
+Files | E8B7 | Ctrl+Shift+E | blue
+Source | E8AB | Ctrl+Shift+G | teal
+Extensions | E74C | Ctrl+Shift+X | teal
+Problems | E7BA | Ctrl+Shift+M | red
+Terminal | E756 | Ctrl+QuoteLeft | grey
+
+Debug | EBE8 | F5 | green
+Run | E768 | Ctrl+F5 | green
+Stop | E71A | Shift+F5 | red
+Breakpt | E7C8 | F9 | red
+Step over | E7A6 | F10 | blue
+Step into | E74B | F11 | blue
+Back | E72B | Alt+Left | blue
+Forward | E72A | Alt+Right | blue
+
+Format | E8E4 | Alt+Shift+F | purple
+Rename | E8AC | F2 | purple
+Quick fix | EA80 | Ctrl+Period | purple
+Declared | E8A7 | F12 | blue
+Usages | E8FD | Shift+F12 | blue
+Comment | "//" | Ctrl+Slash | grey
+Split | E784 | Ctrl+Backslash | grey
+Save | E74E | Ctrl+S | teal
+"""
+
+VISUAL_STUDIO = """
+Debug | EBE8 | F5 | green
+Run | E768 | Ctrl+F5 | green
+Stop | E71A | Shift+F5 | red
+Restart | E72C | Ctrl+Shift+F5 | green
+Build | E90F | Ctrl+Shift+B | green
+Breakpt | E7C8 | F9 | red
+Step over | E7A6 | F10 | blue
+Step into | E74B | F11 | blue
+
+Go to | E721 | Ctrl+T | orange
+Find all | E773 | Ctrl+Shift+F | orange
+Replace | E8AB | Ctrl+Shift+H | orange
+Features | E713 | Ctrl+Q | orange
+Declared | E8A7 | F12 | blue
+Usages | E8FD | Shift+F12 | blue
+Peek | E890 | Alt+F12 | blue
+Quick fix | EA80 | Ctrl+Period | purple
+
+Step out | E74A | Shift+F11 | blue
+Back | E72B | Ctrl+Minus | blue
+Forward | E72A | Ctrl+Shift+Minus | blue
+Solution | E8B7 | Ctrl+Alt+L | teal
+Output | EA37 | Ctrl+Alt+O | teal
+Properties | E90F | F4 | teal
+Terminal | E756 | Ctrl+QuoteLeft | grey
+Save all | E74E | Ctrl+Shift+S | teal
+"""
+
+# Explorer is also in front whenever the desktop is. So its profile is a copy of
+# the default one, with these keys in the places that are empty there.
+EXPLORER = """
+New folder | E8F4 | Ctrl+Shift+N | orange
+Rename | E8AC | F2 | orange
+Copy path | E71B | Ctrl+Shift+C | orange
+Search | E721 | Ctrl+F | orange
+Back | E72B | Alt+Left | blue
+Forward | E72A | Alt+Right | blue
+Up | E74A | Alt+Up | blue
+New tab | E710 | Ctrl+T | green
+Close tab | E711 | Ctrl+W | red
+Properties | E946 | Alt+Return | grey
+"""
+
+PROFILES = {  # name: (program, keys)
+    "Chrome": (r"C:\Program Files\Google\Chrome\Application\chrome.exe", CHROME),
+    "Brave": (r"C:\Program Files\BraveSoftware\Brave-Browser\Application\brave.exe", CHROME),
+    "VLC": (r"C:\Program Files\VideoLAN\VLC\vlc.exe", VLC),
+    "Premiere Pro": (r"C:\Program Files\Adobe\Adobe Premiere Pro 2026\Adobe Premiere Pro.exe", PREMIERE),
+    "After Effects": (r"C:\Program Files\Adobe\Adobe After Effects 2026\Support Files\AfterFX.exe", AFTER_EFFECTS),
+    "Photoshop": (r"C:\Program Files\Adobe\Adobe Photoshop 2026\Photoshop.exe", PHOTOSHOP),
+    "DaVinci Resolve": (r"C:\Program Files\Blackmagic Design\DaVinci Resolve\Resolve.exe", RESOLVE),
+    "Android Studio": (r"C:\Program Files\Android\Android Studio\bin\studio64.exe", JETBRAINS),
+    "IntelliJ IDEA": (r"C:\Program Files\JetBrains\IntelliJ IDEA 2026.1\bin\idea64.exe", JETBRAINS),
+    "VS Code": (r"%LOCALAPPDATA%\Programs\Microsoft VS Code\Code.exe", VS_CODE),
+    "Visual Studio": (
+        r"C:\Program Files\Microsoft Visual Studio\18\Insiders\Common7\IDE\devenv.exe", VISUAL_STUDIO,
+    ),
+}  # fmt: skip
+EXPLORER_PROGRAM = r"C:\Windows\explorer.exe"

@@ -220,7 +220,7 @@ Three limits come from Elgato:
 
 **Discord needs its real path.** The app list in Stream Deck offers `Discord\Discord.exe`, which only starts the real program in `Discord\app-<version>\Discord.exe`. Tested with Stream Deck 8.0.0: only a link to the real program switches the profile. The folder name contains the version, so a Discord update breaks the link. `hubmods/links.py` watches which program is in front. When it is a linked app at a new path, it renews the link through Stream Deck's own connector (`streamdeck-mcp.exe`) and shows the profile. This covers every app installed the same way, and also links made from Stream Deck's own list.
 
-Suggested profiles: `Default` (app launcher, media, volume), `Discord`, `Browser`, `Android Studio`, and one per game.
+`tools/make_profiles.py` makes a profile with 24 app keys and a row of media keys for each app in `tools/app_profiles.py`, through the same connector. Made on 2026-12-22 for Chrome, Brave, VLC, Premiere Pro, After Effects, Photoshop, DaVinci Resolve, Android Studio, IntelliJ IDEA, VS Code and Visual Studio. File Explorer got a copy of the default profile with Explorer keys in the empty places, because Windows also counts the desktop as Explorer. Offering this inside HubMods would let every user have it.
 
 ## 10. Security
 
@@ -339,7 +339,7 @@ Still open:
 The source code stays in a private repository. People download only the installer, from a website.
 
 - Website with screenshots, setup steps, troubleshooting, the download and a clear "unofficial" note.
-- Terms of use for the app: free to use or not, no copying or reselling, no warranty.
+- Terms of use for the app: a draft is in `docs/TERMS.md`. Open: the website and contact address, the country whose law applies, and whether HubMods is free.
 - Licences: the installer contains the licence text of every package. `pystray` (LGPL-3.0) and `zeroconf` (LGPL-2.1 or later) allow a closed app if users can replace them, so they are shipped as plain files in `_internal`. Name both on the website too, and check this again before selling the app.
 - Python programs can be unpacked, so the installer hides the source code only a little. Keep nothing secret in it.
 - **Done when:** someone else can go from the website to a working deck without help.
