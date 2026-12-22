@@ -26,7 +26,7 @@ The Hub needs 12 to 17 ms to draw a picture. That does not change.
 ## Steps
 
 1. **Screen and touch.** Monitors, grabbing with the graphics card (DXGI desktop duplication) with the old way as a fallback, compare, pack, touches. Measure it. **Done on 2026-12-22**, see below.
-2. **Dock.** Framing, models, dock and deck, tunnel. Tested with the same stand-in for the Stream Deck app.
+2. **Dock.** Framing, models, dock and deck, tunnel. Tested with the same stand-in for the Stream Deck app. **Framing, models, dock and deck done on 2026-12-22**; the tunnel comes with the relay in step 5.
 3. **Page server and stream.** HTTP, WebSocket, allowed screens, sending pictures, settings, clock.
 4. **The Nest Hub.** Finding it, opening the page and keeping it open (Google Cast).
 5. **Relay.** The part inside WSL as one Linux program, so that it needs no Python there either.
@@ -52,3 +52,9 @@ On the development PC (NVIDIA RTX 4060 Ti), `cargo run --release --example measu
 - **Memory:** the driver of the graphics card takes 65 to 95 MB while a Windows screen is shown, and 30 to 60 MB of that stay afterwards. The deck alone does not need it. To get it all back, the grabbing could run in a process of its own that ends (decide in step 7).
 - Touches from Rust arrive in the right place on both monitors.
 - Not tested yet: the extra monitor, the lock screen, a permission prompt, changing the resolution while grabbing.
+
+## Step 2, checked
+
+- The 13 tests of the dock and the 2 of the framing are moved to Rust and pass.
+- `tools/compare_docks.py` feeds the Python and the Rust dock the same messages, about 2,000 for each of the five models, some of them damaged. All answers and all pictures were the same, byte for byte.
+- Not tested yet: the real Stream Deck app. That needs the relay (step 5).
