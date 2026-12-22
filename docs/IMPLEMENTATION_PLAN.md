@@ -360,7 +360,7 @@ The source code stays in a private repository. People download only the installe
 
 ### Phase 9: the display as a second screen
 
-**Status, 2026-12-22:** both parts are built (0.3.0). The second is tested in the virtual machine; on the development PC with the Nest Hub it still has to be tried. The first part came with 0.2.0 and the **Display** tab. It copies a Windows screen and passes touches back. In a desktop browser it reaches 29.5 pictures a second. On the Nest Hub (2nd gen) the log shows 21 to 22 pictures a second, 13 to 15 ms and about 40 KB each, for a 2560 × 1440 screen shrunk to 1024 × 576. The user finds it smooth. The user wants the display to appear in Windows' display settings, to extend or duplicate the desktop, which is the second part.
+**Status, 2026-12-22:** both parts are built (0.3.0). The second was tested in the virtual machine, and then used on the development PC with the Nest Hub, where the user confirmed that it works. The first part came with 0.2.0 and the **Display** tab. It copies a Windows screen and passes touches back. In a desktop browser it reaches 29.5 pictures a second. On the Nest Hub (2nd gen) the log shows 21 to 22 pictures a second, 13 to 15 ms and about 40 KB each, for a 2560 × 1440 screen shrunk to 1024 × 576. The user finds it smooth. The user wants the display to appear in Windows' display settings, to extend or duplicate the desktop, which is the second part.
 
 Windows lists a screen only if a display driver reports one, so this has two parts:
 
@@ -390,7 +390,8 @@ Windows lists a screen only if a display driver reports one, so this has two par
    - It takes the size of the display, and its place on the desktop is remembered.
    - If it is missing, the display stays black. HubMods never shows another screen instead, because the user did not choose that.
    - The log of the machine shows the real Nest Hub connected to it at 1024 × 600. A stand-in for a display got 21 pictures a second from it.
-   - Touches did not arrive in the virtual machine, on no monitor, though Windows accepted them. On the development PC they arrive on both real monitors. **TEST** on the extra monitor with the Nest Hub.
+   - Touches did not arrive in the virtual machine, on no monitor, though Windows accepted them. On the development PC they arrive on both real monitors, and the user reports that the extra monitor works there too. The log does not record touches, so it only shows that Windows refused none.
+   - On the development PC the Nest Hub drew 19 to 26 pictures a second from the extra monitor, 12 to 17 ms each. The user moved it below the main monitor, and that place was saved. Back on the deck, the monitor was gone from the desktop.
 
 The window has the tabs **Deck** and **Display**. The screen has a button back to the deck, and on request the deck has one to the display.
 
