@@ -34,7 +34,6 @@ DEFAULTS = {
     "show": True,  # keep the deck on the Hub
     "setup_done": False,  # whether the first-start guide is finished
     "distro": "",  # WSL distribution for the relay; "" = find one
-    "paired": "",  # the address the Stream Deck app last reached the deck at
 }
 
 
@@ -66,10 +65,6 @@ def _check(name: str, value):
             good = type(value) is bool
         case "distro":
             good = isinstance(value, str)
-        case "paired":
-            good = isinstance(value, str)
-            if good and value:
-                ipaddress.IPv4Address(value)  # raises ValueError itself
         case _:
             good = False
     if not good:

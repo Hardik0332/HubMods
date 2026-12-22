@@ -47,7 +47,7 @@ class Engine:
             on_image=self.page.image,
             on_clear=self.page.clear,
             on_brightness=self.page.set_brightness,
-            on_app=self._app_changed,
+            on_app=self.page.set_app,
         )
         self.relay = Relay(self.dock, settings["distro"])
         self._hub_changed = asyncio.Event()
@@ -90,25 +90,7 @@ class Engine:
             "relay_problem": self.relay.problem,
             "wsl_missing": self.relay.missing,
             "hub_slow": self._hub_slow(),
-            "moved_from": self._moved_from(),
         }
-
-    def _app_changed(self, connected: bool) -> None:
-        self.page.set_app(connected)
-        address = self.relay.address
-        if connected and address and address != self.settings["paired"]:
-            log.info("the Stream Deck app reached the deck at %s", address)
-            self.settings.update({"paired": address})
-
-    def _moved_from(self) -> str:
-        """The address the Stream Deck app still looks at, if WSL's address changed since.
-
-        The app keeps trying only the address it was given, so it must be given the new one.
-        """
-        paired, now = self.settings["paired"], self.relay.address
-        if paired and now and paired != now and not self.dock.app_connected:
-            return paired
-        return ""
 
     def _hub_slow(self) -> bool:
         """Whether the Hub runs our page but cannot reach us: usually the firewall."""

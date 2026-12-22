@@ -135,6 +135,12 @@ Unofficial, from open-source reverse engineering. All numbers are little-endian.
 
 Windows Firewall blocks connections from WSL to Windows, so HubMods connects to the relay and not the other way round. This needs no firewall rule.
 
+The relay also announces the dock over multicast DNS as `_elg._tcp`, the way a real dock does (`relay/mdns.py`), so it appears in the app's **Add Network Device** window without typing an address. What the app needs, tested with 8.0.0 on 2026-12-22:
+
+- The details `dt=215`, `sn`, and the firmware and hardware versions. It ignores docks without the last two.
+- An announcement from WSL, not from Windows. Sent from Windows the app sees the dock but cannot look up its name, and does not connect.
+- Room for more than one dock connection. A dock that was both found and added by address gets one for each, and closing either makes the app reconnect again and again.
+
 **Connection sequence**
 
 1. The app connects to port 5343 (the dock).
@@ -322,7 +328,8 @@ HubMods/
 
 Still open:
 
-- Done: WSL's address changing. Tested 2026-12-22: WSL saves its address (`NatIpAddress` under `HKCU\Software\Microsoft\Windows\CurrentVersion\Lxss`) and reuses it after restarts, so it changes only when its network has to move, for example when it clashes with a new VPN or network. After forcing a new address, HubMods found it by itself within seconds, but Stream Deck kept trying only the old one. Adding the device again at the new address replaced the old entry (same dock serial) and kept every profile. HubMods now remembers the address Stream Deck last reached the deck at (`paired` in the settings). When the relay's address differs, the window says so and shows the new address to add.
+- Done: WSL's address changing. WSL saves its address (`NatIpAddress` under `HKCU\Software\Microsoft\Windows\CurrentVersion\Lxss`) and reuses it after restarts, so it changes only when its network has to move, for example when it clashes with a new VPN. Tested 2026-12-22 by forcing three new addresses: without the announcement, the deck had to be added again (its profiles stayed). With it, the app connects to the new address by itself about two seconds after the relay starts.
+- Pairing a new deck from the **Add Network Device** list. A test announcement appeared there, but nobody has paired from it yet. **TEST**
 - The installer is not signed, so Windows warns about it.
 
 ### Phase 7: website and download (later)

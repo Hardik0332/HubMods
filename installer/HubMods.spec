@@ -31,6 +31,7 @@ analysis = Analysis(
     pathex=[str(ROOT)],
     datas=[
         (str(ROOT / "relay" / "relay.py"), "relay"),
+        (str(ROOT / "relay" / "mdns.py"), "relay"),
         (str(ROOT / "ui"), "ui"),
         (str(ROOT / "web"), "web"),
         (str(ROOT / "THIRD_PARTY_NOTICES.md"), "licenses"),

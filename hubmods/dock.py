@@ -58,13 +58,16 @@ class Dock:
         self.on_brightness = on_brightness
         self.on_app = on_app
         self._servers: list[asyncio.Server] = []
-        self._writers: dict[str, asyncio.StreamWriter] = {}
+        # The app opens one dock connection for each way it knows the dock: found
+        # by itself, or added by address. Closing one makes it reconnect for ever.
+        self._docks: set[asyncio.StreamWriter] = set()
+        self._deck: asyncio.StreamWriter | None = None
         self._pressed = bytearray(model.keys)
         self._partial: dict[int, bytearray] = {}
 
     @property
     def app_connected(self) -> bool:
-        return "deck" in self._writers
+        return self._deck is not None
 
     async def start(self, host: str, dock_port: int, deck_port: int) -> tuple[int, int]:
         """Listens for an app that connects directly. Returns the two ports."""
@@ -79,7 +82,7 @@ class Dock:
     async def stop(self) -> None:
         for server in self._servers:
             server.close()
-        for writer in list(self._writers.values()):
+        for writer in [*self._docks, *([self._deck] if self._deck else [])]:
             writer.close()
         for server in self._servers:
             await server.wait_closed()
@@ -87,37 +90,37 @@ class Dock:
 
     async def change_model(self, model: Model, deck_serial: str) -> None:
         """Puts another deck into the dock, the way unplugging and plugging does."""
-        dock, deck = self._writers.get("dock"), self._writers.get("deck")
-        if dock:
+        docks = set(self._docks)
+        for dock in docks:
             dock.write(Frame(_pad(NO_DECK)).encode())
-        if deck:
-            deck.close()
+        if self._deck:
+            self._deck.close()
         self.model, self.deck_serial = model, deck_serial
         self._pressed = bytearray(model.keys)
         self._partial.clear()
         await asyncio.sleep(SWAP_SECONDS)
-        if dock and self._writers.get("dock") is dock:
+        for dock in docks & self._docks:
             dock.write(Frame(self._attached_deck()).encode())
 
     def set_key(self, key: int, down: bool) -> None:
         if not 0 <= key < self.model.keys or self._pressed[key] == down:
             return
         self._pressed[key] = down
-        writer = self._writers.get("deck")
-        if writer is None:
+        if self._deck is None:
             return  # nobody to tell
         head = b"\x01\x00" + struct.pack("<H", self.model.keys)
-        writer.write(Frame(_pad(head + bytes(self._pressed)), flags=VERBATIM).encode())
+        self._deck.write(Frame(_pad(head + bytes(self._pressed)), flags=VERBATIM).encode())
 
     # ---- connections
 
     async def serve(self, door: str, reader: asyncio.StreamReader, writer: asyncio.StreamWriter) -> None:
         log.info("%s connection opened", door)
-        previous = self._writers.get(door)
-        self._writers[door] = writer
-        if previous is not None:
-            previous.close()
-        if door == "deck":
+        if door == "dock":
+            self._docks.add(writer)
+        else:
+            previous, self._deck = self._deck, writer
+            if previous is not None:
+                previous.close()
             self._partial.clear()
             self._pressed[:] = bytes(self.model.keys)
             self.on_app(True)
@@ -136,11 +139,11 @@ class Dock:
             beat.cancel()
             writer.close()
             log.info("%s connection closed", door)
-            if self._writers.get(door) is writer:
-                del self._writers[door]
-                if door == "deck":
-                    self._pressed[:] = bytes(self.model.keys)
-                    self.on_app(False)
+            self._docks.discard(writer)
+            if self._deck is writer:
+                self._deck = None
+                self._pressed[:] = bytes(self.model.keys)
+                self.on_app(False)
 
     async def _keep_alive(self, writer: asyncio.StreamWriter) -> None:
         while not writer.is_closing():

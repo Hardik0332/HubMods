@@ -9,7 +9,7 @@ import subprocess
 from functools import partial
 from pathlib import Path
 
-from .dock import Dock
+from .dock import DOCK_FIRMWARE, Dock
 from .tunnel import keep_tunnel
 
 log = logging.getLogger("hubmods.relay")
@@ -108,6 +108,7 @@ class Relay:
         process = await asyncio.create_subprocess_exec(
             "wsl.exe", "-d", distro, "--exec", "python3", _wsl_path(SCRIPT),
             windows, str(DOCK_PORT), str(DECK_PORT), str(TUNNEL_PORT),
+            self.dock.dock_serial, DOCK_FIRMWARE[4:].decode("ascii"),
             stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
             creationflags=subprocess.CREATE_NO_WINDOW,
         )  # fmt: skip

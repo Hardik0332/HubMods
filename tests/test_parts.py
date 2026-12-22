@@ -9,7 +9,6 @@ from unittest import mock
 import aiohttp
 
 from hubmods import relay
-from hubmods.engine import Engine
 from hubmods.keeper import DASHCAST, Plan
 from hubmods.models import MODELS
 from hubmods.settings import DEFAULTS, Settings
@@ -40,7 +39,7 @@ class SettingsTest(unittest.TestCase):
             {"layout": "xxl"}, {"layout": ["xl"]}, {"custom": [9, 1]}, {"custom": [0, 1]}, {"custom": [True, 1]},
             {"custom": [1]}, {"gap": "12"}, {"gap": 41}, {"radius": -1}, {"background": "red"},
             {"background": "#00000g"}, {"hub": {"host": "evil.example", "name": ""}}, {"hub": {"host": "10.0.0.5"}},
-            {"show": 1}, {"unknown": 1}, {"gap": 5, "radius": 99}, {"paired": "wsl.local"},
+            {"show": 1}, {"unknown": 1}, {"gap": 5, "radius": 99},
         ):  # fmt: skip
             with self.assertRaises(ValueError, msg=wrong):
                 settings.update(wrong)
@@ -60,42 +59,6 @@ class SettingsTest(unittest.TestCase):
         self.assertRegex(first, r"^ND[A-Z0-9]{12}$")
         self.assertEqual(Settings(self.folder).serial("deck-xl"), first)
         self.assertNotEqual(Settings(self.folder).serial("deck-mk2"), first)
-
-
-class MovedAddressTest(unittest.TestCase):
-    """Stream Deck keeps trying only the address it was given."""
-
-    def setUp(self):
-        folder = tempfile.TemporaryDirectory()
-        self.addCleanup(folder.cleanup)
-        self.folder = Path(folder.name)
-        self.engine = Engine(Settings(self.folder))
-        connected = mock.patch.object(type(self.engine.dock), "app_connected", new_callable=mock.PropertyMock)
-        self.connected = connected.start()
-        self.addCleanup(connected.stop)
-
-    def connect(self, address):
-        self.engine.relay.address = address
-        self.connected.return_value = True
-        self.engine._app_changed(True)
-        self.connected.return_value = False
-        self.engine._app_changed(False)
-
-    def test_remembers_where_the_app_found_the_deck(self):
-        self.assertEqual(self.engine.status()["moved_from"], "")  # never connected: nothing to say
-        self.connect("172.18.71.36")
-        self.assertEqual(Settings(self.folder)["paired"], "172.18.71.36")
-        self.assertEqual(self.engine.status()["moved_from"], "")  # same address: it reconnects by itself
-
-    def test_says_when_the_address_changed(self):
-        self.connect("172.18.71.36")
-        self.engine.relay.address = "172.18.70.50"
-        self.assertEqual(self.engine.status()["moved_from"], "172.18.71.36")
-        self.engine.relay.address = ""
-        self.assertEqual(self.engine.status()["moved_from"], "")  # relay not running: another message
-        self.connect("172.18.70.50")
-        self.assertEqual(self.engine.status()["moved_from"], "")
-        self.assertEqual(Settings(self.folder)["paired"], "172.18.70.50")
 
 
 class RelayTest(unittest.TestCase):

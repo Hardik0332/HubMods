@@ -3,7 +3,7 @@
 HubMods contains code adapted from, or protocol details learned from, these projects. All are under the MIT License, whose text follows the list.
 
 - **hub-spotify-dashboard**, https://github.com/drumslave-git/hub-spotify-dashboard, Copyright (c) 2026 George Tislenko. `web/receiver.js` is adapted from its Cast receiver.
-- **Haukcode.StreamDeck**, https://github.com/HakanL/Haukcode.StreamDeck, Copyright (c) 2026 Hakan Lindestaf. Its recording of a real Network Dock is the source of the replies in `hubmods/dock.py`.
+- **Haukcode.StreamDeck**, https://github.com/HakanL/Haukcode.StreamDeck, Copyright (c) 2026 Hakan Lindestaf. Its recording of a real Network Dock is the source of the replies in `hubmods/dock.py` and the announcement in `relay/mdns.py`.
 - **deck-emulator**, https://github.com/netdude78/deck-emulator, Copyright (c) 2026 David Stoll. Values for the Stream Deck XL.
 - **DeckBridge**, https://github.com/lukasMega/DeckBridge, Copyright (c) 2026 Lukas. Protocol details and the idea of a relay in WSL.
 

@@ -170,6 +170,16 @@ class DockTest(unittest.IsolatedAsyncioTestCase):
         self.dock.set_key(31, True)
         self.assertEqual((await again.receive()).payload[2:36], b"\x20\x00" + bytes(31) + b"\x01")
 
+    async def test_found_by_itself_and_by_address_at_once(self):
+        first, second = await self.connect(0), await self.connect(0)
+        for app in (first, second):
+            await app.receive(keepalives=True)
+            self.assertEqual((await app.ask(0x1C)).payload[94:108], b"ND123456789012")
+        await self.dock.change_model(MODELS["xl"], "NDXL")
+        for app in (first, second):
+            await app.receive()  # empty
+            self.assertEqual((await app.receive()).payload[94:98], b"NDXL")
+
     async def test_reconnect(self):
         first = await self.connect(1)
         await first.receive(keepalives=True)
