@@ -1,0 +1,54 @@
+# Moving HubMods to Rust
+
+Decided by the user on 2026-12-22. The Python version stays the released one until the Rust version passes the same tests and the user has tried it on the real devices.
+
+## What it should bring
+
+Measured on the development PC with 0.3.0, deck showing, window open:
+
+| Part | Python version | Goal |
+|---|---|---|
+| HubMods itself | 158 MB private memory, 0.3 % of one core | under 40 MB |
+| The window (WebView2) | about 240 MB, also while it is hidden in the tray | the same while open, nothing while hidden |
+| Linux (WSL) for the relay | about 410 MB with all that runs in it | the same: Stream Deck refuses a deck at the PC's own address |
+| One picture of a 2560 × 1440 screen, shrunk | 26 ms grab, 0.5 ms compare, 1.4 ms pack | under 10 ms in all |
+| One picture of the extra monitor | 9 ms grab, 0.6 ms compare, 1.3 ms pack | under 5 ms in all |
+
+The Hub needs 12 to 17 ms to draw a picture. That does not change.
+
+## Rules
+
+- The new program lives in `rust/`. Nothing of the Python version is removed before the last step.
+- It keeps `settings.json` and `serials.json` as they are, so that an update loses nothing and Stream Deck still knows the decks.
+- `web/`, `ui/` and `driver/` are used unchanged by both.
+- Every Python test gets a Rust counterpart. The protocol is also checked by running both programs against the same recorded messages.
+
+## Steps
+
+1. **Screen and touch.** Monitors, grabbing with the graphics card (DXGI desktop duplication) with the old way as a fallback, compare, pack, touches. Measure it. **Done on 2026-12-22**, see below.
+2. **Dock.** Framing, models, dock and deck, tunnel. Tested with the same stand-in for the Stream Deck app.
+3. **Page server and stream.** HTTP, WebSocket, allowed screens, sending pictures, settings, clock.
+4. **The Nest Hub.** Finding it, opening the page and keeping it open (Google Cast).
+5. **Relay.** The part inside WSL as one Linux program, so that it needs no Python there either.
+6. **Stream Deck connection.** Links, app keys, profiles.
+7. **Window and tray.** The same pages in WebView2, which is closed when the window is hidden. The extra monitor, start with Windows.
+8. **Installer.** Test in the virtual machine, then on the user's PC. Then the Python version goes.
+
+## Step 1, measured
+
+On the development PC (NVIDIA RTX 4060 Ti), `cargo run --release --example measure`:
+
+| One picture | Python version | Rust |
+|---|---|---|
+| Grab 2560 × 1440, shrunk to 1024 × 576 | 26 ms (22 ms the same way in Rust) | 0.35 ms |
+| Compare with the one before | 0.5 ms | 0.07 ms |
+| Pack all of it, quality 70 | 1.4 ms | 2.8 ms |
+| All together | 28 ms | 3.2 ms |
+| Asking when nothing changed | as long as a grab | 0.002 ms |
+
+- The gain comes from the graphics card, not from Rust itself: the old way takes nearly as long in Rust.
+- Packing is slower, because Pillow brings libjpeg-turbo, whose assembly code is faster than `jpeg-encoder`. It still leaves far more room than the Hub can use.
+- The pictures match those of the old way: they differ by 0.8 of 255 on average, 2.4 on the upright monitor, which is stored turned.
+- **Memory:** the driver of the graphics card takes 65 to 95 MB while a Windows screen is shown, and 30 to 60 MB of that stay afterwards. The deck alone does not need it. To get it all back, the grabbing could run in a process of its own that ends (decide in step 7).
+- Touches from Rust arrive in the right place on both monitors.
+- Not tested yet: the extra monitor, the lock screen, a permission prompt, changing the resolution while grabbing.
