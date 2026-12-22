@@ -9,7 +9,8 @@ use crate::moves::Move;
 use crate::region::TILE;
 
 /// From this quality on, the colours of neighbours are not mixed, so coloured text stays sharp.
-const FULL_COLOUR: u8 = 80;
+/// It takes a display half as long again, and in a video nobody sees it: those come mixed.
+pub const FULL_COLOUR: u8 = 93;
 /// Larger parts are cut into strips, which a display can unpack at the same time.
 const STRIP: u32 = 160_000;
 /// Below this many pixels a thread of its own takes longer than the work.
@@ -132,7 +133,7 @@ mod tests {
         pixels.as_chunks_mut().0.fill([30, 80, 220, 0]); // blue, green, red
         let small = Area { left: 32, top: 64, right: 64, bottom: 96 };
         let shift = Move { area: small, right: -10, down: 300 };
-        let message = pack(&pixels, SIZE, &[shift], &[(small, 92), (Area::whole(SIZE), 50)]);
+        let message = pack(&pixels, SIZE, &[shift], &[(small, FULL_COLOUR), (Area::whole(SIZE), 50)]);
         assert_eq!([3, 5, 7, 9, 11, 13].map(|at| number(&message[at..at + 2])), [32, 64, 32, 32, 22, 364]);
         // The large one in strips of whole tiles.
         assert_eq!(message[..3], [5, 1, 5]);

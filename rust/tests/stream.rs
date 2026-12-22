@@ -350,7 +350,9 @@ fn a_slow_display_gets_lighter_pictures() {
         sleep(Duration::from_millis(100)); // it needs so long
         setup.drawn();
     }
-    assert!(sizes[18] < sizes[4] && sizes[19] < sizes[5], "{sizes:?}"); // the first ones are still finding their pace
+    // The first ones are still finding their pace.
+    let largest = |sizes: &[usize]| sizes.iter().copied().max().unwrap();
+    assert!(largest(&sizes[12..]) < largest(&sizes[4..8]), "{sizes:?}");
 }
 
 #[test]

@@ -160,7 +160,8 @@ On the Hub a large picture took 23 to 38 ms, mostly while something was scrolled
 - Scrolling: rows are compared in strips of 64 pixels, four rows together. What stands still, such as a fixed header or a window on top, is left out, in up to 12 boxes.
 - Dragging: Windows says where the window in front was in the last 0.4 seconds. Pictures lag a little behind, so all pairs of places are tried on samples.
 - A move is used only if it saves at least 30 %. It need not be exact, because the rest is compared again. Only up and down, and only for screens that are not shrunk in the case of dragging.
-- Large changes never get complete colours any more (quality 79 at most), and get lighter from 55 ms there and back.
+- Large changes never get complete colours any more. In 0.6.0 their quality was 79 at most, and the user found "Best quality" blurred: with a video everything changes all the time, so nothing ever turns sharp. Since 0.6.1 the choice in the window decides (`Moving` in `stream.rs`): best quality 92, never below 84; balanced 84 to 62; fastest 68 to 40. They get lighter from 90, 60 and 40 ms there and back.
+- On the Nest Hub with 0.6.0 and such a video: 42 pictures a second, 33 to 39 ms there and back, 16 KB each.
 - Test with a stand-in that draws all it gets: after 90 random steps of scrolling, dragging and typing its picture is the same as the screen, less than 2 of 255 apart on average.
 - In a desktop browser with a painted page that scrolls all the time: 58 pictures a second, 16 KB each, all with moves.
 - The log says how many pictures had a move. **TEST on the Nest Hub.**

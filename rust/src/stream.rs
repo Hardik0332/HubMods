@@ -27,30 +27,23 @@ use windows::Win32::Media::{timeBeginPeriod, timeEndPeriod};
 use crate::display::{self, Monitor, Size, choose, fit};
 use crate::grab::{Grab, Grabber};
 use crate::moves::{self, Move};
-use crate::picture::{Area, pack};
+use crate::picture::{Area, FULL_COLOUR, pack};
 use crate::region::Region;
 use crate::settings::DisplayChoice;
 use crate::touch::{FINGERS, Kind, Touch};
 
 const UNDER_WAY: usize = 2;
-const SHARP: u8 = 93;
+const SHARP: u8 = FULL_COLOUR;
 /// A change of this share of the screen is small enough to be sent sharp at once.
 const SMALL: f32 = 0.12;
 /// So much of the screen turns sharp with one picture: when nothing else is to be sent, and
 /// along with something else. More would hold up what comes next.
 const SHARPEN: f32 = 0.3;
 const SHARPEN_ALONG: f32 = 0.1;
-/// If a display needs longer for a large picture, the next ones get lighter, and heavier again
-/// if it is quicker than the second.
-const TOO_SLOW: Duration = Duration::from_millis(55);
-const QUICK_ENOUGH: Duration = Duration::from_millis(35);
-/// Large pictures never get complete colours, which take a display half as long again.
-const HEAVIEST: u8 = 79;
 /// A move has to save so much of what would be sent otherwise.
 const WORTH_MOVING: f32 = 0.7;
 /// So long the places of a dragged window count. Pictures are a little behind Windows.
 const LATELY: Duration = Duration::from_millis(400);
-const LIGHTEST: f32 = 40.0;
 /// Displays show 60 pictures a second. More would only keep them busy.
 const CLOSEST: Duration = Duration::from_millis(15);
 /// How often the log hears how it goes.
@@ -59,6 +52,28 @@ const LARGEST: Size = (1920, 1200);
 const NO_ROOM: Size = (1024, 600);
 /// Stands for the extra monitor in the settings, because Windows' name for it changes.
 pub const EXTRA: &str = "virtual";
+
+/// How large changes are sent, such as a video. They never rest, so this is all one sees of them.
+#[derive(Clone, Copy, Debug, PartialEq)]
+struct Moving {
+    /// The quality to begin with, and the one it never falls below.
+    best: f32,
+    least: f32,
+    /// If a display needs longer for one picture there and back, the next ones get lighter.
+    slow: Duration,
+}
+
+impl Moving {
+    /// What the choices in the window stand for: 85 is the best quality, 50 the fastest.
+    fn of(choice: u8) -> Self {
+        let (best, least, slow) = match choice {
+            85.. => (92.0, 84.0, 90),
+            60..85 => (84.0, 62.0, 60),
+            _ => (68.0, 40.0, 40),
+        };
+        Self { best, least, slow: Duration::from_millis(slow) }
+    }
+}
 
 /// How often things happen. The tests are in a hurry.
 #[derive(Clone, Copy)]
@@ -355,7 +370,7 @@ impl ScreenStream {
                 under_way: VecDeque::new(),
                 last_sent: None,
                 trip: Duration::ZERO,
-                quality: state.choice.quality.into(),
+                quality: Moving::of(state.choice.quality).best,
                 next_at: None,
                 report: (Instant::now(), 0, 0, Duration::ZERO, 0),
                 fingers: BTreeMap::new(),
@@ -377,9 +392,9 @@ impl ScreenStream {
 
     pub fn drawn(&self, viewer: u64) {
         self.tell(|state| {
-            let most = f32::from(state.choice.quality);
+            let moving = Moving::of(state.choice.quality);
             if let Some(viewer) = state.viewer(viewer) {
-                viewer.arrived(Instant::now(), most);
+                viewer.arrived(Instant::now(), moving);
             }
         });
     }
@@ -405,16 +420,16 @@ fn about(size: Size) -> Message {
 
 impl Viewer {
     /// A picture has been drawn.
-    fn arrived(&mut self, now: Instant, most: f32) {
+    fn arrived(&mut self, now: Instant, moving: Moving) {
         let Some((sent, large)) = self.under_way.pop_front() else { return };
         let trip = now - sent;
         self.trip = if self.trip.is_zero() { trip } else { (self.trip * 3 + trip) / 4 };
-        if large && trip > TOO_SLOW {
-            self.quality = (self.quality * 0.93).max(LIGHTEST.min(most));
-        } else if large && trip < QUICK_ENOUGH {
-            self.quality += 1.5;
+        if large && trip > moving.slow {
+            self.quality *= 0.95;
+        } else if large && trip < moving.slow * 2 / 3 {
+            self.quality += 1.0;
         }
-        self.quality = self.quality.min(most);
+        self.quality = self.quality.clamp(moving.least, moving.best); // the choice may be new
         self.report.1 += 1;
         self.report.3 += trip;
         let (since, pictures, bytes, trips, moves) = self.report;
@@ -543,7 +558,7 @@ impl Seen {
         } else {
             self.rough.remove(&changed);
         }
-        let quality = if large { quality.min(HEAVIEST) } else { SHARP };
+        let quality = if large { quality } else { SHARP };
         let along = if changed.is_empty() { SHARPEN } else { SHARPEN_ALONG };
         let sharp = self.rough.take(along, rests);
         if self.version != source.version {
@@ -904,5 +919,56 @@ impl<W: Windows, E: Extra> Worker<W, E> {
 fn say(result: Result<(), String>) {
     if let Err(error) = result {
         warn!("the extra monitor: {error}");
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn viewer(choice: u8) -> Viewer {
+        let (now, moving) = (Instant::now(), Moving::of(choice));
+        Viewer {
+            number: 1,
+            out: tokio::sync::mpsc::unbounded_channel().0,
+            preview: false,
+            room: NO_ROOM,
+            under_way: VecDeque::new(),
+            last_sent: None,
+            trip: Duration::ZERO,
+            quality: moving.best,
+            next_at: None,
+            report: (now, 0, 0, Duration::ZERO, 0),
+            fingers: BTreeMap::new(),
+        }
+    }
+
+    /// The quality of large pictures after many that took so long.
+    fn after(viewer: &mut Viewer, choice: u8, trip: u64) -> f32 {
+        let start = Instant::now();
+        for _ in 0..60 {
+            viewer.under_way.push_back((start, true));
+            viewer.arrived(start + Duration::from_millis(trip), Moving::of(choice));
+        }
+        viewer.quality
+    }
+
+    #[test]
+    fn the_choice_decides_between_quality_and_speed() {
+        // As fast as the Nest Hub is with a video: all stay at their best.
+        for (choice, best) in [(85, 92.0), (70, 84.0)] {
+            assert_eq!(after(&mut viewer(choice), choice, 35), best);
+        }
+        // A slower display: only the best quality does not give in.
+        assert_eq!([85, 70, 50].map(|choice| after(&mut viewer(choice), choice, 80)), [92.0, 62.0, 40.0]);
+        assert_eq!(after(&mut viewer(85), 85, 300), 84.0);
+        // It recovers, and follows a new choice.
+        let mut one = viewer(50);
+        assert_eq!([after(&mut one, 50, 200), after(&mut one, 50, 20), after(&mut one, 85, 20)], [40.0, 68.0, 92.0]);
+    }
+
+    #[test]
+    fn large_changes_are_never_in_full_colour_and_sharp_ones_always() {
+        assert!(Moving::of(100).best < f32::from(FULL_COLOUR) && SHARP == FULL_COLOUR);
     }
 }
