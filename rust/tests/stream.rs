@@ -535,9 +535,31 @@ struct Display {
     pixels: Vec<u8>, // three bytes for each
     moves: usize,
     bytes: usize,
+    /// Whether it can play video, whether it does, how often one began, and its pieces.
+    films: (bool, bool, usize, usize),
 }
 
 impl Display {
+    /// Plays video as the page does. Returns what it answers.
+    fn video(&mut self, message: &Message) -> Option<&'static str> {
+        let (_, plays, begun, pieces) = &mut self.films;
+        if let Message::Text(text) = message {
+            let text: Value = serde_json::from_str(text).unwrap();
+            if text["t"] != "video" {
+                return None;
+            }
+            *plays = false;
+            if text["kind"].is_null() {
+                return Some("over");
+            }
+            assert_eq!([&text["x"], &text["y"], &text["w"], &text["h"]], [448, 320, 320, 224]);
+            (*begun, *pieces) = (*begun + 1, 0);
+            return None;
+        }
+        *pieces += 1;
+        Some(if *pieces == 12 { "plays" } else { "taken" })
+    }
+
     fn draw(&mut self, message: &[u8]) {
         let number = |at: usize| usize::from(u16::from_le_bytes([message[at], message[at + 1]]));
         let (moves, parts, line) = (usize::from(message[1]), usize::from(message[2]), self.size.0 as usize * 3);
@@ -579,10 +601,13 @@ struct Desk {
     scrolled: u32,
     window: Place,
     typed: u32,
+    /// A video in the corner: its picture.
+    film: Option<u32>,
 }
 
 const DESK: Size = (800, 600);
 const WINDOW: (i32, i32) = (320, 240);
+const FILM: [u32; 4] = [448, 320, 768, 544];
 
 impl Desk {
     fn new() -> Self {
@@ -591,7 +616,13 @@ impl Desk {
             number = number.wrapping_mul(1_103_515_245).wrapping_add(12345);
             (number >> 16) as u8
         };
-        Self { page: (0..400 * 2000).map(|_| random()).collect(), scrolled: 500, window: (300, 200), typed: 0 }
+        Self {
+            page: (0..400 * 2000).map(|_| random()).collect(),
+            scrolled: 500,
+            window: (300, 200),
+            typed: 0,
+            film: None,
+        }
     }
 
     fn paint(&self) -> Vec<u8> {
@@ -603,7 +634,10 @@ impl Desk {
         for y in 0..DESK.1 {
             for x in 0..DESK.0 {
                 let (in_x, in_y) = (x as i32 - self.window.0, y as i32 - self.window.1);
-                let value = if (0..WINDOW.0).contains(&in_x) && (0..WINDOW.1).contains(&in_y) {
+                let in_film = (FILM[0]..FILM[2]).contains(&x) && (FILM[1]..FILM[3]).contains(&y);
+                let value = if let Some(film) = self.film.filter(|_| in_film) {
+                    ((x * (4 + film % 5) / 4 + y) % 400).abs_diff(200) as u8 // not just moved
+                } else if (0..WINDOW.0).contains(&in_x) && (0..WINDOW.1).contains(&in_y) {
                     if ink(in_x as u32, in_y as u32, 999) { 200 } else { 40 }
                 } else if x < 120 {
                     if (40..60).contains(&y) && x < 20 + self.typed * 6 { 220 } else { 90 }
@@ -625,22 +659,41 @@ impl Desk {
 }
 
 /// Lets a desk change, and returns the display after it has come to rest.
-fn play(steps: usize, mut act: impl FnMut(&mut Desk, usize)) -> Display {
+fn play(steps: usize, act: impl FnMut(&mut Desk, usize)) -> Display {
+    play_on(false, steps, act)
+}
+
+fn play_on(can_film: bool, steps: usize, mut act: impl FnMut(&mut Desk, usize)) -> Display {
     let mut desk = Desk::new();
     let mut setup = Setup::new("B", |world| world.picture = Some(desk.paint()));
     setup.stream.turn(true);
-    let mut display = Display { size: DESK, pixels: vec![0; (DESK.0 * DESK.1 * 3) as usize], moves: 0, bytes: 0 };
+    let mut display = Display {
+        size: DESK,
+        pixels: vec![0; (DESK.0 * DESK.1 * 3) as usize],
+        moves: 0,
+        bytes: 0,
+        films: (false, false, 0, 0),
+    };
+    display.films.0 = can_film;
+    if can_film {
+        setup.stream.video(setup.viewer, "can");
+    }
     let mut drawn = 0;
     let mut draw = |setup: &mut Setup, display: &mut Display| {
-        let all = setup.all().iter().filter_map(|each| match each {
-            Message::Binary(bytes) => Some(bytes.clone()),
-            _ => None,
-        });
-        let new: Vec<_> = all.skip(drawn).collect();
+        let new = setup.all()[drawn..].to_vec();
+        drawn += new.len();
         for message in new {
-            display.draw(&message);
-            drawn += 1;
-            setup.drawn();
+            if let Message::Binary(bytes) = &message
+                && bytes[0] == 5
+            {
+                display.draw(bytes);
+                setup.drawn();
+            } else if let Some(answer) = display.video(&message) {
+                assert!(display.films.0);
+                setup.stream.video(setup.viewer, "taken");
+                setup.stream.video(setup.viewer, answer);
+                display.films.1 |= answer == "plays";
+            }
         }
     };
     let rest = |setup: &mut Setup, display: &mut Display, draw: &mut dyn FnMut(&mut Setup, &mut Display)| {
@@ -693,4 +746,49 @@ fn whatever_happens_the_picture_ends_right() {
         _ => {}
     });
     assert!(display.moves > 5, "{} moves", display.moves);
+}
+
+// ---- video
+
+#[test]
+fn a_video_is_filmed_and_a_sharp_picture_replaces_it() {
+    let film = |desk: &mut Desk, step: usize| {
+        desk.film = Some(step as u32);
+        desk.typed = step as u32 / 8 % 16; // the rest goes on
+    };
+    let (filmed, pictures) = (play_on(true, 130, film), play_on(false, 130, film));
+    assert_eq!((filmed.films.2, pictures.films.2), (1, 0));
+    assert!(filmed.films.3 > 20, "{} pieces", filmed.films.3);
+    assert!(filmed.bytes * 3 < pictures.bytes * 2, "{} and {} bytes", filmed.bytes, pictures.bytes);
+}
+
+#[test]
+fn a_display_that_cannot_play_a_video_gets_pictures() {
+    let mut setup = Setup::new("B", |_| {});
+    setup.stream.video(setup.viewer, "can");
+    setup.stream.turn(true);
+    let mut desk = Desk::new();
+    let mut paint = |setup: &mut Setup, step: u32| {
+        desk.film = Some(step);
+        setup.world.get().picture = Some(desk.paint());
+        sleep(Duration::from_millis(10));
+        setup.drawn();
+    };
+    let is_film = |each: &Message| matches!(each, Message::Binary(bytes) if bytes[0] == 6);
+    let mut step = 0;
+    setup.until("the video", |setup| {
+        step += 1;
+        paint(setup, step);
+        setup.all().iter().any(is_film)
+    });
+    setup.stream.video(setup.viewer, "cannot");
+    let off = |setup: &mut Setup| setup.sizes().iter().filter(|each| **each == json!({"t": "video"})).count();
+    setup.until("its end", |setup| off(setup) == 1);
+    let films = setup.all().iter().filter(|each| is_film(each)).count();
+    setup.stream.video(setup.viewer, "over");
+    for _ in 0..100 {
+        step += 1;
+        paint(&mut setup, step);
+    }
+    assert_eq!(setup.all().iter().filter(|each| is_film(each)).count(), films); // never again
 }

@@ -166,3 +166,16 @@ On the Hub a large picture took 23 to 38 ms, mostly while something was scrolled
 - In a desktop browser with a painted page that scrolls all the time: 58 pictures a second, 16 KB each, all with moves.
 - The log says how many pictures had a move. **TEST on the Nest Hub.**
 
+### Real video, since 0.7.0
+
+What never rests is sent as H.264 instead of pictures, but only that part of the screen.
+
+- `film.rs` finds it: tiles that keep changing (not by just moving), whose box is at least 128 x 96, half full, and the same for 0.7 s. It is over when it has been still for 0.5 s, or became another box. Then a picture of that part is sent, which turns sharp like all others, and after it the word that the video is over.
+- `video.rs` makes it with Windows' own encoder (Media Foundation, in software, no waiting pictures). Its functions are looked up while running, because Windows N does not have them; there, all stays pictures.
+- `mp4.rs` wraps each picture as a piece of an MP4 file without an end. It adds to the encoder's settings that no picture comes out of order. Without that note, players may hold some back.
+- The page plays it with Media Source Extensions in a `<video>` over the canvas. WebCodecs would be simpler, but browsers only have it on secure pages, and ours is http.
+- The page measures how long each picture takes from its arrival until it is seen. Pictures go on until 12 were seen and the last ones took less than 180 ms. If the video does not start within 4 s, or gets later than that, the page says "cannot" and gets pictures from then on, until it is loaded again.
+- Until then the video is shown at 1 % and not at 0: at 0, Chrome draws it about once a second, and the measurement fails.
+- The preview in the window never gets video.
+
+Measured in Chrome on the development PC with `examples/page.rs film` (640 x 352, 30 pictures a second): 17 ms from arrival to the eye, 0.2 MB a second instead of 1.6.

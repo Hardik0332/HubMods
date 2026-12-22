@@ -7,6 +7,7 @@
 //! What only moved is moved by the display itself: a page that is scrolled, a window that is
 //! dragged. Small changes, such as typing, are sent sharp. Large ones are sent lighter, so that
 //! they arrive sooner, and each part of the screen is sent once more, but sharp, when it rests.
+//! What never rests, such as a video, is sent as one (film.rs), if the page can play it.
 //!
 //! If the extra monitor is chosen, it is part of the desktop only while a display shows it, so
 //! that no window gets lost on it.
@@ -25,6 +26,7 @@ use tokio::sync::mpsc::UnboundedSender;
 use windows::Win32::Media::{timeBeginPeriod, timeEndPeriod};
 
 use crate::display::{self, Monitor, Size, choose, fit};
+use crate::film::{Film, News, PAUSED, Watch};
 use crate::grab::{Grab, Grabber};
 use crate::moves::{self, Move};
 use crate::picture::{Area, FULL_COLOUR, pack};
@@ -61,17 +63,19 @@ struct Moving {
     least: f32,
     /// If a display needs longer for one picture there and back, the next ones get lighter.
     slow: Duration,
+    /// Of real video, from 0 to 100.
+    film: u32,
 }
 
 impl Moving {
     /// What the choices in the window stand for: 85 is the best quality, 50 the fastest.
     fn of(choice: u8) -> Self {
-        let (best, least, slow) = match choice {
-            85.. => (92.0, 84.0, 90),
-            60..85 => (84.0, 62.0, 60),
-            _ => (68.0, 40.0, 40),
+        let (best, least, slow, film) = match choice {
+            85.. => (92.0, 84.0, 90, 80),
+            60..85 => (84.0, 62.0, 60, 70),
+            _ => (68.0, 40.0, 40, 55),
         };
-        Self { best, least, slow: Duration::from_millis(slow) }
+        Self { best, least, slow: Duration::from_millis(slow), film }
     }
 }
 
@@ -250,6 +254,8 @@ struct Viewer {
     next_at: Option<Instant>,
     /// Since when, then pictures, bytes, all trips and pictures with a move since the last report.
     report: (Instant, u32, usize, Duration, u32),
+    /// What the page said about video.
+    news: News,
     /// Its own number for a finger, and the one Windows knows.
     fingers: BTreeMap<i64, u32>,
 }
@@ -373,6 +379,7 @@ impl ScreenStream {
                 quality: Moving::of(state.choice.quality).best,
                 next_at: None,
                 report: (Instant::now(), 0, 0, Duration::ZERO, 0),
+                news: News::default(),
                 fingers: BTreeMap::new(),
             });
             state.rearrange = true;
@@ -395,6 +402,22 @@ impl ScreenStream {
             let moving = Moving::of(state.choice.quality);
             if let Some(viewer) = state.viewer(viewer) {
                 viewer.arrived(Instant::now(), moving);
+            }
+        });
+    }
+
+    /// What a page says about video: "can" and "plays" when it does, "taken" for each piece, "over"
+    /// when it has put a video away, and "cannot" if it is no good there.
+    pub fn video(&self, viewer: u64, word: &str) {
+        self.tell(|state| {
+            let Some(viewer) = state.viewer(viewer) else { return };
+            match word {
+                "can" => viewer.news.can = true,
+                "plays" if !viewer.news.leaves => viewer.news.plays = true,
+                "taken" if !viewer.news.leaves => viewer.news.taken += 1,
+                "over" => viewer.news = News { can: viewer.news.can, ..News::default() },
+                "cannot" => viewer.news = News::default(),
+                _ => {}
             }
         });
     }
@@ -521,6 +544,16 @@ struct Seen {
     version: u64,
     /// Sent, but not yet sharp.
     rough: Region,
+    /// When it last got something of the screen.
+    at: Instant,
+    watch: Watch,
+    film: Option<Film>,
+    /// The page has to be told that a video is over, after the pictures that replace it.
+    ends: bool,
+    /// Where a video was. The page needs a picture of all of it.
+    uncovered: Option<Area>,
+    /// The picture that was filmed last.
+    filmed: u64,
 }
 
 struct Frame {
@@ -532,12 +565,26 @@ struct Frame {
 
 impl Seen {
     fn new(size: Size) -> Self {
-        Self { pixels: Vec::new(), version: 0, rough: Region::none(size) }
+        let (at, watch) = (Instant::now(), Watch::new(size));
+        Self {
+            pixels: Vec::new(),
+            version: 0,
+            rough: Region::none(size),
+            at,
+            watch,
+            film: None,
+            ends: false,
+            uncovered: None,
+            filmed: 0,
+        }
     }
 
     /// What it needs to show the screen as it is now. `rests` knows the tiles that do not move.
-    fn next(&mut self, source: &Source, quality: u8, rests: impl Fn(usize) -> bool) -> Frame {
+    /// `plays` is whether the page plays the video, so that this part needs no pictures.
+    fn next(&mut self, source: &Source, quality: u8, plays: bool, rests: impl Fn(usize) -> bool) -> Frame {
         let (size, mut moves) = (source.size, Vec::new());
+        let hidden = self.film.as_ref().filter(|_| plays).map(|film| film.area);
+        let covered = hidden.map(|area| Region::of(size, area));
         let mut changed = if self.pixels.is_empty() {
             Region::whole(size)
         } else if self.version == source.version {
@@ -545,12 +592,27 @@ impl Seen {
         } else {
             Region::difference(&self.pixels, &source.pixels, size)
         };
+        if let Some(covered) = &covered {
+            changed.remove(covered);
+            self.rough.remove(covered);
+        }
         if changed.share() > SMALL / 2.0
             && !self.pixels.is_empty()
-            && let Some((ways, left)) = self.find_moves(source, &changed)
+            && let Some((ways, left)) = self.find_moves(source, &changed, hidden)
         {
             ways.iter().for_each(|way| self.rough.follow(way));
             (moves, changed) = (ways, left);
+        }
+        if self.version != source.version {
+            // Of what is filmed, any change counts. Of the rest, only what did not just move.
+            let filmed = self.film.as_ref().map(|film| Region::of(size, film.area));
+            self.watch.see(|tile| match &filmed {
+                Some(filmed) if filmed.has(tile) => source.last_moves[tile] > self.at,
+                _ => changed.has(tile),
+            });
+        }
+        if let Some(area) = self.uncovered.take() {
+            changed.add(&Region::of(size, area));
         }
         let large = changed.share() > SMALL;
         if large {
@@ -562,24 +624,77 @@ impl Seen {
         let along = if changed.is_empty() { SHARPEN } else { SHARPEN_ALONG };
         let sharp = self.rough.take(along, rests);
         if self.version != source.version {
+            // Under the video the page still has what was there before.
+            let kept = hidden.filter(|_| !self.pixels.is_empty()).map(|area| (area, part_of(&self.pixels, size, area)));
             self.pixels.clear();
             self.pixels.extend_from_slice(&source.pixels);
+            if let Some((area, kept)) = kept {
+                put_part(&mut self.pixels, size, area, &kept);
+            }
             self.version = source.version;
         }
         let parts = |region: Region, quality| region.areas().into_iter().map(move |area| (area, quality));
         Frame { moves, parts: parts(changed, quality).chain(parts(sharp, SHARP)).collect(), large }
     }
 
+    fn stop(&mut self, size: Size) {
+        self.uncovered = self.film.take().map(|film| film.area);
+        (self.ends, self.watch) = (true, Watch::new(size));
+    }
+
+    /// Begins to film, goes on or stops. Returns the messages for the page. An error if this PC
+    /// cannot make video.
+    fn film(&mut self, source: &Source, news: News, moving: Moving, now: Instant) -> Result<Vec<Message>, ()> {
+        if let Some(film) = &self.film {
+            let paused = || Region::of(source.size, film.area).numbers().all(|tile| source.rests(tile, now, PAUSED));
+            if !news.can || self.watch.is_over(film.area, now) || paused() {
+                self.stop(source.size);
+            }
+        }
+        if !news.can || self.filmed == source.version {
+            return Ok(vec![]);
+        }
+        if self.film.is_none()
+            && !self.ends
+            && !news.leaves
+            && !self.pixels.is_empty()
+            && let Some(area) = self.watch.video(now)
+        {
+            self.film = Some(Film::new(area, moving.film).ok_or(())?);
+            info!("filming {} x {} at {}, {}", area.right - area.left, area.bottom - area.top, area.left, area.top);
+        }
+        let Some(film) = self.film.as_mut().filter(|film| film.is_ready(now, news.taken)) else { return Ok(vec![]) };
+        let Some(pieces) = film.next(&source.pixels, source.size.0, now) else {
+            self.stop(source.size);
+            return Err(());
+        };
+        self.filmed = source.version;
+        let area = film.area;
+        let show = |piece: crate::film::Piece| {
+            let begins = piece.begins.map(|name| {
+                let (width, height) = (area.right - area.left, area.bottom - area.top);
+                let place = json!({"t": "video", "x": area.left, "y": area.top, "w": width, "h": height, "kind": name});
+                Message::text(place.to_string())
+            });
+            let data = [&[6, 0, 0, 0][..], &piece.time.to_le_bytes(), &piece.data].concat();
+            begins.into_iter().chain([Message::binary(data)])
+        };
+        Ok(pieces.into_iter().flat_map(show).collect())
+    }
+
     /// Parts that only moved, and what is still different after that, if it saves enough.
-    fn find_moves(&self, source: &Source, changed: &Region) -> Option<(Vec<Move>, Region)> {
+    /// Nothing goes in or out of `hidden`, which the page does not keep up to date.
+    fn find_moves(&self, source: &Source, changed: &Region, hidden: Option<Area>) -> Option<(Vec<Move>, Region)> {
         let (old, new, size) = (&self.pixels, &source.pixels, source.size);
         let try_it = |ways: Vec<Move>| {
-            if ways.is_empty() {
+            let hides = |area: Area| hidden.is_some_and(|hidden| area.within(hidden).is_some());
+            if ways.is_empty() || ways.iter().any(|way| hides(way.area) || hides(way.target())) {
                 return None;
             }
             let mut moved = old.clone();
             ways.iter().for_each(|way| way.apply(&mut moved, size));
-            let left = Region::difference(&moved, new, size);
+            let mut left = Region::difference(&moved, new, size);
+            hidden.iter().for_each(|hidden| left.remove(&Region::of(size, *hidden)));
             (left.share() < changed.share() * WORTH_MOVING).then_some((ways, left))
         };
         let places: Vec<[i32; 4]> = source.places.iter().map(|(_, place)| *place).collect();
@@ -588,6 +703,20 @@ impl Seen {
             let around = changed.areas().into_iter().reduce(Area::join)?;
             try_it(moves::scrolled(old, new, size, around))
         })
+    }
+}
+
+/// Takes a part out of a picture.
+fn part_of(pixels: &[u8], (width, _): Size, area: Area) -> Vec<u8> {
+    let row = |row: u32| ((row * width + area.left) * 4) as usize..((row * width + area.right) * 4) as usize;
+    (area.top..area.bottom).flat_map(|each| pixels[row(each)].iter().copied()).collect()
+}
+
+/// Puts it back.
+fn put_part(pixels: &mut [u8], (width, _): Size, area: Area, part: &[u8]) {
+    let length = ((area.right - area.left) * 4) as usize;
+    for (row, part) in (area.top..).zip(part.chunks_exact(length)) {
+        pixels[((row * width + area.left) * 4) as usize..][..length].copy_from_slice(part);
     }
 }
 
@@ -856,32 +985,68 @@ impl<W: Windows, E: Extra> Worker<W, E> {
 
     /// Gives every page that is ready what it needs. `mirrored` is whether the preview shows itself.
     fn send(&mut self, source: &Source, now: Instant, mirrored: bool) {
-        let ready: Vec<_> = {
+        struct Page {
+            number: u64,
+            quality: u8,
+            slow: bool,
+            /// Whether it can take another picture.
+            ready: bool,
+            news: News,
+            out: UnboundedSender<Message>,
+        }
+        let (pages, moving): (Vec<_>, _) = {
             let state = self.stream.state();
             self.seen.retain(|number, _| state.viewers.iter().any(|viewer| viewer.number == *number));
-            let slow = |viewer: &Viewer| mirrored && viewer.preview;
-            let ready = state.viewers.iter().filter(|viewer| {
-                viewer.is_ready(now) && !(slow(viewer) && viewer.next_at.is_some_and(|next| now < next))
-            });
-            ready
-                .map(|viewer| (viewer.number, viewer.quality.round() as u8, slow(viewer), viewer.out.clone()))
-                .collect()
+            let page = |viewer: &Viewer| {
+                let slow = mirrored && viewer.preview;
+                let waits = slow && viewer.next_at.is_some_and(|next| now < next);
+                Page {
+                    number: viewer.number,
+                    quality: viewer.quality.round() as u8,
+                    slow,
+                    ready: viewer.is_ready(now) && !waits,
+                    news: viewer.news,
+                    out: viewer.out.clone(),
+                }
+            };
+            (state.viewers.iter().map(page).collect(), Moving::of(state.choice.quality))
         };
-        for (number, quality, slow, out) in ready {
-            let seen = self.seen.entry(number).or_insert_with(|| Seen::new(source.size));
-            let frame = seen.next(source, quality, |tile| !slow && source.rests(tile, now, self.pace.rest));
-            if frame.moves.is_empty() && frame.parts.is_empty() {
+        for page in pages {
+            let seen = self.seen.entry(page.number).or_insert_with(|| {
+                // What it said until now was about the video of another screen.
+                let ends = page.news.plays || page.news.taken > 0;
+                Seen { ends, ..Seen::new(source.size) }
+            });
+            match seen.film(source, page.news, moving, now) {
+                Ok(messages) => messages.into_iter().for_each(|message| _ = page.out.send(message)),
+                Err(()) => {
+                    self.stream.state().viewer(page.number).into_iter().for_each(|viewer| viewer.news.can = false)
+                }
+            }
+            if !page.ready {
                 continue;
             }
-            let message = pack(&source.pixels, source.size, &frame.moves, &frame.parts);
-            if let Some(viewer) = self.stream.state().viewer(number) {
-                viewer.under_way.push_back((now, frame.large));
-                viewer.last_sent = Some(now);
-                viewer.next_at = slow.then(|| now + self.pace.preview);
-                viewer.report.2 += message.len();
-                viewer.report.4 += u32::from(!frame.moves.is_empty());
+            let plays = page.news.plays && seen.film.is_some();
+            let frame =
+                seen.next(source, page.quality, plays, |tile| !page.slow && source.rests(tile, now, self.pace.rest));
+            seen.at = now;
+            if !frame.moves.is_empty() || !frame.parts.is_empty() {
+                let message = pack(&source.pixels, source.size, &frame.moves, &frame.parts);
+                if let Some(viewer) = self.stream.state().viewer(page.number) {
+                    viewer.under_way.push_back((now, frame.large));
+                    viewer.last_sent = Some(now);
+                    viewer.next_at = page.slow.then(|| now + self.pace.preview);
+                    viewer.report.2 += message.len();
+                    viewer.report.4 += u32::from(!frame.moves.is_empty());
+                }
+                let _ = page.out.send(Message::binary(message));
             }
-            let _ = out.send(Message::binary(message));
+            if std::mem::take(&mut seen.ends) {
+                if let Some(viewer) = self.stream.state().viewer(page.number) {
+                    viewer.news = News { can: viewer.news.can, leaves: viewer.news.can, ..News::default() };
+                }
+                let _ = page.out.send(Message::text(json!({"t": "video"}).to_string()));
+            }
         }
     }
 
@@ -939,6 +1104,7 @@ mod tests {
             quality: moving.best,
             next_at: None,
             report: (now, 0, 0, Duration::ZERO, 0),
+            news: News::default(),
             fingers: BTreeMap::new(),
         }
     }

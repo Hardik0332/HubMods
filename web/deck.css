@@ -157,6 +157,9 @@ html, body {
   background: #000;
 }
 .display #screen { display: block; }
+/* Not 0 at first: browsers hardly draw what cannot be seen, and its delay is to be measured. */
+.film { position: fixed; object-fit: fill; opacity: 0.01; pointer-events: none; }
+.film.plays { opacity: 1; }
 .display #deck, .display #status, .display #clock { display: none; }
 .display { background: #000 !important; }
 

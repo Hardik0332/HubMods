@@ -259,6 +259,7 @@ function receive(message) {
       break;
     case 'mode': screen_.setMode(message); break;
     case 'screen': screen_.setSize(message); break;
+    case 'video': screen_.setVideo(message); break;
     case 'clock': showClock(message.text); break;
     case 'status': statusLine.textContent = message.app ? '' : 'Waiting for the Stream Deck app'; break;
   }
@@ -273,6 +274,7 @@ function connect() {
     const bytes = new Uint8Array(data);
     if (bytes[0] === 2) return drawStrip(bytes);
     if (bytes[0] === 5) return screen_.draw(data);
+    if (bytes[0] === 6) return screen_.film(data);
     const key = keys.get(bytes[1]);
     if (bytes[0] === 1 && key) setImage(key.image, new Blob([bytes.subarray(2)], { type: 'image/jpeg' }));
   };

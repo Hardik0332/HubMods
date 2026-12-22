@@ -1,4 +1,4 @@
-//! The page server alone, for a look in a browser: page <port> [scroll]
+//! The page server alone, for a look in a browser: page <port> [scroll | film]
 //! With "scroll" all of the painted screen moves, which is the hardest case.
 //! Takes what the dock and the settings would do as JSON lines, and prints what was done on a
 //! page. The Windows screen it shows is painted, so nothing of the real one is seen.
@@ -27,11 +27,41 @@ struct Painting {
     start: Instant,
     last: u32,
     scroll: bool,
+    film: bool,
+}
+
+impl Painting {
+    /// A video in the middle of a page: 30 pictures a second for 8 seconds, then 4 seconds of rest.
+    fn film(&mut self) -> Grab {
+        let now = self.start.elapsed().as_millis() as u32;
+        let picture = (now / 12_000 * 240) + (now % 12_000).min(8_000) / 33;
+        if picture == self.last {
+            return Grab::Same;
+        }
+        self.last = picture;
+        let width = self.size.0;
+        for (at, pixel) in self.pixels.as_chunks_mut::<4>().0.iter_mut().enumerate() {
+            let (x, y) = (at as u32 % width, at as u32 / width);
+            *pixel = if (192..832).contains(&x) && (96..448).contains(&y) {
+                let (x, y) = (x - 192 + picture * 5, y - 96 + picture * 2);
+                let ring = ((x % 160).abs_diff(80).pow(2) + (y % 120).abs_diff(60).pow(2)) / 40;
+                [(ring * 3) as u8, (x / 3 + ring) as u8, (y / 2) as u8 ^ 90, 0]
+            } else {
+                let letter = (x / 3).wrapping_mul(0x9E37_79B1) ^ (y / 2).wrapping_mul(0x85EB_CA6B);
+                let text = y % 22 < 13 && (letter ^ letter >> 15).wrapping_mul(0xC2B2_AE3D) >> 30 > 1;
+                if text { [30, 30, 30, 0] } else { [245, 245, 245, 0] }
+            };
+        }
+        Grab::New
+    }
 }
 
 impl Pictures for Painting {
     /// A box that runs across a dark screen with a grid.
     fn grab(&mut self) -> Grab {
+        if self.film {
+            return self.film();
+        }
         let (width, height) = self.size;
         let left = (self.start.elapsed().as_millis() / 6) as u32 % (width - 120);
         if left == self.last {
@@ -79,6 +109,7 @@ impl Windows for Painted {
             start: Instant::now(),
             last: u32::MAX,
             scroll: std::env::args().any(|word| word == "scroll"),
+            film: std::env::args().any(|word| word == "film"),
         })
     }
     fn finger(&mut self, number: u32, kind: Kind, at: (i32, i32)) {

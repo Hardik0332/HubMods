@@ -439,7 +439,7 @@ impl State {
         let Some(at) = self.pages.iter().position(|page| page.number == number) else { return };
         let whole = |name: &str, low: i64, high: i64| message[name].as_i64().filter(|each| (low..=high).contains(each));
         match message["t"].as_str().unwrap_or("") {
-            kind @ ("drawn" | "room" | "finger") => self.screen_message(at, kind, &message),
+            kind @ ("drawn" | "room" | "finger" | "video") => self.screen_message(at, kind, &message),
             "mode" => match message["to"].as_str() {
                 Some("deck") => self.act(Action::Mode { display: false }),
                 Some("display") if self.button => self.act(Action::Mode { display: true }),
@@ -521,6 +521,7 @@ impl State {
         let number = |name: &str, high: f64| message[name].as_f64().filter(|each| (0.0..=high).contains(each));
         match kind {
             "drawn" => stream.drawn(viewer),
+            "video" => stream.video(viewer, message["k"].as_str().unwrap_or("")),
             "room" => {
                 if let (Some(width), Some(height)) = (number("w", 10_000.0), number("h", 10_000.0))
                     && width >= 1.0

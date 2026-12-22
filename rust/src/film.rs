@@ -1,0 +1,256 @@
+//! Finds the part of the screen that keeps changing, such as a video, and films it for a page.
+//!
+//! A page plays that part with the video hardware of its display. Everything else is still sent
+//! as pictures.
+
+use std::time::{Duration, Instant};
+
+use log::warn;
+
+use crate::display::Size;
+use crate::mp4::{self, CLOCK};
+use crate::picture::Area;
+use crate::region::{Region, TILE};
+use crate::video::Encoder;
+
+/// How fast a tile counts as busy: each picture weighs so much.
+const WEIGHT: f32 = 0.08;
+const BUSY: f32 = 0.35;
+const QUIET: f32 = 0.08;
+/// Videos have at least this size and fill so much of the box around them.
+const SMALLEST: Size = (128, 96);
+const FILLED: f32 = 0.5;
+/// The same part has to be busy for so long.
+const SURE: Duration = Duration::from_millis(700);
+/// If nothing at all changes for so long, it was paused.
+pub const PAUSED: Duration = Duration::from_millis(500);
+/// Pictures under way to the page. More would pile up there.
+const UNDER_WAY: u32 = 5;
+const CLOSEST: Duration = Duration::from_millis(14);
+/// A picture that needs none before it, after so many. The page forgets old ones only up to those.
+const WHOLE_EVERY: u32 = 300;
+
+/// Remembers which tiles keep changing.
+pub struct Watch {
+    size: Size,
+    busy: Vec<f32>,
+    candidate: Option<(Area, Instant)>,
+}
+
+impl Watch {
+    pub fn new(size: Size) -> Self {
+        Self { size, busy: vec![0.0; Region::whole(size).numbers().count()], candidate: None }
+    }
+
+    /// After a new picture: whether each tile changed.
+    pub fn see(&mut self, changed: impl Fn(usize) -> bool) {
+        for (tile, busy) in self.busy.iter_mut().enumerate() {
+            *busy += (f32::from(u8::from(changed(tile))) - *busy) * WEIGHT;
+        }
+    }
+
+    fn place(&self, tile: usize) -> (u32, u32) {
+        let columns = self.size.0.div_ceil(TILE);
+        (tile as u32 % columns, tile as u32 / columns)
+    }
+
+    /// The box around all that is busy, if it is full enough to be a video.
+    fn around(&self) -> Option<Area> {
+        let tiles: Vec<_> =
+            (0..self.busy.len()).filter(|tile| self.busy[*tile] > BUSY).map(|tile| self.place(tile)).collect();
+        let one = |(x, y): (u32, u32)| Area { left: x, top: y, right: x + 1, bottom: y + 1 };
+        let around = tiles.iter().copied().map(one).reduce(Area::join)?;
+        let all = (around.right - around.left) * (around.bottom - around.top);
+        let area = Area {
+            left: around.left * TILE,
+            top: around.top * TILE,
+            right: (around.right * TILE).min(self.size.0) & !1,
+            bottom: (around.bottom * TILE).min(self.size.1) & !1,
+        };
+        let large = area.right - area.left >= SMALLEST.0 && area.bottom - area.top >= SMALLEST.1;
+        (large && tiles.len() as f32 >= all as f32 * FILLED).then_some(area)
+    }
+
+    /// The part to film, once it is certain.
+    pub fn video(&mut self, now: Instant) -> Option<Area> {
+        let area = self.around();
+        match (&mut self.candidate, area) {
+            (Some((last, since)), Some(area)) if near(*last, area) => (now - *since >= SURE).then_some(*last),
+            (candidate, area) => {
+                *candidate = area.map(|area| (area, now));
+                None
+            }
+        }
+    }
+
+    /// Whether a part that is filmed has come to rest, or became another one.
+    pub fn is_over(&mut self, area: Area, now: Instant) -> bool {
+        let inside = |tile: &usize| {
+            let (x, y) = self.place(*tile);
+            (area.left..area.right).contains(&(x * TILE)) && (area.top..area.bottom).contains(&(y * TILE))
+        };
+        let tiles: Vec<usize> = (0..self.busy.len()).filter(inside).collect();
+        let average = tiles.iter().map(|tile| self.busy[*tile]).sum::<f32>() / tiles.len().max(1) as f32;
+        average < QUIET || self.video(now).is_some_and(|other| !near(other, area))
+    }
+}
+
+/// Whether two boxes are the same but for a tile on each side.
+fn near(a: Area, b: Area) -> bool {
+    let close = |a: u32, b: u32| a.abs_diff(b) <= TILE;
+    close(a.left, b.left) && close(a.top, b.top) && close(a.right, b.right) && close(a.bottom, b.bottom)
+}
+
+/// What a page said about its video.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct News {
+    /// It knows how to play this kind.
+    pub can: bool,
+    /// It plays, so pictures of that part are no longer needed.
+    pub plays: bool,
+    /// Pieces it has taken.
+    pub taken: u32,
+    /// It was told that its video is over, and has not answered yet. What it says until then
+    /// belongs to that one.
+    pub leaves: bool,
+}
+
+/// A part of the screen that is being filmed.
+pub struct Film {
+    pub area: Area,
+    encoder: Encoder,
+    number: u32,
+    time: u64,
+    last: Option<Instant>,
+}
+
+/// What to send: how the browser calls it, if this is the start, and a piece of the file.
+pub struct Piece {
+    pub begins: Option<String>,
+    pub time: u32,
+    pub data: Vec<u8>,
+}
+
+impl Film {
+    pub fn new(area: Area, quality: u32) -> Option<Self> {
+        let size = (area.right - area.left, area.bottom - area.top);
+        let encoder = Encoder::new(size, quality).inspect_err(|error| warn!("Windows makes no video: {error}")).ok()?;
+        Some(Self { area, encoder, number: 0, time: 0, last: None })
+    }
+
+    pub fn is_ready(&self, now: Instant, taken: u32) -> bool {
+        self.number < taken + UNDER_WAY && self.last.is_none_or(|last| now - last >= CLOSEST)
+    }
+
+    /// Films a new picture. Nothing if that did not work.
+    pub fn next(&mut self, pixels: &[u8], width: u32, now: Instant) -> Option<Vec<Piece>> {
+        let whole = self.number.is_multiple_of(WHOLE_EVERY);
+        let pictures = self.encoder.encode(pixels, width, self.area, whole);
+        let pictures = pictures.inspect_err(|error| warn!("Windows makes no video: {error}")).ok()?;
+        let mut pieces = Vec::new();
+        for picture in pictures {
+            let mut data = Vec::new();
+            let mut begins = None;
+            if self.number == 0 {
+                let (start, name) = mp4::start(&picture, self.encoder.size())?;
+                (data, begins) = (start, Some(name));
+            }
+            // Each is shown for as long as the one before was. After a pause the video does not
+            // wait: it goes on at once.
+            let took = self.last.map_or(CLOSEST, |last| now - last).clamp(CLOSEST / 2, Duration::from_millis(50));
+            let length = (took.as_secs_f64() * f64::from(CLOCK)) as u32;
+            self.number += 1;
+            data.extend(mp4::piece(&picture, self.number, self.time, length));
+            pieces.push(Piece { begins, time: self.time as u32, data });
+            self.time += u64::from(length);
+        }
+        self.last = Some(now);
+        Some(pieces)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    const SIZE: Size = (1024, 600);
+
+    /// Plays so many pictures, 25 ms apart, in which the tiles of `area` change.
+    fn play(
+        watch: &mut Watch,
+        start: Instant,
+        pictures: std::ops::Range<u64>,
+        area: Option<Area>,
+    ) -> (Instant, Option<Area>) {
+        let mut found = None;
+        let mut now = start;
+        for picture in pictures {
+            now = start + Duration::from_millis(picture * 25);
+            let columns = SIZE.0.div_ceil(TILE) as usize;
+            watch.see(|tile| {
+                let (x, y) = ((tile % columns) as u32 * TILE, (tile / columns) as u32 * TILE);
+                area.is_some_and(|area| x >= area.left && x < area.right && y >= area.top && y < area.bottom)
+            });
+            found = watch.video(now).or(found);
+        }
+        (now, found)
+    }
+
+    #[test]
+    fn finds_a_video_and_its_end() {
+        let area = Area { left: 128, top: 96, right: 768, bottom: 448 };
+        let (mut watch, start) = (Watch::new(SIZE), Instant::now());
+        assert_eq!(play(&mut watch, start, 0..20, Some(area)).1, None); // it may be over soon
+        let (now, found) = play(&mut watch, start, 20..60, Some(area));
+        assert_eq!(found, Some(area));
+        assert!(!watch.is_over(area, now));
+        let (now, _) = play(&mut watch, start, 60..70, None);
+        assert!(!watch.is_over(area, now)); // a short pause
+        let (now, _) = play(&mut watch, start, 70..110, None);
+        assert!(watch.is_over(area, now));
+        // To the edge of the screen, where the last tiles are cut off.
+        let all = Area::whole(SIZE);
+        assert_eq!(play(&mut Watch::new(SIZE), start, 0..80, Some(all)).1, Some(all));
+    }
+
+    #[test]
+    fn small_things_and_far_ones_are_no_video() {
+        let start = Instant::now();
+        let clock = Area { left: 960, top: 0, right: 1024, bottom: 32 };
+        assert_eq!(play(&mut Watch::new(SIZE), start, 0..100, Some(clock)).1, None);
+        let mut watch = Watch::new(SIZE);
+        for picture in 0..100 {
+            watch.see(|tile| !(6..=600).contains(&tile)); // in two corners
+            assert_eq!(watch.video(start + Duration::from_millis(picture * 25)), None);
+        }
+    }
+
+    #[test]
+    fn a_video_that_grows_is_another_one() {
+        let small = Area { left: 128, top: 96, right: 512, bottom: 320 };
+        let (mut watch, start) = (Watch::new(SIZE), Instant::now());
+        play(&mut watch, start, 0..60, Some(small));
+        let (now, _) = play(&mut watch, start, 60..120, Some(Area::whole(SIZE)));
+        assert!(watch.is_over(small, now));
+    }
+
+    #[test]
+    fn films_and_waits_for_the_page() {
+        let area = Area { left: 32, top: 32, right: 352, bottom: 224 };
+        let mut film = Film::new(area, 70).unwrap();
+        let (mut pixels, start) = (vec![80_u8; (SIZE.0 * SIZE.1 * 4) as usize], Instant::now());
+        let mut last = 0;
+        for number in 0..5_u64 {
+            let now = start + Duration::from_millis(number * 20);
+            assert!(film.is_ready(now, 0));
+            pixels[number as usize * 90_000..][..40_000].fill(200);
+            let pieces = film.next(&pixels, SIZE.0, now).unwrap();
+            assert_eq!((pieces.len(), pieces[0].begins.is_some()), (1, number == 0));
+            assert!(number == 0 || pieces[0].time > last);
+            last = pieces[0].time;
+            assert!(!film.is_ready(now + Duration::from_millis(5), 0));
+        }
+        let later = start + Duration::from_secs(1);
+        assert!(!film.is_ready(later, 0) && film.is_ready(later, 1)); // five are under way
+    }
+}

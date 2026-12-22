@@ -74,6 +74,13 @@ impl Region {
             .flat_map(move |row| across.clone().map(move |column| row * columns + column))
     }
 
+    /// The tiles that any part of an area is in.
+    pub fn of(size: Size, area: Area) -> Self {
+        let mut region = Self::none(size);
+        region.touched(area).collect::<Vec<_>>().into_iter().for_each(|tile| region.tiles[tile] = true);
+        region
+    }
+
     /// Follows a part of the picture that moved.
     pub fn follow(&mut self, way: &Move) {
         let (from, to) = (way.area, way.target());
@@ -99,6 +106,10 @@ impl Region {
     /// How much of the picture it is, from 0 to 1.
     pub fn share(&self) -> f32 {
         self.tiles.iter().filter(|tile| **tile).count() as f32 / self.tiles.len().max(1) as f32
+    }
+
+    pub fn has(&self, tile: usize) -> bool {
+        self.tiles[tile]
     }
 
     /// The numbers of its tiles, from the top left.

@@ -21,13 +21,15 @@ const screen_ = (() => {
     back.hidden = viewOnly || !message.button;
     back.textContent = mode === 'display' ? 'Deck' : 'Display';
     counted = { pictures: 0, unpack: 0, bytes: 0, since: 0 };
-    if (mode !== 'display') return;
+    if (mode !== 'display') return endVideo();
     room();
+    if (canPlay) tell('can');
     if (!viewOnly && !described) describe();
     described = true;
   }
 
   function setSize({ w, h }) {
+    endVideo();
     canvas.width = w;
     canvas.height = h;
     pen.imageSmoothingEnabled = false; // moves go by whole pixels
@@ -64,6 +66,128 @@ const screen_ = (() => {
       }
       count(performance.now() - began, data.byteLength);
     }).catch(() => {}).then(() => send({ t: 'drawn' }));
+  }
+
+  // ---- a part of the screen as real video
+
+  // The preview in the window is on the PC itself and needs none.
+  let canPlay = !viewOnly && 'requestVideoFrameCallback' in HTMLVideoElement.prototype
+    && window.MediaSource && MediaSource.isTypeSupported('video/mp4; codecs="avc1.4D4028"');
+  const CLOCK = 90000;
+  const TOO_LATE = 180; // milliseconds from the network to the eye
+  let video = null; // { element, buffer, waiting, arrived, waits, shown, plays, since }
+
+  const tell = (word) => send({ t: 'video', k: word });
+  const middle = (numbers) => [...numbers].sort((a, b) => a - b)[numbers.length >> 1];
+
+  function setVideo(message) {
+    if (!message.kind) {
+      queue = queue.then(() => { endVideo(); tell('over'); }); // after the pictures that replace it
+      return;
+    }
+    endVideo();
+    const element = document.createElement('video');
+    const mine = { element, waiting: [], arrived: new Map(), waits: [], shown: 0, plays: false, since: performance.now(), cleaned: 0 };
+    video = mine;
+    Object.assign(element, { muted: true, playsInline: true, className: 'film' });
+    const box = canvas.getBoundingClientRect();
+    const scale = box.width / canvas.width;
+    Object.assign(element.style, {
+      left: `${box.left + message.x * scale}px`, top: `${box.top + message.y * scale}px`,
+      width: `${message.w * scale}px`, height: `${message.h * scale}px`,
+    });
+    const source = new MediaSource();
+    element.src = URL.createObjectURL(source);
+    element.onerror = () => giveUp(mine, element.error && element.error.message);
+    source.onsourceopen = () => {
+      URL.revokeObjectURL(element.src);
+      mine.buffer = source.addSourceBuffer(message.kind);
+      mine.buffer.onupdateend = () => { if (mine === video) { keepUp(mine); append(mine); } };
+      append(mine);
+      element.play().catch(() => {});
+    };
+    canvas.after(element);
+    element.requestVideoFrameCallback(function seen(now, about) {
+      if (mine !== video) return;
+      judge(mine, about);
+      element.requestVideoFrameCallback(seen);
+    });
+  }
+
+  function film(data) {
+    if (!video) return;
+    const time = new DataView(data).getUint32(4, true);
+    video.arrived.set(time, performance.now());
+    if (video.arrived.size > 90) video.arrived.delete(video.arrived.keys().next().value);
+    video.waiting.push(new Uint8Array(data, 8));
+    append(video);
+    // It does not play at all.
+    if (!video.plays && performance.now() - video.since > 4000) giveUp(video, `after 4 s ${video.shown} pictures, ${middle(video.waits)} ms late`);
+  }
+
+  function append(mine) {
+    if (!mine.buffer || mine.buffer.updating || !mine.waiting.length) return;
+    try {
+      mine.buffer.appendBuffer(mine.waiting.shift());
+      tell('taken');
+    } catch (error) {
+      giveUp(mine, error);
+    }
+  }
+
+  // Stays close to the newest picture, and forgets old ones.
+  function keepUp({ element, buffer }) {
+    const ranges = element.buffered;
+    if (!ranges.length) return;
+    const behind = ranges.end(ranges.length - 1) - element.currentTime;
+    if (behind > 0.4) element.currentTime = ranges.end(ranges.length - 1) - 0.02;
+    element.playbackRate = behind > 0.07 ? 1.1 : 1;
+    if (element.currentTime - video.cleaned > 20) {
+      video.cleaned = element.currentTime;
+      buffer.remove(0, element.currentTime - 12);
+    }
+  }
+
+  // How long each picture took from its arrival until it was seen.
+  function judge(mine, about) {
+    const time = Math.round(about.mediaTime * CLOCK);
+    for (const [each, arrived] of mine.arrived) {
+      if (Math.abs(each - time) < 200) { mine.waits.push(about.expectedDisplayTime - arrived); break; }
+    }
+    mine.shown += 1;
+    if (!mine.plays && mine.waits.length >= 12) {
+      if (middle(mine.waits.slice(-8)) < TOO_LATE) {
+        mine.plays = true;
+        mine.element.classList.add('plays');
+        window.note(`video plays, ${Math.round(middle(mine.waits.slice(-8)))} ms late, begun in ${Math.round(performance.now() - mine.since)} ms`);
+        tell('plays');
+      }
+      mine.waits.splice(0, mine.waits.length - 8);
+    }
+    if (mine.plays && mine.waits.length >= 600) {
+      const late = middle(mine.waits);
+      window.note(`video: ${mine.waits.length} pictures, ${Math.round(late)} ms late, ${mine.element.getVideoPlaybackQuality().droppedVideoFrames} dropped`);
+      mine.waits.length = 0;
+      if (late > TOO_LATE) giveUp(mine, 'too late');
+    }
+  }
+
+  function giveUp(mine, why) {
+    if (mine !== video) return;
+    window.note(`video does not work here: ${why}`);
+    endVideo();
+    canPlay = false;
+    tell('cannot');
+  }
+
+  function endVideo() {
+    if (!video) return;
+    const { element } = video;
+    video = null;
+    element.onerror = null;
+    element.remove();
+    element.removeAttribute('src');
+    element.load();
   }
 
   // What this device could do, for later improvements.
@@ -135,7 +259,7 @@ const screen_ = (() => {
     window.addEventListener('resize', () => { if (mode === 'display') room(); });
   }
 
-  return { setMode, setSize, draw };
+  return { setMode, setSize, setVideo, draw, film };
 })();
 
 connect(); // only now can every message be handled
