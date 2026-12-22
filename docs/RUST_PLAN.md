@@ -148,4 +148,6 @@ The user found it laggy with "Sharp text" and blurred with "Fast". Each change w
 - The second picture under way follows half a trip after the first, so it is not old when it arrives. At most 66 a second.
 - A shrunk screen is made clearer in the graphics card (`EDGES` in `card.rs`).
 - In a desktop browser, before the limit of 66: 130 pictures a second with everything moving.
-- **TEST on the Nest Hub:** the log now has two lines every 20 seconds, "ms there and back" from the PC and "ms each" from the page, and once what the browser of the display can do. If that is not enough, the next step would be video (H.264), if the Hub can play it with little delay.
+- On the Nest Hub (2nd gen), extra monitor, "Best quality": 22 to 39 pictures a second, 37 to 58 ms there and back, 18 to 30 KB each (before: up to 83 KB). The user calls it much better. The quality never had to drop.
+- Its browser is Chrome 152 on Fuchsia with 4 cores and 1024 × 600 pixels. It can play H.264 (`MediaSource`) and has `RTCPeerConnection`, but no `VideoDecoder`. So video would be possible as a next step. How much delay it brings is not known.
+- The log has two lines every 20 seconds: "ms there and back" from the PC and "ms each" from the page, which includes waiting for the picture before.
