@@ -6,6 +6,7 @@ const screen_ = (() => {
   const back = document.getElementById('switch');
   const pen = canvas.getContext('2d', { alpha: false });
   let mode = 'deck';
+  let described = false;
   let queue = Promise.resolve();
   let counted = { pictures: 0, unpack: 0, bytes: 0, since: 0 };
 
@@ -20,7 +21,10 @@ const screen_ = (() => {
     back.hidden = viewOnly || !message.button;
     back.textContent = mode === 'display' ? 'Deck' : 'Display';
     counted = { pictures: 0, unpack: 0, bytes: 0, since: 0 };
-    if (mode === 'display') room();
+    if (mode !== 'display') return;
+    room();
+    if (!viewOnly && !described) describe();
+    described = true;
   }
 
   function setSize({ w, h }) {
@@ -30,16 +34,36 @@ const screen_ = (() => {
     canvas.style.setProperty('--shape', w / h);
   }
 
-  // Parts arrive in order and are drawn in order. The PC waits for each "drawn".
-  function draw(bytes) {
-    const [x, y] = new Uint16Array(bytes.slice(2, 10).buffer);
+  // A picture has several parts. The browser unpacks them at the same time, then all are drawn
+  // at once. Pictures are drawn in order, and the PC waits for each "drawn".
+  function draw(data) {
     const began = performance.now();
-    const unpacked = createImageBitmap(new Blob([bytes.subarray(10)], { type: 'image/jpeg' }));
-    queue = queue.then(() => unpacked).then((picture) => {
-      pen.drawImage(picture, x, y);
-      if (picture.close) picture.close();
-      count(performance.now() - began, bytes.length);
+    const head = new DataView(data);
+    const parts = [];
+    let place = 2;
+    let start = 2 + head.getUint8(1) * 12;
+    for (let left = head.getUint8(1); left > 0; left -= 1, place += 12) {
+      const [x, y] = [head.getUint16(place, true), head.getUint16(place + 2, true)];
+      const length = head.getUint32(place + 8, true);
+      const jpeg = new Blob([new Uint8Array(data, start, length)], { type: 'image/jpeg' });
+      parts.push(createImageBitmap(jpeg).then((picture) => ({ picture, x, y }), () => null));
+      start += length;
+    }
+    queue = queue.then(() => Promise.all(parts)).then((all) => {
+      for (const part of all) {
+        if (!part) continue;
+        pen.drawImage(part.picture, part.x, part.y);
+        if (part.picture.close) part.picture.close();
+      }
+      count(performance.now() - began, data.byteLength);
     }).catch(() => {}).then(() => send({ t: 'drawn' }));
+  }
+
+  // What this device could do, for later improvements.
+  function describe() {
+    const video = window.MediaSource && MediaSource.isTypeSupported('video/mp4; codecs="avc1.42E01F"');
+    window.note(`can do: ${navigator.hardwareConcurrency} cores, ${innerWidth}x${innerHeight}@${devicePixelRatio}, `
+      + `video ${Boolean(video)}, decoder ${'VideoDecoder' in window}, peer ${'RTCPeerConnection' in window}, ${navigator.userAgent}`);
   }
 
   // Tells the log how fast this device is.

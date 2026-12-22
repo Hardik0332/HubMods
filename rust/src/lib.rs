@@ -23,6 +23,7 @@ pub mod models;
 pub mod page;
 pub mod picture;
 pub mod profiles;
+pub mod region;
 pub mod relay;
 pub mod screens;
 pub mod secrets;

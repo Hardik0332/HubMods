@@ -1,4 +1,5 @@
-//! The page server alone, for a look in a browser: page <port>
+//! The page server alone, for a look in a browser: page <port> [scroll]
+//! With "scroll" all of the painted screen moves, which is the hardest case.
 //! Takes what the dock and the settings would do as JSON lines, and prints what was done on a
 //! page. The Windows screen it shows is painted, so nothing of the real one is seen.
 
@@ -25,6 +26,7 @@ struct Painting {
     pixels: Vec<u8>,
     start: Instant,
     last: u32,
+    scroll: bool,
 }
 
 impl Pictures for Painting {
@@ -39,7 +41,8 @@ impl Pictures for Painting {
         for (at, pixel) in self.pixels.as_chunks_mut::<4>().0.iter_mut().enumerate() {
             let (x, y) = (at as u32 % width, at as u32 / width);
             let inside = (left..left + 100).contains(&x) && (height - 160..height - 60).contains(&y);
-            let line = x % 64 == 0 || y % 64 == 0;
+            let down = if self.scroll { y + left * 2 } else { y };
+            let line = x % 64 == 0 || down % 64 == 0 || (self.scroll && x * 7 % 13 < 5 && down % 24 < 12);
             *pixel = if inside {
                 [84, 180, 255, 0]
             } else if line {
@@ -65,7 +68,13 @@ impl Windows for Painted {
     }
     fn pictures(&mut self, _: &Monitor, size: Size) -> Result<Painting, String> {
         let pixels = vec![0; (size.0 * size.1 * 4) as usize];
-        Ok(Painting { size, pixels, start: Instant::now(), last: u32::MAX })
+        Ok(Painting {
+            size,
+            pixels,
+            start: Instant::now(),
+            last: u32::MAX,
+            scroll: std::env::args().any(|word| word == "scroll"),
+        })
     }
     fn finger(&mut self, number: u32, kind: Kind, at: (i32, i32)) {
         println!("{}", json!(["finger", number, format!("{kind:?}").to_lowercase(), at.0, at.1]));

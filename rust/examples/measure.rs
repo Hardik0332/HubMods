@@ -6,7 +6,8 @@ use std::time::{Duration, Instant};
 use hubmods::card::{Card, Frame};
 use hubmods::display::{fit, monitors, use_real_pixels};
 use hubmods::grab::{Grab, Grabber};
-use hubmods::picture::{Area, difference, pack};
+use hubmods::picture::{Area, pack};
+use hubmods::region::Region;
 
 fn middle(mut times: Vec<Duration>) -> f64 {
     times.sort();
@@ -102,10 +103,13 @@ fn main() {
         let last = changed.len() - 4;
         changed[0] ^= 1;
         changed[last] ^= 1;
-        println!("  compare: {:.2} ms", time(|| { assert!(difference(old.pixels(), &changed, size).is_some()) }));
+        println!(
+            "  compare: {:.2} ms",
+            time(|| { assert!(!Region::difference(old.pixels(), &changed, size).is_empty()) })
+        );
         for quality in [70, 92] {
             let mut length = 0;
-            let took = time(|| length = pack(new.pixels(), size, Area::whole(size), quality).len());
+            let took = time(|| length = pack(new.pixels(), size, &[(Area::whole(size), quality)]).len());
             println!("  pack all, quality {quality}: {took:.1} ms, {} KB", length / 1024);
         }
         let (mut fresh, start) = (0, Instant::now());

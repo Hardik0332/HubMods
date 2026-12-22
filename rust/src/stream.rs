@@ -4,12 +4,15 @@
 //! what changes meanwhile is collected. So a slow display gets fewer pictures, but never old
 //! ones.
 //!
+//! Small changes, such as typing, are sent sharp. Large ones are sent lighter, so that they
+//! arrive sooner, and each part of the screen is sent once more, but sharp, when it rests.
+//!
 //! If the extra monitor is chosen, it is part of the desktop only while a display shows it, so
 //! that no window gets lost on it.
 //!
 //! All of it runs on one thread, because Windows ties pictures and touches to a thread.
 
-use std::collections::{BTreeMap, HashMap};
+use std::collections::{BTreeMap, HashMap, VecDeque};
 use std::sync::{Arc, Condvar, Mutex, MutexGuard};
 use std::thread::{self, JoinHandle};
 use std::time::{Duration, Instant};
@@ -18,15 +21,32 @@ use axum::extract::ws::Message;
 use log::{info, warn};
 use serde_json::json;
 use tokio::sync::mpsc::UnboundedSender;
+use windows::Win32::Media::{timeBeginPeriod, timeEndPeriod};
 
 use crate::display::{self, Monitor, Size, choose, fit};
 use crate::grab::{Grab, Grabber};
-use crate::picture::{Area, difference, pack};
+use crate::picture::{Area, pack};
+use crate::region::Region;
 use crate::settings::DisplayChoice;
 use crate::touch::{FINGERS, Kind, Touch};
 
-const UNDER_WAY: u32 = 2;
-const SHARP: u8 = 92;
+const UNDER_WAY: usize = 2;
+const SHARP: u8 = 93;
+/// A change of this share of the screen is small enough to be sent sharp at once.
+const SMALL: f32 = 0.12;
+/// So much of the screen turns sharp with one picture: when nothing else is to be sent, and
+/// along with something else. More would hold up what comes next.
+const SHARPEN: f32 = 0.3;
+const SHARPEN_ALONG: f32 = 0.1;
+/// If a display needs longer for a large picture, the next ones get lighter, and heavier again
+/// if it is quicker than the second.
+const TOO_SLOW: Duration = Duration::from_millis(90);
+const QUICK_ENOUGH: Duration = Duration::from_millis(60);
+const LIGHTEST: f32 = 40.0;
+/// Displays show 60 pictures a second. More would only keep them busy.
+const CLOSEST: Duration = Duration::from_millis(15);
+/// How often the log hears how it goes.
+const REPORT: Duration = Duration::from_secs(20);
 const LARGEST: Size = (1920, 1200);
 const NO_ROOM: Size = (1024, 600);
 /// Stands for the extra monitor in the settings, because Windows' name for it changes.
@@ -41,8 +61,8 @@ pub struct Pace {
     pub quick: Duration,
     pub calm: Duration,
     pub calm_after: Duration,
-    /// After so long without a change, the picture is sent once more, but sharp.
-    pub still: Duration,
+    /// After so long without a change, a part of the screen is sent once more, but sharp.
+    pub rest: Duration,
     /// Between pictures for the preview while our window is on the screen that is shown. The
     /// preview then shows itself, and each picture of it would bring the next one.
     pub preview: Duration,
@@ -62,11 +82,11 @@ impl Default for Pace {
     fn default() -> Self {
         let ms = Duration::from_millis;
         Self {
-            eager: ms(12), // Windows wakes a thread every 15.6 ms, so this is 64 times a second and 16 would be 32
+            eager: ms(7), // twice as often as a screen changes
             quick: ms(33),
             calm: ms(125),
             calm_after: ms(1000),
-            still: ms(400),
+            rest: ms(120),
             preview: ms(500),
             window: ms(250),
             look_again: ms(2000),
@@ -192,11 +212,19 @@ struct Viewer {
     preview: bool,
     /// Its size in pixels.
     room: Size,
-    under_way: u32,
-    changed: Option<Area>,
-    /// Sent in the chosen quality, but not yet sharp.
-    rough: Option<Area>,
+    /// When each picture was sent that is still under way, and whether it was a large one.
+    under_way: VecDeque<(Instant, bool)>,
+    last_sent: Option<Instant>,
+    /// How long one takes there and back, on average.
+    trip: Duration,
+    /// Of large changes. Never more than what the user chose.
+    quality: f32,
+    changed: Region,
+    /// Sent, but not yet sharp.
+    rough: Region,
     next_at: Option<Instant>,
+    /// Pictures and bytes since the last report.
+    report: (Instant, u32, usize, Duration),
     /// Its own number for a finger, and the one Windows knows.
     fingers: BTreeMap<i64, u32>,
 }
@@ -314,10 +342,14 @@ impl ScreenStream {
                 out,
                 preview,
                 room: NO_ROOM,
-                under_way: 0,
-                changed: known.then(|| Area::whole(state.size)),
-                rough: None,
+                under_way: VecDeque::new(),
+                last_sent: None,
+                trip: Duration::ZERO,
+                quality: state.choice.quality.into(),
+                changed: if known { Region::whole(state.size) } else { Region::none(state.size) },
+                rough: Region::none(state.size),
                 next_at: None,
+                report: (Instant::now(), 0, 0, Duration::ZERO),
                 fingers: BTreeMap::new(),
             });
             state.rearrange = true;
@@ -337,8 +369,9 @@ impl ScreenStream {
 
     pub fn drawn(&self, viewer: u64) {
         self.tell(|state| {
+            let most = f32::from(state.choice.quality);
             if let Some(viewer) = state.viewer(viewer) {
-                viewer.under_way = viewer.under_way.saturating_sub(1);
+                viewer.arrived(Instant::now(), most);
             }
         });
     }
@@ -360,6 +393,60 @@ impl ScreenStream {
 
 fn about(size: Size) -> Message {
     Message::text(json!({"t": "screen", "w": size.0, "h": size.1}).to_string())
+}
+
+impl Viewer {
+    /// A picture has been drawn.
+    fn arrived(&mut self, now: Instant, most: f32) {
+        let Some((sent, large)) = self.under_way.pop_front() else { return };
+        let trip = now - sent;
+        self.trip = if self.trip.is_zero() { trip } else { (self.trip * 3 + trip) / 4 };
+        if large && trip > TOO_SLOW {
+            self.quality = (self.quality * 0.93).max(LIGHTEST.min(most));
+        } else if large && trip < QUICK_ENOUGH {
+            self.quality += 1.5;
+        }
+        self.quality = self.quality.min(most);
+        self.report.1 += 1;
+        self.report.3 += trip;
+        let (since, pictures, bytes, trips) = self.report;
+        let took = now - since;
+        if took >= REPORT {
+            if !self.preview && pictures > 20 {
+                info!(
+                    "{:.0} pictures a second, {} ms there and back, {} KB each, large ones in quality {:.0}",
+                    pictures as f32 / took.as_secs_f32(),
+                    (trips / pictures).as_millis(),
+                    bytes / pictures as usize / 1024,
+                    self.quality,
+                );
+            }
+            self.report = (now, 0, 0, Duration::ZERO);
+        }
+    }
+
+    /// Whether it can take another picture. The second one follows half a trip after the first,
+    /// so that it does not wait there and grow old.
+    fn is_ready(&self, now: Instant) -> bool {
+        let gap = if self.under_way.is_empty() { CLOSEST } else { CLOSEST.max(self.trip / 2) };
+        self.under_way.len() < UNDER_WAY && self.last_sent.is_none_or(|sent| now >= sent + gap)
+    }
+
+    /// What to send next, with the quality of each part. `rests` knows the tiles that do not move.
+    fn next(&mut self, rests: impl Fn(usize) -> bool) -> (Vec<(Area, u8)>, bool) {
+        let changed = self.changed.take_all();
+        let large = changed.share() > SMALL;
+        if large {
+            self.rough.add(&changed);
+        } else {
+            self.rough.remove(&changed);
+        }
+        let quality = if large { self.quality.round() as u8 } else { SHARP };
+        let along = if changed.is_empty() { SHARPEN } else { SHARPEN_ALONG };
+        let sharp = self.rough.take(along, rests);
+        let parts = |region: Region, quality| region.areas().into_iter().map(move |area| (area, quality));
+        (parts(changed, quality).chain(parts(sharp, SHARP)).collect(), large)
+    }
 }
 
 impl State {
@@ -397,6 +484,23 @@ impl State {
 
     fn watched(&self) -> bool {
         self.viewers.iter().any(|each| !each.preview)
+    }
+}
+
+/// Lets this program wait for single milliseconds, while it lives. Otherwise Windows wakes a
+/// thread only every 15.6.
+struct FineClock;
+
+impl FineClock {
+    fn start() -> Self {
+        unsafe { timeBeginPeriod(1) };
+        Self
+    }
+}
+
+impl Drop for FineClock {
+    fn drop(&mut self) {
+        unsafe { timeEndPeriod(1) };
     }
 }
 
@@ -442,7 +546,8 @@ impl<W: Windows, E: Extra> Worker<W, E> {
                 let mut state = stream.state();
                 (state.monitor, state.size) = (None, (0, 0));
                 for viewer in &mut state.viewers {
-                    (viewer.changed, viewer.rough, viewer.under_way) = (None, None, 0);
+                    (viewer.changed, viewer.rough) = (Region::none((0, 0)), Region::none((0, 0)));
+                    viewer.under_way.clear();
                     viewer.fingers.clear();
                 }
                 state.strokes.clear();
@@ -459,6 +564,8 @@ impl<W: Windows, E: Extra> Worker<W, E> {
         let (mut before, mut shown) = (Vec::new(), None); // the last picture, and what it is a picture of
         let start = Instant::now();
         let (mut look_again, mut moved, mut next_look) = (start, start, start);
+        let mut last_moves: Vec<Instant> = Vec::new(); // of each tile
+        let _fine = FineClock::start();
         let mut seen: Option<Instant> = None; // when a display last showed it. The preview does not count
         let mut problem = String::new();
         let (mut mirrored, mut look_for_window) = (false, start);
@@ -511,17 +618,19 @@ impl<W: Windows, E: Extra> Worker<W, E> {
                     let size = shown.as_ref().map_or((0, 0), |(size, _)| *size);
                     if now >= next_look {
                         if pictures.grab() == Grab::New {
-                            let area = if before.is_empty() {
-                                Some(Area::whole(size))
+                            let changed = if before.is_empty() {
+                                Region::whole(size)
                             } else {
-                                difference(&before, pictures.pixels(), size)
+                                Region::difference(&before, pictures.pixels(), size)
                             };
-                            if let Some(area) = area {
+                            if !changed.is_empty() {
                                 moved = now;
                                 before.clear();
                                 before.extend_from_slice(pictures.pixels());
+                                last_moves.resize(Region::whole(size).numbers().count(), now);
+                                changed.numbers().for_each(|tile| last_moves[tile] = now);
                                 for viewer in &mut stream.state().viewers {
-                                    viewer.changed = Some(viewer.changed.map_or(area, |changed| changed.join(area)));
+                                    viewer.changed.add(&changed);
                                 }
                             }
                         }
@@ -533,7 +642,7 @@ impl<W: Windows, E: Extra> Worker<W, E> {
                         next_look = now + pace;
                     }
                     if !before.is_empty() {
-                        self.send(&before, size, now, now.duration_since(moved) > self.pace.still, mirrored);
+                        self.send(&before, size, now, &last_moves, mirrored);
                     }
                 } else {
                     next_look = now + self.pace.not_there;
@@ -547,7 +656,7 @@ impl<W: Windows, E: Extra> Worker<W, E> {
                     Next::Send => {
                         if let (false, Some((size, _))) = (before.is_empty(), &shown) {
                             let now = Instant::now();
-                            self.send(&before, *size, now, now.duration_since(moved) > self.pace.still, mirrored);
+                            self.send(&before, *size, now, &last_moves, mirrored);
                         } else {
                             break;
                         }
@@ -567,7 +676,7 @@ impl<W: Windows, E: Extra> Worker<W, E> {
         (state.monitor, state.size) = (Some(monitor.clone()), *size);
         for viewer in &mut state.viewers {
             let _ = viewer.out.send(about(*size));
-            (viewer.changed, viewer.rough) = (Some(Area::whole(*size)), None);
+            (viewer.changed, viewer.rough) = (Region::whole(*size), Region::none(*size));
         }
         if state.choice.monitor == EXTRA && state.place != Some((monitor.left, monitor.top)) {
             state.place = Some((monitor.left, monitor.top));
@@ -616,39 +725,35 @@ impl<W: Windows, E: Extra> Worker<W, E> {
         }
     }
 
-    /// `mirrored` is whether the preview shows itself.
-    fn send(&self, pixels: &[u8], size: Size, now: Instant, still: bool, mirrored: bool) {
+    /// `last_moves` is when each tile last changed, `mirrored` whether the preview shows itself.
+    fn send(&self, pixels: &[u8], size: Size, now: Instant, last_moves: &[Instant], mirrored: bool) {
+        let rests = |tile: usize| last_moves.get(tile).is_none_or(|last| now - *last > self.pace.rest);
         // Decided while nobody else can change it, packed while they can.
         let jobs: Vec<_> = {
             let mut state = self.stream.state();
-            let quality = state.choice.quality;
             let mut jobs = Vec::new();
             for viewer in &mut state.viewers {
                 let slow = mirrored && viewer.preview;
-                if viewer.under_way >= UNDER_WAY || (slow && viewer.next_at.is_some_and(|next| now < next)) {
+                if !viewer.is_ready(now) || (slow && viewer.next_at.is_some_and(|next| now < next)) {
                     continue;
                 }
-                let job = if let Some(changed) = viewer.changed.take() {
-                    let area = changed.whole_blocks(size);
-                    viewer.rough = Some(viewer.rough.map_or(area, |rough| rough.join(area)));
-                    (area, quality)
-                } else if let Some(rough) = viewer.rough.take_if(|_| still && !slow) {
-                    (rough, SHARP)
-                } else {
+                let (parts, large) = viewer.next(|tile| !slow && rests(tile));
+                if parts.is_empty() {
                     continue;
-                };
-                viewer.under_way += 1;
-                if slow {
-                    viewer.next_at = Some(now + self.pace.preview);
                 }
-                jobs.push((job, viewer.out.clone()));
+                viewer.under_way.push_back((now, large));
+                viewer.last_sent = Some(now);
+                viewer.next_at = slow.then(|| now + self.pace.preview);
+                jobs.push((viewer.number, parts, viewer.out.clone()));
             }
             jobs
         };
-        let mut packed: HashMap<(Area, u8), Message> = HashMap::new();
-        for ((area, quality), out) in jobs {
-            let message =
-                packed.entry((area, quality)).or_insert_with(|| Message::binary(pack(pixels, size, area, quality)));
+        let mut packed: HashMap<Vec<(Area, u8)>, Message> = HashMap::new();
+        for (number, parts, out) in jobs {
+            let message = packed.entry(parts).or_insert_with_key(|parts| Message::binary(pack(pixels, size, parts)));
+            if let (Some(viewer), Message::Binary(bytes)) = (self.stream.state().viewer(number), &*message) {
+                viewer.report.2 += bytes.len();
+            }
             let _ = out.send(message.clone());
         }
     }

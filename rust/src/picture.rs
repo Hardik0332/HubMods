@@ -1,13 +1,18 @@
-//! Compares pictures and packs what changed.
+//! Packs parts of a picture for the pages.
+
+use std::thread;
 
 use jpeg_encoder::{ColorType, Encoder, SamplingFactor};
 
 use crate::display::Size;
+use crate::region::TILE;
 
-/// JPEG packs squares of this size.
-const BLOCK: u32 = 16;
 /// From this quality on, the colours of neighbours are not mixed, so coloured text stays sharp.
 const FULL_COLOUR: u8 = 80;
+/// Larger parts are cut into strips, which a display can unpack at the same time.
+const STRIP: u32 = 160_000;
+/// Below this many pixels a thread of its own takes longer than the work.
+const WORTH_A_THREAD: u32 = 40_000;
 
 /// A part of a picture: left and top are inside, right and bottom are not.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
@@ -33,120 +38,101 @@ impl Area {
         }
     }
 
-    /// With a margin, so that it covers whole blocks. Otherwise its edges leave traces.
-    pub fn whole_blocks(self, (width, height): Size) -> Self {
-        let low = |at: u32| at.saturating_sub(BLOCK / 2) / BLOCK * BLOCK;
-        let high = |at: u32, end: u32| (at + BLOCK / 2).next_multiple_of(BLOCK).min(end);
-        Self {
-            left: low(self.left),
-            top: low(self.top),
-            right: high(self.right, width),
-            bottom: high(self.bottom, height),
-        }
+    fn pixels(self) -> u32 {
+        (self.right - self.left) * (self.bottom - self.top)
+    }
+
+    /// In strips that are not too large, from the top.
+    fn strips(self) -> impl Iterator<Item = Self> {
+        let height = (STRIP / (self.right - self.left).max(1) / TILE * TILE).max(TILE);
+        (self.top..self.bottom).step_by(height as usize).map(move |top| Self {
+            top,
+            bottom: (top + height).min(self.bottom),
+            ..self
+        })
     }
 }
 
-fn pixels(bytes: &[u8]) -> std::slice::Iter<'_, [u8; 4]> {
-    bytes.as_chunks().0.iter()
-}
-
-/// Where two pictures of the same size differ. Four bytes for each pixel.
-pub fn difference(before: &[u8], now: &[u8], (width, _): Size) -> Option<Area> {
-    let line = width as usize * 4;
-    let (old, new) = (before.chunks_exact(line), now.chunks_exact(line));
-    let rows: Vec<bool> = old.zip(new).map(|(a, b)| a != b).collect();
-    let top = rows.iter().position(|&differs| differs)?;
-    let bottom = rows.iter().rposition(|&differs| differs)? + 1;
-    let (mut left, mut right) = (line, 0);
-    for row in (top..bottom).filter(|&row| rows[row]) {
-        let (a, b) = (&before[row * line..][..line], &now[row * line..][..line]);
-        // Only what lies outside the columns found so far can make the area larger.
-        if let Some(at) = pixels(&a[..left]).zip(pixels(&b[..left])).position(|(a, b)| a != b) {
-            left = at * 4;
+/// A message for the page: how many parts, then for each its place and length, then all of them
+/// as JPEG. `pixels` is the whole picture, blue first, four bytes for each pixel. Each part comes
+/// with its quality.
+pub fn pack(pixels: &[u8], size: Size, parts: &[(Area, u8)]) -> Vec<u8> {
+    let parts: Vec<_> = parts.iter().flat_map(|(area, quality)| area.strips().map(|strip| (strip, *quality))).collect();
+    let packed: Vec<Vec<u8>> = thread::scope(|scope| {
+        let work: Vec<_> = parts
+            .iter()
+            .map(|&(area, quality)| {
+                let work = move || jpeg(pixels, size, area, quality);
+                if area.pixels() < WORTH_A_THREAD { Err(work()) } else { Ok(scope.spawn(work)) }
+            })
+            .collect();
+        work.into_iter()
+            .map(|work| work.map_or_else(|done| done, |thread| thread.join().expect("packing works")))
+            .collect()
+    });
+    let mut message = Vec::with_capacity(2 + packed.iter().map(|each| each.len() + 12).sum::<usize>());
+    message.extend([4, parts.len() as u8]);
+    for ((area, _), bytes) in parts.iter().zip(&packed) {
+        for number in [area.left, area.top, area.right - area.left, area.bottom - area.top] {
+            message.extend((number as u16).to_le_bytes());
         }
-        if let Some(at) = pixels(&a[right..]).zip(pixels(&b[right..])).rposition(|(a, b)| a != b) {
-            right += (at + 1) * 4;
-        }
+        message.extend((bytes.len() as u32).to_le_bytes());
     }
-    Some(Area { left: left as u32 / 4, top: top as u32, right: right as u32 / 4, bottom: bottom as u32 })
+    packed.iter().for_each(|bytes| message.extend(bytes));
+    message
 }
 
-/// A message for the page: a head that says where it belongs, and the picture as JPEG.
-/// `pixels` is the whole picture, blue first, four bytes for each pixel.
-pub fn pack(pixels: &[u8], (width, _): Size, area: Area, quality: u8) -> Vec<u8> {
+fn jpeg(pixels: &[u8], (width, _): Size, area: Area, quality: u8) -> Vec<u8> {
     let (columns, rows) = (area.right - area.left, area.bottom - area.top);
     let mut part = Vec::with_capacity((columns * rows * 4) as usize);
     for row in area.top..area.bottom {
         let start = ((row * width + area.left) * 4) as usize;
         part.extend_from_slice(&pixels[start..][..(columns * 4) as usize]);
     }
-    let mut message = Vec::with_capacity(64 * 1024);
-    message.extend([3, 0]);
-    for number in [area.left, area.top, columns, rows] {
-        message.extend((number as u16).to_le_bytes());
-    }
-    let mut encoder = Encoder::new(&mut message, quality);
+    let mut bytes = Vec::with_capacity(16 * 1024);
+    let mut encoder = Encoder::new(&mut bytes, quality);
     encoder.set_sampling_factor(if quality >= FULL_COLOUR { SamplingFactor::F_1_1 } else { SamplingFactor::F_2_2 });
     encoder
         .encode(&part, columns as u16, rows as u16, ColorType::Bgra)
         .expect("a picture that fits the sides can always be packed into memory");
-    message
+    bytes
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
 
-    const SIZE: Size = (100, 60);
+    const SIZE: Size = (1000, 600);
 
-    fn paint(pixels: &mut [u8], area: Area, colour: [u8; 3]) {
-        for row in area.top..area.bottom {
-            for column in area.left..area.right {
-                pixels[((row * SIZE.0 + column) * 4) as usize..][..3].copy_from_slice(&colour);
-            }
-        }
-    }
-
-    fn area(left: u32, top: u32, right: u32, bottom: u32) -> Area {
-        Area { left, top, right, bottom }
+    fn number(bytes: &[u8]) -> usize {
+        bytes.iter().rev().fold(0, |sum, each| sum << 8 | usize::from(*each))
     }
 
     #[test]
-    fn finds_what_changed() {
-        let before = vec![0; 100 * 60 * 4];
-        let mut now = before.clone();
-        assert_eq!(difference(&before, &now, SIZE), None);
-        for (painted, wanted) in [
-            (area(40, 20, 41, 21), area(40, 20, 41, 21)),
-            (area(70, 5, 80, 9), area(40, 5, 80, 21)),
-            (area(0, 59, 100, 60), area(0, 5, 100, 60)),
-        ] {
-            paint(&mut now, painted, [1, 0, 0]);
-            assert_eq!(difference(&before, &now, SIZE), Some(wanted));
-        }
-    }
-
-    #[test]
-    fn covers_whole_blocks() {
-        assert_eq!(area(0, 0, 5, 5).whole_blocks((1000, 500)), area(0, 0, 16, 16));
-        assert_eq!(area(100, 50, 999, 499).whole_blocks((1000, 500)), area(80, 32, 1000, 500));
-        assert_eq!(area(5, 9, 6, 10).join(area(1, 12, 3, 14)), area(1, 9, 6, 14));
-    }
-
-    #[test]
-    fn packs_a_part_with_its_place_and_colours() {
-        let mut pixels = vec![0; 100 * 60 * 4];
-        let part = area(16, 32, 48, 48);
-        paint(&mut pixels, part, [30, 80, 220]); // blue, green, red
-        for quality in [50, 92] {
-            let message = pack(&pixels, SIZE, part, quality);
-            assert_eq!(message[..10], [3, 0, 16, 0, 32, 0, 32, 0, 16, 0]);
-            let mut decoder = jpeg_decoder::Decoder::new(&message[10..]);
+    fn packs_parts_with_their_place_and_colours() {
+        let mut pixels = vec![0; (SIZE.0 * SIZE.1 * 4) as usize];
+        pixels.as_chunks_mut().0.fill([30, 80, 220, 0]); // blue, green, red
+        let small = Area { left: 32, top: 64, right: 64, bottom: 96 };
+        let message = pack(&pixels, SIZE, &[(small, 92), (Area::whole(SIZE), 50)]);
+        // The large one in strips of whole tiles.
+        assert_eq!(message[..2], [4, 5]);
+        let mut at = 2 + 5 * 12;
+        for (part, wanted) in
+            [[32, 64, 32, 32], [0, 0, 1000, 160], [0, 160, 1000, 160], [0, 320, 1000, 160], [0, 480, 1000, 120]]
+                .into_iter()
+                .enumerate()
+        {
+            let head = &message[2 + part * 12..][..12];
+            assert_eq!([0, 2, 4, 6].map(|each| number(&head[each..each + 2])), wanted);
+            let length = number(&head[8..]);
+            let mut decoder = jpeg_decoder::Decoder::new(&message[at..at + length]);
             let seen = decoder.decode().unwrap();
-            assert_eq!(seen.len(), 32 * 16 * 3);
+            assert_eq!(seen.len(), wanted[2] * wanted[3] * 3);
             for (seen, painted) in seen[..3].iter().zip([220_u8, 80, 30]) {
                 assert!(seen.abs_diff(painted) < 6, "{seen} instead of {painted}");
             }
+            at += length;
         }
+        assert_eq!(at, message.len());
     }
 }

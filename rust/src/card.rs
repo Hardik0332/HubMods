@@ -20,12 +20,15 @@ use windows::core::{Error, Interface, PCSTR, s};
 
 use crate::display::{Monitor, Size, text};
 
+/// How strongly a shrunk screen is made clearer. More than 1 leaves bright rims around text.
+const EDGES: f32 = 0.7;
+
 /// Draws the screen into a small picture. Each of its pixels is the average of all pixels it
 /// covers: the card mixes four at a time, and `Taps` says how often that is needed.
 const SHADER: &str = r"
 Texture2D<float4> Screen : register(t0);
 SamplerState Smooth : register(s0);
-cbuffer Turn : register(b0) { float4 Across; float4 Origin; float2 Taps; float2 Unused; }
+cbuffer Turn : register(b0) { float4 Across; float4 Origin; float2 Taps; float Edges; float Unused; }
 
 struct Corner { float4 at : SV_Position; float2 place : TEXCOORD; };
 
@@ -36,16 +39,25 @@ Corner vertex(uint number : SV_VertexID) {
     return corner;
 }
 
-float4 pixel(Corner corner) : SV_Target {
-    float2 covered = float2(ddx(corner.place.x), ddy(corner.place.y));
+float3 average(float2 middle, float2 covered) {
     float3 sum = 0;
     for (float y = 0; y < Taps.y; y++)
         for (float x = 0; x < Taps.x; x++) {
-            float2 place = corner.place + ((float2(x, y) + 0.5) / Taps - 0.5) * covered;
+            float2 place = middle + ((float2(x, y) + 0.5) / Taps - 0.5) * covered;
             float2 turned = Origin.xy + place.x * Across.xy + place.y * Across.zw;
             sum += Screen.SampleLevel(Smooth, turned, 0).rgb;
         }
-    return float4(sum / (Taps.x * Taps.y), 1);
+    return sum / (Taps.x * Taps.y);
+}
+
+float4 pixel(Corner corner) : SV_Target {
+    float2 covered = float2(ddx(corner.place.x), ddy(corner.place.y));
+    float3 here = average(corner.place, covered);
+    if (Edges == 0) return float4(here, 1);
+    // Averages make text soft. What differs from its neighbours is brought out again.
+    float3 around = average(corner.place + float2(covered.x, 0), covered) + average(corner.place - float2(covered.x, 0), covered)
+        + average(corner.place + float2(0, covered.y), covered) + average(corner.place - float2(0, covered.y), covered);
+    return float4(saturate(here + (here - around / 4) * Edges), 1);
 }
 ";
 
@@ -124,6 +136,7 @@ impl Card {
         numbers[4..6].copy_from_slice(&origin);
         numbers[8] = taps(monitor.width, self.size.0);
         numbers[9] = taps(monitor.height, self.size.1);
+        numbers[10] = if monitor.size() == self.size { 0.0 } else { EDGES };
 
         let about = D3D11_BUFFER_DESC {
             ByteWidth: size_of_val(&numbers) as u32,

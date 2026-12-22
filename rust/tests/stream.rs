@@ -159,7 +159,7 @@ fn hurry() -> Pace {
         quick: ms(5),
         calm: ms(5),
         look_again: ms(20),
-        still: ms(60),
+        rest: ms(60),
         away: ms(150),
         not_there: ms(10),
         hold: ms(20),
@@ -189,7 +189,7 @@ impl Setup {
         Self { world, stream, thread: Some(thread), places, out, sent, seen: vec![], viewer }
     }
 
-    fn until(&mut self, what: &str, wanted: impl Fn(&mut Self) -> bool) {
+    fn until(&mut self, what: &str, mut wanted: impl FnMut(&mut Self) -> bool) {
         let end = Instant::now() + Duration::from_secs(3);
         while !wanted(self) {
             assert!(Instant::now() < end, "waited in vain: {what}");
@@ -207,23 +207,41 @@ impl Setup {
         texts.map(|text| serde_json::from_str(text).unwrap()).collect()
     }
 
-    /// Left, top, width and height of every picture that was sent.
-    fn pictures(&mut self) -> Vec<[u16; 4]> {
+    /// The parts of every picture that was sent: left, top, width and height, and whether its
+    /// colours are complete, as only sharp ones are.
+    fn pictures(&mut self) -> Vec<Vec<([usize; 4], bool)>> {
         let pictures = self.all().iter().filter_map(|each| match each {
             Message::Binary(bytes) => Some(bytes),
             _ => None,
         });
-        let number = |bytes: &[u8], at: usize| u16::from_le_bytes([bytes[at], bytes[at + 1]]);
+        let number = |bytes: &[u8]| -> usize { bytes.iter().rev().fold(0, |sum, each| sum << 8 | usize::from(*each)) };
         pictures
             .map(|bytes| {
-                assert_eq!(bytes[0], 3);
-                let mut decoder = jpeg_decoder::Decoder::new(&bytes[10..]);
-                decoder.read_info().unwrap();
-                let (info, part) = (decoder.info().unwrap(), [2, 4, 6, 8].map(|at| number(bytes, at)));
-                assert_eq!([info.width, info.height], part[2..]);
-                part
+                assert_eq!(bytes[0], 4);
+                let mut start = 2 + usize::from(bytes[1]) * 12;
+                let parts = bytes[2..start].chunks(12).map(|head| {
+                    let place = [0, 2, 4, 6].map(|at| number(&head[at..at + 2]));
+                    let jpeg = &bytes[start..start + number(&head[8..])];
+                    start += jpeg.len();
+                    let mut decoder = jpeg_decoder::Decoder::new(jpeg);
+                    decoder.read_info().unwrap();
+                    let info = decoder.info().unwrap();
+                    assert_eq!([usize::from(info.width), usize::from(info.height)], place[2..]);
+                    // The first colour's sampling, right after its number in the frame header.
+                    let frame = jpeg.windows(2).position(|two| two == [0xFF, 0xC0]).unwrap();
+                    (place, jpeg[frame + 11] == 0x11)
+                });
+                let parts: Vec<_> = parts.collect();
+                assert_eq!(start, bytes.len());
+                parts
             })
             .collect()
+    }
+
+    /// How many pixels were sent with a picture, and whether all of it was sharp.
+    fn amount(&mut self, picture: usize) -> (usize, bool) {
+        let parts = &self.pictures()[picture];
+        (parts.iter().map(|(place, _)| place[2] * place[3]).sum(), parts.iter().all(|(_, sharp)| *sharp))
     }
 
     fn first_picture(&mut self) {
@@ -262,19 +280,66 @@ fn first_all_then_only_what_changed() {
     assert_eq!(setup.all().len(), 0); // turned off
     setup.stream.turn(true);
     setup.first_picture();
-    assert_eq!(
-        (setup.sizes(), setup.pictures()),
-        (vec![json!({"t": "screen", "w": 1000, "h": 500})], vec![[0, 0, 1000, 500]])
-    );
-    setup.drawn();
-    setup.until("a sharp one", |setup| setup.pictures().len() == 2);
-    assert_eq!(setup.pictures()[1], [0, 0, 1000, 500]);
+    assert_eq!(setup.sizes(), [json!({"t": "screen", "w": 1000, "h": 500})]);
+    assert_eq!(setup.amount(0), (1000 * 500, false)); // all of it, and light
+    // When it rests, it turns sharp, bit by bit.
+    let (mut sharp, mut count) = (0, 1);
+    while sharp < 1000 * 500 {
+        setup.drawn();
+        setup.until("more of it sharp", |setup| setup.pictures().len() > count);
+        let (pixels, all_sharp) = setup.amount(count);
+        assert!(all_sharp && pixels < 1000 * 500 / 2);
+        sharp += pixels;
+        count += 1;
+    }
+    assert_eq!(sharp, 1000 * 500);
     setup.drawn();
     sleep(Duration::from_millis(150));
-    assert_eq!(setup.pictures().len(), 2); // nothing moved, nothing sent
-    setup.world.get().painted = vec![([100, 50, 140, 70], 200)];
-    setup.until("the change", |setup| setup.pictures().len() == 3);
-    assert_eq!(setup.pictures()[2], [80, 32, 80, 48]); // whole blocks around it
+    assert_eq!(setup.pictures().len(), count); // nothing moved, nothing sent
+    // Small changes are sharp at once, and far ones do not take along what is between them.
+    setup.world.get().painted = vec![([100, 50, 140, 70], 200), ([900, 400, 910, 410], 90)];
+    setup.until("the change", |setup| setup.pictures().len() > count);
+    assert_eq!(setup.pictures()[count], [([96, 32, 64, 64], true), ([896, 384, 32, 32], true)]);
+}
+
+#[test]
+fn what_rests_turns_sharp_while_something_else_moves() {
+    let mut setup = Setup::new("", |_| {});
+    setup.stream.turn(true);
+    let (mut sharp, end) = (0, Instant::now() + Duration::from_secs(3));
+    let mut step = 0;
+    while sharp < 1000 * 400 {
+        assert!(Instant::now() < end, "only {sharp} pixels turned sharp");
+        step += 1;
+        setup.world.get().painted = vec![([step % 40 * 20, 450, step % 40 * 20 + 20, 470], 200)]; // like a video in a corner
+        sleep(Duration::from_millis(8));
+        setup.drawn();
+        let pictures = setup.pictures();
+        let above = pictures.iter().flatten().filter(|(place, sharp)| *sharp && place[1] < 416);
+        sharp = above.map(|(place, _)| place[2] * place[3]).sum();
+    }
+}
+
+#[test]
+fn a_slow_display_gets_lighter_pictures() {
+    let mut setup = Setup::new("", |_| {});
+    setup.stream.turn(true);
+    let mut sizes = vec![];
+    for step in 0..20_u32 {
+        let next = setup.pictures().len();
+        let shift = step % 2 * 10; // all of it moves there and back
+        let stripes = (0..48).map(|at| ([at * 20 + shift, 0, at * 20 + shift + 9, 500], 100 + (at * 37 % 140) as u8));
+        setup.world.get().painted = stripes.collect();
+        setup.until("a picture", |setup| setup.pictures().len() > next);
+        let last = setup.all().iter().rev().find_map(|each| match each {
+            Message::Binary(bytes) => Some(bytes.len()),
+            _ => None,
+        });
+        sizes.push(last.unwrap());
+        sleep(Duration::from_millis(100)); // it needs so long
+        setup.drawn();
+    }
+    assert!(sizes[18] < sizes[4] && sizes[19] < sizes[5], "{sizes:?}"); // the first ones are still finding their pace
 }
 
 #[test]
@@ -282,20 +347,20 @@ fn a_slow_display_skips_pictures_but_misses_nothing() {
     let mut setup = Setup::new("", |_| {});
     setup.stream.turn(true);
     setup.first_picture();
-    for left in (0..300).step_by(20) {
+    for left in (0..320).step_by(20) {
         setup.world.get().painted = vec![([left, 0, left + 20, 20], 200)]; // it confirms nothing meanwhile
         sleep(Duration::from_millis(10));
     }
     assert_eq!(setup.pictures().len(), 2);
-    setup.drawn();
-    setup.until("what changed since", |setup| setup.pictures().len() == 3);
-    let [left, _, width, _] = setup.pictures()[2];
-    assert!(left <= 40 && left + width >= 288, "{left} {width}"); // all of it in one picture
-    // The last step may have come too late for that one.
-    setup.until("the end of it", |setup| {
+    let mut seen = [false; 10]; // the tiles it moved over
+    setup.until("all of its way", |setup| {
         setup.drawn();
-        setup.pictures()[2..].iter().any(|[left, _, width, _]| left + width == 320)
+        for ([left, top, width, _], _) in setup.pictures()[1..].iter().flatten() {
+            (left / 32..(left + width) / 32).filter(|tile| *top == 0 && *tile < 10).for_each(|tile| seen[tile] = true);
+        }
+        seen == [true; 10]
     });
+    assert!(setup.pictures().len() < 12);
 }
 
 #[test]

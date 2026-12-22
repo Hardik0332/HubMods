@@ -136,3 +136,16 @@ In the virtual machine:
 | Uninstalling | No device, driver, registry entry, folder, firewall rule or trust is left. The settings stay on purpose. A trust in the driver's publisher that was there before stays too |
 
 **Finished on 2026-12-22.** The user updated the PC, uses 0.4.1, and had the Python version removed. Its last state, with the three programs in `tools/` that compared both versions, is commit `53010bb`. The installer `HubMods-Setup-0.3.0.exe` is still in `dist/` on the development PC, and both versions read the same settings.
+
+## The display since 0.5.0
+
+The user found it laggy with "Sharp text" and blurred with "Fast". Each change was one JPEG around everything that had changed, in one quality.
+
+- Changes are found in tiles of 32 pixels. Far ones stay apart, up to 24 boxes.
+- A change of up to 12 % of the screen is sent in quality 93 with complete colours. Larger ones get the chosen quality at most, and less if the display needs more than 90 ms there and back.
+- Every tile turns sharp 120 ms after its own last change (before: 400 ms after the last change anywhere), in portions, so that new changes do not wait.
+- Large boxes are cut into strips of 160,000 pixels. The PC packs them at the same time (1.0 instead of 2.8 ms for the whole picture), and the browser unpacks them at the same time. One message holds all parts, so they appear together.
+- The second picture under way follows half a trip after the first, so it is not old when it arrives. At most 66 a second.
+- A shrunk screen is made clearer in the graphics card (`EDGES` in `card.rs`).
+- In a desktop browser, before the limit of 66: 130 pictures a second with everything moving.
+- **TEST on the Nest Hub:** the log now has two lines every 20 seconds, "ms there and back" from the PC and "ms each" from the page, and once what the browser of the display can do. If that is not enough, the next step would be video (H.264), if the Hub can play it with little delay.
