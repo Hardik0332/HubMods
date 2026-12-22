@@ -329,7 +329,7 @@ HubMods/
 Still open:
 
 - Done: WSL's address changing. WSL saves its address (`NatIpAddress` under `HKCU\Software\Microsoft\Windows\CurrentVersion\Lxss`) and reuses it after restarts, so it changes only when its network has to move, for example when it clashes with a new VPN. Tested 2026-12-22 by forcing three new addresses: without the announcement, the deck had to be added again (its profiles stayed). With it, the app connects to the new address by itself about two seconds after the relay starts.
-- Pairing a new deck from the **Add Network Device** list. A test announcement appeared there, but nobody has paired from it yet. **TEST**
+- Done: pairing a new deck from the **Add Network Device** list, without typing an address. Tested 2026-12-22 with 0.1.2 in the virtual machine, with a new serial number.
 - The installer is not signed, so Windows warns about it.
 
 ### Phase 7: website and download (later)
