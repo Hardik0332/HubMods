@@ -241,3 +241,16 @@ At the start, only two pictures are under way until the page has seen one. Befor
 | from the arrival to the eye, middle | 91 to 94 ms | 111 to 125 ms |
 
 Waking up the player takes most of the start: about 0.5 s until the first picture is seen.
+
+### Moves on real pages, 2026-12-23
+
+The log of the real Hub shows moves in only 2 of 171 reports, so real pages were scrolled in Edge, and the pictures given to the same detection (`examples/scroll.rs`, quality 90):
+
+| Page | Scroll steps recognised | Data with moves | Without |
+|---|---|---|---|
+| Wikipedia | 29 of 29 | 270 KB | 1,353 KB |
+| Wikipedia at 125 % | 26 of 27 | 241 KB | 1,550 KB |
+| Hacker News | 15 of 15 | 316 KB | 1,906 KB |
+| GitHub | 5 of 5 | 297 KB | 679 KB |
+
+So the detection is not what keeps moves out of the log. Either little was scrolled there, or something in the running program is different. Still to see: the log after 30 seconds of scrolling on the Hub's screen.
