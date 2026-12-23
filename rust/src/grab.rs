@@ -1,6 +1,7 @@
 //! Takes pictures of one screen in one size, with the mouse pointer.
 
 use std::ffi::c_void;
+use std::time::Instant;
 
 use windows::Win32::Graphics::Gdi::{
     BI_RGB, BITMAPINFO, BITMAPINFOHEADER, COLORONCOLOR, CreateCompatibleDC, CreateDIBSection, DIB_RGB_COLORS, DeleteDC,
@@ -39,6 +40,7 @@ pub struct Grabber {
     /// The picture without the pointer, so that the pointer can move without a new one.
     plain: Vec<u8>,
     pointer: Option<Pointer>,
+    at: Option<Instant>,
 }
 
 impl Grabber {
@@ -55,7 +57,12 @@ impl Grabber {
 
     fn with(monitor: Monitor, size: Size, card: Option<Card>) -> Result<Self, Error> {
         let plain = vec![0; (size.0 * size.1 * 4) as usize];
-        Ok(Self { canvas: Canvas::new(size)?, monitor, size, card, plain, pointer: None })
+        Ok(Self { canvas: Canvas::new(size)?, monitor, size, card, plain, pointer: None, at: None })
+    }
+
+    /// When the last picture came onto the screen, as far as that is known.
+    pub fn at(&self) -> Option<Instant> {
+        self.at
     }
 
     pub fn uses_card(&self) -> bool {
@@ -91,6 +98,7 @@ impl Grabber {
             return Grab::Same;
         }
         self.pointer = pointer;
+        self.at = self.card.as_ref().filter(|_| new).and_then(Card::painted);
         self.canvas.pixels_mut().copy_from_slice(&self.plain);
         if let Some(Pointer { shape, at }) = pointer {
             unsafe {

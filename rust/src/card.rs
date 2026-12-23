@@ -4,6 +4,8 @@
 //! when nothing changed. The card shrinks it, and only the small picture comes to the
 //! processor. The mouse pointer is not part of it.
 
+use std::time::{Duration, Instant};
+
 use windows::Win32::Foundation::{E_ACCESSDENIED, HMODULE};
 use windows::Win32::Graphics::Direct3D::Fxc::D3DCompile;
 use windows::Win32::Graphics::Direct3D::{D3D_DRIVER_TYPE_UNKNOWN, D3D_PRIMITIVE_TOPOLOGY_TRIANGLELIST, ID3DBlob};
@@ -16,6 +18,7 @@ use windows::Win32::Graphics::Dxgi::{
     CreateDXGIFactory1, DXGI_ERROR_ACCESS_LOST, DXGI_ERROR_NOT_FOUND, DXGI_ERROR_UNSUPPORTED, DXGI_ERROR_WAIT_TIMEOUT,
     DXGI_OUTDUPL_FRAME_INFO, IDXGIAdapter1, IDXGIFactory1, IDXGIOutput1, IDXGIOutputDuplication, IDXGIResource,
 };
+use windows::Win32::System::Performance::{QueryPerformanceCounter, QueryPerformanceFrequency};
 use windows::core::{Error, Interface, PCSTR, s};
 
 use crate::display::{Monitor, Size, text};
@@ -82,6 +85,7 @@ pub struct Card {
     /// The small picture where the processor can read it.
     readable: ID3D11Texture2D,
     started: bool,
+    painted: Option<Instant>,
 }
 
 impl Card {
@@ -106,8 +110,19 @@ impl Card {
         let readable = texture(&device, size, 0, D3D11_USAGE_STAGING)?;
         let mut target = None;
         unsafe { device.CreateRenderTargetView(&small, None, Some(&mut target))? };
-        let mut card =
-            Self { device, context, output, screen: None, size, copy: None, small, target, readable, started: false };
+        let mut card = Self {
+            device,
+            context,
+            output,
+            screen: None,
+            size,
+            copy: None,
+            small,
+            target,
+            readable,
+            started: false,
+            painted: None,
+        };
         card.connect()?;
         card.prepare(monitor)?;
         Ok(card)
@@ -211,8 +226,14 @@ impl Card {
             return Ok(if self.started { Frame::Same } else { Frame::NotYet });
         }
         self.started = true;
+        self.painted = moment(about.LastPresentTime);
         self.draw(pixels)?;
         Ok(Frame::New)
+    }
+
+    /// When the last picture came onto the screen.
+    pub fn painted(&self) -> Option<Instant> {
+        self.painted
     }
 
     /// Copies the screen within the card, because Windows wants its own back at once.
@@ -255,6 +276,17 @@ impl Card {
         }
         Ok(())
     }
+}
+
+/// A time as Windows counts it. None if it is not just over, and so cannot be right.
+fn moment(count: i64) -> Option<Instant> {
+    let (mut now, mut each_second) = (0, 0);
+    unsafe {
+        QueryPerformanceCounter(&mut now).ok()?;
+        QueryPerformanceFrequency(&mut each_second).ok()?;
+    }
+    let ago = Duration::try_from_secs_f64((now - count) as f64 / each_second as f64).ok()?;
+    Instant::now().checked_sub(ago).filter(|_| ago < Duration::from_millis(200))
 }
 
 /// The graphics card a screen belongs to, and the screen as the card knows it.

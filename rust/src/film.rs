@@ -26,7 +26,11 @@ const SURE: Duration = Duration::from_millis(700);
 pub const PAUSED: Duration = Duration::from_millis(500);
 /// Pictures under way to the page. More would pile up there.
 const UNDER_WAY: u32 = 5;
-const CLOSEST: Duration = Duration::from_millis(14);
+/// Displays show 60 pictures a second. On average, no more are sent.
+const EACH: Duration = Duration::from_micros(16_500);
+/// Each picture may be shown for so long. It is not: the next one takes its place. But a player
+/// that has nothing to show for the current time stops, and is late from then on.
+const LONGEST: Duration = Duration::from_millis(100);
 /// A picture that needs none before it, after so many. The page forgets old ones only up to those.
 const WHOLE_EVERY: u32 = 300;
 
@@ -120,8 +124,15 @@ pub struct Film {
     pub area: Area,
     encoder: Encoder,
     number: u32,
+    /// Of the last picture: in the video, and when it came onto the screen.
     time: u64,
     last: Option<Instant>,
+    /// When the next one may be sent.
+    due: Option<Instant>,
+}
+
+fn parts(time: Duration) -> u64 {
+    (time.as_secs_f64() * f64::from(CLOCK)).round() as u64
 }
 
 /// What to send: how the browser calls it, if this is the start, and a piece of the file.
@@ -135,15 +146,15 @@ impl Film {
     pub fn new(area: Area, quality: u32) -> Option<Self> {
         let size = (area.right - area.left, area.bottom - area.top);
         let encoder = Encoder::new(size, quality).inspect_err(|error| warn!("Windows makes no video: {error}")).ok()?;
-        Some(Self { area, encoder, number: 0, time: 0, last: None })
+        Some(Self { area, encoder, number: 0, time: 0, last: None, due: None })
     }
 
     pub fn is_ready(&self, now: Instant, taken: u32) -> bool {
-        self.number < taken + UNDER_WAY && self.last.is_none_or(|last| now - last >= CLOSEST)
+        self.number < taken + UNDER_WAY && self.due.is_none_or(|due| now >= due)
     }
 
-    /// Films a new picture. Nothing if that did not work.
-    pub fn next(&mut self, pixels: &[u8], width: u32, now: Instant) -> Option<Vec<Piece>> {
+    /// Films a new picture that came onto the screen at `at`. Nothing if that did not work.
+    pub fn next(&mut self, pixels: &[u8], width: u32, at: Instant, now: Instant) -> Option<Vec<Piece>> {
         let whole = self.number.is_multiple_of(WHOLE_EVERY);
         let pictures = self.encoder.encode(pixels, width, self.area, whole);
         let pictures = pictures.inspect_err(|error| warn!("Windows makes no video: {error}")).ok()?;
@@ -155,16 +166,20 @@ impl Film {
                 let (start, name) = mp4::start(&picture, self.encoder.size())?;
                 (data, begins) = (start, Some(name));
             }
-            // Each is shown for as long as the one before was. After a pause the video does not
-            // wait: it goes on at once.
-            let took = self.last.map_or(CLOSEST, |last| now - last).clamp(CLOSEST / 2, Duration::from_millis(50));
-            let length = (took.as_secs_f64() * f64::from(CLOCK)) as u32;
+            // As far apart as they were on the screen. After a pause the video does not wait: it
+            // goes on at once.
+            if let Some(last) = self.last {
+                let step = at.saturating_duration_since(last).clamp(Duration::from_millis(1), LONGEST);
+                self.time += parts(step);
+            }
+            self.last = self.last.max(Some(at));
             self.number += 1;
-            data.extend(mp4::piece(&picture, self.number, self.time, length));
+            data.extend(mp4::piece(&picture, self.number, self.time, parts(LONGEST) as u32));
             pieces.push(Piece { begins, time: self.time as u32, data });
-            self.time += u64::from(length);
         }
-        self.last = Some(now);
+        // Looks at the screen are not even, so one that came late may be made up for.
+        let due = self.due.map_or(now, |due| due.max(now - EACH));
+        self.due = Some(due + EACH);
         Some(pieces)
     }
 }
@@ -244,13 +259,39 @@ mod tests {
             let now = start + Duration::from_millis(number * 20);
             assert!(film.is_ready(now, 0));
             pixels[number as usize * 90_000..][..40_000].fill(200);
-            let pieces = film.next(&pixels, SIZE.0, now).unwrap();
+            let pieces = film.next(&pixels, SIZE.0, now, now).unwrap();
             assert_eq!((pieces.len(), pieces[0].begins.is_some()), (1, number == 0));
-            assert!(number == 0 || pieces[0].time > last);
+            assert_eq!(pieces[0].time - last, if number == 0 { 0 } else { 1800 }); // 20 ms
             last = pieces[0].time;
             assert!(!film.is_ready(now + Duration::from_millis(5), 0));
         }
         let later = start + Duration::from_secs(1);
         assert!(!film.is_ready(later, 0) && film.is_ready(later, 1)); // five are under way
+        // After a pause it goes on at once, and what seems to come from before does not go back.
+        assert_eq!(film.next(&pixels, SIZE.0, later, later).unwrap()[0].time - last, 9000);
+        assert_eq!(film.next(&pixels, SIZE.0, start, later).unwrap()[0].time - last, 9090);
+    }
+
+    #[test]
+    fn no_more_pictures_than_a_display_shows() {
+        let mut film = Film::new(Area { left: 0, top: 0, right: 128, bottom: 96 }, 70).unwrap();
+        let (pixels, start) = (vec![80_u8; 128 * 96 * 4], Instant::now());
+        // Looked at every 7 ms, with a new picture each time, and with 60 a second.
+        let mut count = |begin: u64, new: &dyn Fn(u64) -> bool| {
+            let mut waits = false;
+            let looks = (0..1000_u64).step_by(7).filter(|look| {
+                let now = start + Duration::from_millis(begin + look);
+                waits |= new(*look);
+                let films = waits && film.is_ready(now, u32::MAX - UNDER_WAY);
+                if films {
+                    film.next(&pixels, 128, now, now).unwrap();
+                    waits = false;
+                }
+                films
+            });
+            looks.count()
+        };
+        assert!((59..=62).contains(&count(0, &|_| true)));
+        assert!(count(2000, &|look| look * 60 / 1000 != look.saturating_sub(7) * 60 / 1000) >= 58); // none is left out
     }
 }

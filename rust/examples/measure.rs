@@ -38,6 +38,17 @@ fn main() {
     use_real_pixels();
     println!("memory at the start: {:.1} MB", memory());
     for monitor in monitors() {
+        if let Ok(mut grabber) = Grabber::new(monitor.clone(), fit((monitor.width, monitor.height), (1024, 600))) {
+            let (mut ages, end) = (vec![], Instant::now() + Duration::from_secs(2));
+            while Instant::now() < end {
+                if grabber.grab() == Grab::New {
+                    ages.extend(grabber.at().map(|at| at.elapsed()));
+                }
+                std::thread::sleep(Duration::from_millis(5));
+            }
+            let age = if ages.is_empty() { "none".into() } else { format!("{:.1} ms old", middle(ages.clone())) };
+            println!("{} new pictures with a time in 2 s, {age}", ages.len());
+        }
         let size = fit(monitor.size(), (1024, 600));
         println!("{} {:?} at {},{} as {size:?}", monitor.device, monitor.size(), monitor.left, monitor.top);
         let mut old = Grabber::plain(monitor.clone(), size).unwrap();

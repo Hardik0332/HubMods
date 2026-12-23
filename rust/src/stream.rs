@@ -129,6 +129,10 @@ impl Default for Pace {
 pub trait Pictures {
     fn grab(&mut self) -> Grab;
     fn pixels(&self) -> &[u8];
+    /// When the last picture came onto the screen, if that is known.
+    fn at(&self) -> Option<Instant> {
+        None
+    }
     /// Whether looking costs nothing while nothing changes.
     fn eager(&self) -> bool;
 }
@@ -169,6 +173,9 @@ impl Pictures for Grabber {
     }
     fn pixels(&self) -> &[u8] {
         Grabber::pixels(self)
+    }
+    fn at(&self) -> Option<Instant> {
+        Grabber::at(self)
     }
     fn eager(&self) -> bool {
         self.uses_card()
@@ -487,6 +494,8 @@ struct Source {
     pixels: Vec<u8>,
     /// Counts the pictures.
     version: u64,
+    /// When the last one came onto the screen.
+    at: Option<Instant>,
     /// When each tile last changed.
     last_moves: Vec<Instant>,
     /// The window in front and where it was lately.
@@ -664,7 +673,7 @@ impl Seen {
             info!("filming {} x {} at {}, {}", area.right - area.left, area.bottom - area.top, area.left, area.top);
         }
         let Some(film) = self.film.as_mut().filter(|film| film.is_ready(now, news.taken)) else { return Ok(vec![]) };
-        let Some(pieces) = film.next(&source.pixels, source.size.0, now) else {
+        let Some(pieces) = film.next(&source.pixels, source.size.0, source.at.unwrap_or(now), now) else {
             self.stop(source.size);
             return Err(());
         };
@@ -889,6 +898,7 @@ impl<W: Windows, E: Extra> Worker<W, E> {
                 if let Some(pictures) = &mut pictures {
                     if now >= next_look {
                         if pictures.grab() == Grab::New && source.see(pictures.pixels(), now) {
+                            source.at = pictures.at().or(Some(now));
                             moved = now;
                         }
                         // Only of a screen that is not shrunk: otherwise nothing moves by whole pixels.

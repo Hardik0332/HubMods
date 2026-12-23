@@ -75,7 +75,9 @@ const screen_ = (() => {
     && window.MediaSource && MediaSource.isTypeSupported('video/mp4; codecs="avc1.4D4028"');
   const CLOCK = 90000;
   const TOO_LATE = 180; // milliseconds from the network to the eye
-  let video = null; // { element, buffer, waiting, arrived, waits, shown, plays, since }
+  const SPARE = 0.02; // seconds for unpacking a picture
+  let video = null;
+  let pause = 30; // seconds until it is tried again after it went wrong
 
   const tell = (word) => send({ t: 'video', k: word });
   const middle = (numbers) => [...numbers].sort((a, b) => a - b)[numbers.length >> 1];
@@ -87,7 +89,13 @@ const screen_ = (() => {
     }
     endVideo();
     const element = document.createElement('video');
-    const mine = { element, waiting: [], arrived: new Map(), waits: [], shown: 0, plays: false, since: performance.now(), cleaned: 0 };
+    const mine = {
+      element, buffer: null, plays: false, cleaned: 0, since: performance.now(),
+      waiting: [], // pieces for the buffer
+      arrived: new Map(), // time in the video: when it came
+      spares: [], // how long before their time the last pictures came: [now, seconds]
+      waits: [], stops: 0, dropped: 0, counted: 0, shown: 0,
+    };
     video = mine;
     Object.assign(element, { muted: true, playsInline: true, className: 'film' });
     const box = canvas.getBoundingClientRect();
@@ -98,11 +106,12 @@ const screen_ = (() => {
     });
     const source = new MediaSource();
     element.src = URL.createObjectURL(source);
+    element.onwaiting = () => { mine.stops += 1; };
     element.onerror = () => giveUp(mine, element.error && element.error.message);
     source.onsourceopen = () => {
       URL.revokeObjectURL(element.src);
       mine.buffer = source.addSourceBuffer(message.kind);
-      mine.buffer.onupdateend = () => { if (mine === video) { keepUp(mine); append(mine); } };
+      mine.buffer.onupdateend = () => { if (mine === video) { forget(mine); append(mine); } };
       append(mine);
       element.play().catch(() => {});
     };
@@ -119,6 +128,7 @@ const screen_ = (() => {
     const time = new DataView(data).getUint32(4, true);
     video.arrived.set(time, performance.now());
     if (video.arrived.size > 90) video.arrived.delete(video.arrived.keys().next().value);
+    steer(video, time / CLOCK);
     video.waiting.push(new Uint8Array(data, 8));
     append(video);
     // It does not play at all.
@@ -135,17 +145,33 @@ const screen_ = (() => {
     }
   }
 
-  // Stays close to the newest picture, and forgets old ones.
-  function keepUp({ element, buffer }) {
-    const ranges = element.buffered;
-    if (!ranges.length) return;
-    const behind = ranges.end(ranges.length - 1) - element.currentTime;
-    if (behind > 0.4) element.currentTime = ranges.end(ranges.length - 1) - 0.02;
-    element.playbackRate = behind > 0.07 ? 1.1 : 1;
-    if (element.currentTime - video.cleaned > 20) {
-      video.cleaned = element.currentTime;
-      buffer.remove(0, element.currentTime - 12);
+  // The network is not even, so a picture has to come a little before its time, or motion
+  // stutters. But not long before, or everything is late. So the speed changes a little, until
+  // the latest one of the last second comes just in time.
+  function steer(mine, time) {
+    const { element, spares } = mine;
+    const now = performance.now();
+    spares.push([now, time - element.currentTime]);
+    while (spares[0][0] < now - 1000) spares.shift();
+    if (element.readyState < 3 || spares.length < 5) return;
+    const tooEarly = Math.min(...spares.map(([, spare]) => spare)) - SPARE;
+    let speed = element.playbackRate;
+    if (Math.abs(tooEarly) < 0.004) speed = 1;
+    else if (tooEarly > 0.05) speed = mine.plays ? 1.1 : 1.5; // nobody sees it yet
+    else if (tooEarly > 0.012) speed = 1.03;
+    else if (tooEarly < -0.012) speed = 0.97;
+    if (tooEarly > 1) {
+      element.currentTime = time - 0.05;
+      spares.length = 0;
     }
+    if (speed !== element.playbackRate) element.playbackRate = speed;
+  }
+
+  function forget(mine) {
+    const now = mine.element.currentTime;
+    if (now - mine.cleaned < 20) return;
+    mine.cleaned = now;
+    mine.buffer.remove(0, now - 12);
   }
 
   // How long each picture took from its arrival until it was seen.
@@ -165,19 +191,30 @@ const screen_ = (() => {
       mine.waits.splice(0, mine.waits.length - 8);
     }
     if (mine.plays && mine.waits.length >= 600) {
-      const late = middle(mine.waits);
-      window.note(`video: ${mine.waits.length} pictures, ${Math.round(late)} ms late, ${mine.element.getVideoPlaybackQuality().droppedVideoFrames} dropped`);
+      const now = performance.now();
+      const waits = [...mine.waits].sort((a, b) => a - b);
+      const at = (part) => Math.round(waits[Math.floor(waits.length * part)]);
+      const dropped = mine.element.getVideoPlaybackQuality().droppedVideoFrames;
+      if (mine.counted) {
+        window.note(`video: ${Math.round(600000 / (now - mine.counted))} pictures a second, ${at(0.5)} ms late, `
+          + `most ${at(0.05)} to ${at(0.95)}, ${dropped - mine.dropped} dropped, ${mine.stops} stops`);
+      }
+      Object.assign(mine, { counted: now, dropped, stops: 0 });
       mine.waits.length = 0;
-      if (late > TOO_LATE) giveUp(mine, 'too late');
+      if (at(0.5) > TOO_LATE) giveUp(mine, 'too late');
+      else pause = 30;
     }
   }
 
   function giveUp(mine, why) {
     if (mine !== video) return;
-    window.note(`video does not work here: ${why}`);
+    window.note(`video does not work here: ${why}, next try in ${pause} s`);
     endVideo();
     canPlay = false;
     tell('cannot');
+    // Perhaps it was only a bad moment.
+    setTimeout(() => { canPlay = true; tell('can'); }, pause * 1000);
+    pause = Math.min(pause * 2, 600);
   }
 
   function endVideo() {
