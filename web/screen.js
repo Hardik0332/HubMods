@@ -23,10 +23,12 @@ const screen_ = (() => {
     counted = { pictures: 0, unpack: 0, bytes: 0, since: 0 };
     if (mode !== 'display') return endVideo();
     room();
-    if (canPlay) tell('can');
-    if (!viewOnly && !described) describe();
-    if (!viewOnly) setTimeout(examine, 5000);
-    described = true;
+    if (!described) {
+      described = true;
+      if (!viewOnly) describe();
+      quiet = examineOnce();
+    }
+    if (canPlay) Promise.resolve(quiet).then(() => tell('can'));
   }
 
   function setSize({ w, h }) {
@@ -66,7 +68,7 @@ const screen_ = (() => {
         if (part.picture.close) part.picture.close();
       }
       count(performance.now() - began, data.byteLength);
-    }).catch(() => {}).then(() => send({ t: 'drawn' }));
+    }).catch(() => {}).then(() => quiet).then(() => send({ t: 'drawn' }));
   }
 
   // ---- a part of the screen as real video
@@ -311,20 +313,23 @@ const screen_ = (() => {
       + `video ${Boolean(video)}, decoder ${'VideoDecoder' in window}, peer ${'RTCPeerConnection' in window}, ${navigator.userAgent}`);
   }
 
-  // Finds out once what this device is slow at, for the log. It takes a few seconds, and waits
-  // for a moment with little to show. A clock that ticks does not matter.
-  let lately = []; // when the last pictures came
-  let examined = false;
-  let tries = 0;
-  async function examine() {
-    if (examined || mode !== 'display') return;
-    tries += 1;
-    const busy = lately.filter((each) => performance.now() - each < 2000).length > 5;
-    if (video || (busy && tries < 20)) {
-      setTimeout(examine, 2000);
-      return;
+  // Finds out what this device is slow at, for the log. Only once on each device, because it
+  // takes some seconds. The PC sends nothing meanwhile: it waits for "drawn".
+  const EXAMINED = '1'; // another number, and it is done again
+  let quiet = null;
+  function examineOnce() {
+    try {
+      if (viewOnly || localStorage.getItem('examined') === EXAMINED) return null;
+      localStorage.setItem('examined', EXAMINED); // first, or a failure would come each time
+    } catch {
+      return null;
     }
-    examined = true;
+    const wait = (time) => new Promise((go) => { setTimeout(go, time); });
+    const work = wait(1500).then(examine).catch((error) => window.note(`examines nothing: ${error}`));
+    return Promise.race([work, wait(20000)]);
+  }
+
+  async function examine() {
     const [width, height, part] = [1024, 600, 128];
     const page = new OffscreenCanvas(width, height);
     const ink = page.getContext('2d');
@@ -407,7 +412,6 @@ const screen_ = (() => {
   // Tells the log how fast this device is.
   function count(milliseconds, size) {
     const now = performance.now();
-    lately = [...lately.slice(-9), now];
     if (!counted.since) counted.since = now;
     counted.pictures += 1;
     counted.unpack += milliseconds;

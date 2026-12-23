@@ -82,11 +82,11 @@ impl Watch {
         (large && tiles.len() as f32 >= all as f32 * FILLED).then_some(area)
     }
 
-    /// The part to film, once it is certain.
+    /// The part to film, once it is certain. As it is now, because its edges may be noticed late.
     pub fn video(&mut self, now: Instant) -> Option<Area> {
         let area = self.around();
         match (&mut self.candidate, area) {
-            (Some((last, since)), Some(area)) if near(*last, area) => (now - *since >= SURE).then_some(*last),
+            (Some((last, since)), Some(area)) if near(*last, area) => (now - *since >= SURE).then_some(area),
             (candidate, area) => {
                 *candidate = area.map(|area| (area, now));
                 None
@@ -235,6 +235,20 @@ mod tests {
         // To the edge of the screen, where the last tiles are cut off.
         let all = Area::whole(SIZE);
         assert_eq!(play(&mut Watch::new(SIZE), start, 0..80, Some(all)).1, Some(all));
+    }
+
+    #[test]
+    fn edges_that_change_less_belong_to_it() {
+        // A dark edge of a film does not change with each picture, so it is noticed later.
+        let (mut watch, start, columns) = (Watch::new(SIZE), Instant::now(), SIZE.0.div_ceil(TILE) as usize);
+        let found = (0..60_u64).find_map(|picture| {
+            watch.see(|tile| {
+                let edge = tile % columns == 0 || tile % columns == columns - 1 || tile / columns == 18;
+                !edge || picture % 2 == 0
+            });
+            watch.video(start + Duration::from_millis(picture * 25))
+        });
+        assert_eq!(found, Some(Area::whole(SIZE)));
     }
 
     #[test]
