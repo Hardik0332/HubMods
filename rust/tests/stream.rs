@@ -792,3 +792,14 @@ fn a_display_that_cannot_play_a_video_gets_pictures() {
     }
     assert_eq!(setup.all().iter().filter(|each| is_film(each)).count(), films); // never again
 }
+
+#[test]
+fn fast_scrolling_is_no_video() {
+    // Now and then a page is scrolled so far that nothing of it is left on the screen.
+    let display = play_on(true, 130, |desk, step| {
+        desk.window = (0, 0);
+        desk.scrolled = if step % 4 == 0 { 300 + step as u32 * 7 } else { desk.scrolled + 300 * (step as u32 % 4) };
+    });
+    assert!(display.moves > 5, "{} moves", display.moves);
+    assert_eq!(display.films.2, 0);
+}

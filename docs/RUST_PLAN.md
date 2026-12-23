@@ -253,4 +253,8 @@ The log of the real Hub shows moves in only 2 of 171 reports, so real pages were
 | Hacker News | 15 of 15 | 316 KB | 1,906 KB |
 | GitHub | 5 of 5 | 297 KB | 679 KB |
 
-So the detection is not what keeps moves out of the log. Either little was scrolled there, or something in the running program is different. Still to see: the log after 30 seconds of scrolling on the Hub's screen.
+So the detection is not what keeps moves out of the log. Either little was scrolled there, or something in the running program is different.
+
+**On the Nest Hub, the same evening.** The user scrolled a page for a while: 42 and 27 % of the pictures were sent as moves, at 26 to 31 a second. So it was the first: little had been scrolled.
+
+But twice in that time HubMods began to film what looks like the page (1024 x 472 below the bars of the browser). A test with fast scrolling shows the same: single steps that go so far that nothing old is left cannot be moves, and look like a video. Since 0.7.4 no video begins where something moved in the last 3 seconds (`SCROLLS` in `stream.rs`). A real video on a page that was just scrolled therefore begins up to 3 seconds later.

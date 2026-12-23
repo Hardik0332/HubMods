@@ -44,6 +44,9 @@ const SHARPEN: f32 = 0.3;
 const SHARPEN_ALONG: f32 = 0.1;
 /// A move has to save so much of what would be sent otherwise.
 const WORTH_MOVING: f32 = 0.7;
+/// Where something moved, no video begins for so long. A page that is scrolled fast changes as
+/// much as one, but now and then it is seen that it only moved.
+const SCROLLS: Duration = Duration::from_secs(3);
 /// So long the places of a dragged window count. Pictures are a little behind Windows.
 const LATELY: Duration = Duration::from_millis(400);
 /// Displays show 60 pictures a second. More would only keep them busy.
@@ -563,6 +566,8 @@ struct Seen {
     uncovered: Option<Area>,
     /// The picture that was filmed last.
     filmed: u64,
+    /// The last things that moved: when, and where to.
+    moved: VecDeque<(Instant, Area)>,
 }
 
 struct Frame {
@@ -585,6 +590,7 @@ impl Seen {
             ends: false,
             uncovered: None,
             filmed: 0,
+            moved: VecDeque::new(),
         }
     }
 
@@ -668,6 +674,7 @@ impl Seen {
             && !news.leaves
             && !self.pixels.is_empty()
             && let Some(area) = self.watch.video(now)
+            && !self.moved.iter().any(|(at, moved)| now - *at < SCROLLS && moved.within(area).is_some())
         {
             self.film = Some(Film::new(area, moving.film).ok_or(())?);
             info!("filming {} x {} at {}, {}", area.right - area.left, area.bottom - area.top, area.left, area.top);
@@ -1040,6 +1047,12 @@ impl<W: Windows, E: Extra> Worker<W, E> {
             let frame =
                 seen.next(source, page.quality, plays, |tile| !page.slow && source.rests(tile, now, self.pace.rest));
             seen.at = now;
+            if let Some(area) = frame.moves.iter().map(Move::target).reduce(Area::join) {
+                if seen.moved.len() == 8 {
+                    seen.moved.pop_front();
+                }
+                seen.moved.push_back((now, area));
+            }
             if !frame.moves.is_empty() || !frame.parts.is_empty() {
                 let message = pack(&source.pixels, source.size, &frame.moves, &frame.parts);
                 if let Some(viewer) = self.stream.state().viewer(page.number) {
