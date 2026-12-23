@@ -214,3 +214,15 @@ Why the Hub's player still stops is not known. It never had to go back to pictur
 The slower start came from `steer`: it only jumped to the newest picture when more than a second behind, and a video chip that needs a second to begin is just under that. Until the video is shown, it now jumps from 0.25 s on. With a pretended chip like that: 1.4 s instead of 2.9.
 
 A windowless Edge stops drawing after 10 seconds, unless it is started with `--disable-backgrounding-occluded-windows --disable-renderer-backgrounding`.
+
+**0.7.2 on the Nest Hub, 2026-12-23.** The cause was the time to unpack: the Hub needs 26 to 28 ms for a picture, and had only 20 ms in reserve.
+
+| In reserve | Pictures that go wrong |
+|---|---|
+| 20 ms | 26.6 of 100 |
+| 50 ms | 11.8 of 100 |
+| 80 ms (kept) | 1.2 of 100 |
+
+With 80 ms, over 4,200 pictures of a film: 24 a second, all that the film has, 28 left out (0.7 %) and 28 stops, about one in 6 seconds instead of 1 to 2 a second. From the arrival to the eye it takes 91 to 94 ms instead of 53 to 56.
+
+Not better: a video still needs 1.6 to 2.8 s until it plays. The jump from 0.25 s on helped only the pretended chip. And the page forgets the reserve when it is loaded again, so the first 25 seconds of video are uneven each time.
