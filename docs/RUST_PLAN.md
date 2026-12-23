@@ -180,7 +180,7 @@ What never rests is sent as H.264 instead of pictures, but only that part of the
 
 Measured in Chrome on the development PC with `examples/page.rs film` (640 x 352, 30 pictures a second): 17 ms from arrival to the eye, 0.2 MB a second instead of 1.6.
 
-On the user's Nest Hub, 0.7.0 was smoother than pictures ("Yes, smoother"), 57 to 70 ms late, but its player left out a quarter to a third of the pictures. Two reasons, both gone since 0.7.1:
+On the user's Nest Hub, 0.7.0 was smoother than pictures ("Yes, smoother"), 57 to 70 ms late, but its player left out a quarter to a third of the pictures. Two reasons were found and removed in 0.7.1. That was enough in a browser on the PC, but not on the Hub, see below:
 
 - Each picture was shown for as long as the one before had been. A film with 24 pictures on a screen with 60 has them 33 and 50 ms apart in turns, so these came out swapped. Now each has the time at which it came onto the screen, which Windows tells (`LastPresentTime`), and may last 100 ms, so that the player never runs dry and stops.
 - The page changed the speed between 1 and 1.1 all the time. Now `steer` in `screen.js` looks at how long before its time the latest picture of the last second came, and keeps that at 20 ms, with 3 % more or less speed.
@@ -197,3 +197,14 @@ Measured with `examples/play.rs` and a network that takes 0 to 25 ms, in 6 secon
 | 60 a second: from the screen to the eye, 5 to 95 % | 43 to 55 ms | 55 to 56 ms |
 
 Do not measure in a browser that is not shown: it draws only a few times a second, and the video looks broken. A browser with `--headless=new` draws evenly.
+
+**0.7.1 on the Nest Hub, 2026-12-23.** The user: "Yes, smooth". But the log shows that the browser on the PC was no good model of the Hub:
+
+| | 0.7.0 | 0.7.1 |
+|---|---|---|
+| left out by the player | 26 to 35 % | 15 to 19 %, once 33 % |
+| stops | not counted | 1 to 2 a second |
+| from the arrival to the eye, middle | 57 to 70 ms | 53 to 56 ms, most between 30 and 80 |
+| from the start until it plays | mostly 0.9 to 1.5 s | 1.7 to 2.2 s |
+
+Why the Hub's player still stops is not known. It never had to go back to pictures.
