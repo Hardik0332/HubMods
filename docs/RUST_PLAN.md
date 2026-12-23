@@ -174,7 +174,7 @@ What never rests is sent as H.264 instead of pictures, but only that part of the
 - `video.rs` makes it with Windows' own encoder (Media Foundation, in software, no waiting pictures). Its functions are looked up while running, because Windows N does not have them; there, all stays pictures.
 - `mp4.rs` wraps each picture as a piece of an MP4 file without an end. It adds to the encoder's settings that no picture comes out of order. Without that note, players may hold some back.
 - The page plays it with Media Source Extensions in a `<video>` over the canvas. WebCodecs would be simpler, but browsers only have it on secure pages, and ours is http.
-- The page measures how long each picture takes from its arrival until it is seen. Pictures go on until 9 were seen (12 before 0.7.2) and the last ones took less than 180 ms. If the video does not start within 4 s, or gets later than that, the page says "cannot" and gets pictures from then on, and it tries again after 30 s, then after twice as long each time, up to 10 minutes.
+- The page measures how long each picture takes from its arrival until it is seen. Pictures go on until 6 were seen (12 before 0.7.2) and the last ones took less than 180 ms. If the video does not start within 4 s, or gets later than that, the page says "cannot" and gets pictures from then on, and it tries again after 30 s, then after twice as long each time, up to 10 minutes.
 - Until then the video is shown at 1 % and not at 0: at 0, Chrome draws it about once a second, and the measurement fails.
 - The preview in the window never gets video.
 
@@ -226,3 +226,7 @@ A windowless Edge stops drawing after 10 seconds, unless it is started with `--d
 With 80 ms, over 4,200 pictures of a film: 24 a second, all that the film has, 28 left out (0.7 %) and 28 stops, about one in 6 seconds instead of 1 to 2 a second. From the arrival to the eye it takes 91 to 94 ms instead of 53 to 56.
 
 Not better: a video still needs 1.6 to 2.8 s until it plays. The jump from 0.25 s on helped only the pretended chip. And the page forgets the reserve when it is loaded again, so the first 25 seconds of video are uneven each time.
+
+**Since 0.7.3.** The page keeps the reserve in the browser (`localStorage`), and tries all of them again only if more than 5 of 100 pictures go wrong later.
+
+At the start, only two pictures are under way until the page has seen one. Before, all pictures that came while the video chip woke up had to be unpacked one after another. If a player shows nothing before it has more, it gets one more every 0.3 s. With a pretended chip that needs 1 s to wake up and 27 ms for each picture, video begins after 1.4 to 1.7 s instead of 3.0. The log now has the steps of each start: `open`, `given` (the first picture), `ready`, `playing` and `seen`.

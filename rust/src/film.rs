@@ -26,6 +26,13 @@ const SURE: Duration = Duration::from_millis(700);
 pub const PAUSED: Duration = Duration::from_millis(500);
 /// Pictures under way to the page. More would pile up there.
 const UNDER_WAY: u32 = 5;
+/// At first, until the page has shown one: its player may need a second to wake up, and would then have to
+/// unpack all that came meanwhile.
+const FIRST: u32 = 2;
+/// So many belong to that time. The page does not show them yet, and the pauses between them
+/// would only make all that follows late.
+const BEGINNING: u32 = 4;
+const LONGEST_AT_FIRST: Duration = Duration::from_millis(40);
 /// Displays show 60 pictures a second. On average, no more are sent.
 const EACH: Duration = Duration::from_micros(16_500);
 /// Each picture may be shown for so long. It is not: the next one takes its place. But a player
@@ -150,7 +157,8 @@ impl Film {
     }
 
     pub fn is_ready(&self, now: Instant, taken: u32) -> bool {
-        self.number < taken + UNDER_WAY && self.due.is_none_or(|due| now >= due)
+        let most = taken + if taken < BEGINNING { FIRST } else { UNDER_WAY };
+        self.number < most && self.due.is_none_or(|due| now >= due)
     }
 
     /// Films a new picture that came onto the screen at `at`. Nothing if that did not work.
@@ -169,7 +177,8 @@ impl Film {
             // As far apart as they were on the screen. After a pause the video does not wait: it
             // goes on at once.
             if let Some(last) = self.last {
-                let step = at.saturating_duration_since(last).clamp(Duration::from_millis(1), LONGEST);
+                let longest = if self.number <= BEGINNING { LONGEST_AT_FIRST } else { LONGEST };
+                let step = at.saturating_duration_since(last).clamp(Duration::from_millis(1), longest);
                 self.time += parts(step);
             }
             self.last = self.last.max(Some(at));
@@ -257,16 +266,18 @@ mod tests {
         let mut last = 0;
         for number in 0..5_u64 {
             let now = start + Duration::from_millis(number * 20);
-            assert!(film.is_ready(now, 0));
+            // At first two are under way, later five.
+            assert!(film.is_ready(now, (number as u32).saturating_sub(1)));
+            assert!(number < 2 || !film.is_ready(now, number as u32 - 2));
             pixels[number as usize * 90_000..][..40_000].fill(200);
             let pieces = film.next(&pixels, SIZE.0, now, now).unwrap();
             assert_eq!((pieces.len(), pieces[0].begins.is_some()), (1, number == 0));
             assert_eq!(pieces[0].time - last, if number == 0 { 0 } else { 1800 }); // 20 ms
             last = pieces[0].time;
-            assert!(!film.is_ready(now + Duration::from_millis(5), 0));
+            assert!(!film.is_ready(now + Duration::from_millis(1), 9));
         }
         let later = start + Duration::from_secs(1);
-        assert!(!film.is_ready(later, 0) && film.is_ready(later, 1)); // five are under way
+        assert!(!film.is_ready(later, 3) && film.is_ready(later, 4));
         // After a pause it goes on at once, and what seems to come from before does not go back.
         assert_eq!(film.next(&pixels, SIZE.0, later, later).unwrap()[0].time - last, 9000);
         assert_eq!(film.next(&pixels, SIZE.0, start, later).unwrap()[0].time - last, 9090);

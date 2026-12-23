@@ -80,6 +80,11 @@ const screen_ = (() => {
   const SPARES = [0.02, 0.05, 0.08, 0.11];
   let spare = SPARES[0];
   let tried = []; // for each of them: how many of 100 pictures went wrong
+  let triedAt = 0;
+  try {
+    const kept = SPARES.indexOf(Number(localStorage.getItem('reserve')));
+    if (kept >= 0) [spare, tried.length] = [SPARES[kept], SPARES.length];
+  } catch { /* this browser keeps nothing */ }
   let video = null;
   let pause = 30; // seconds until it is tried again after it went wrong
 
@@ -100,6 +105,7 @@ const screen_ = (() => {
       spares: [], // how long before their time the last pictures came: [now, seconds]
       waits: [], stops: 0, dropped: 0, counted: 0, shown: 0,
       unpack: [], trial: null, allStops: 0,
+      awake: false, owed: 0, steps: {}, // of the start
     };
     video = mine;
     Object.assign(element, { muted: true, playsInline: true, className: 'film' });
@@ -116,16 +122,35 @@ const screen_ = (() => {
     source.onsourceopen = () => {
       URL.revokeObjectURL(element.src);
       mine.buffer = source.addSourceBuffer(message.kind);
+      step(mine, 'open');
       mine.buffer.onupdateend = () => { if (mine === video) { forget(mine); append(mine); } };
       append(mine);
-      element.play().catch(() => {});
+      element.play().then(() => step(mine, 'playing')).catch(() => {});
     };
+    element.oncanplay = () => step(mine, 'ready');
     canvas.after(element);
+    // If this player shows nothing before it has more pictures, it gets them one by one.
+    const more = setInterval(() => {
+      if (mine !== video || mine.awake) clearInterval(more);
+      else if (mine.owed) { mine.owed -= 1; tell('taken'); }
+    }, 300);
     element.requestVideoFrameCallback(function seen(now, about) {
       if (mine !== video) return;
       judge(mine, about);
       element.requestVideoFrameCallback(seen);
     });
+  }
+
+  function step(mine, name) {
+    mine.steps[name] ??= Math.round(performance.now() - mine.since);
+  }
+
+  // The PC waits with more pictures until one was seen. Otherwise they would pile up while the
+  // video chip wakes up, and it would have to unpack them all before it is up to date.
+  function wake(mine) {
+    mine.awake = true;
+    step(mine, 'seen');
+    for (; mine.owed; mine.owed -= 1) tell('taken');
   }
 
   function film(data) {
@@ -144,7 +169,9 @@ const screen_ = (() => {
     if (!mine.buffer || mine.buffer.updating || !mine.waiting.length) return;
     try {
       mine.buffer.appendBuffer(mine.waiting.shift());
-      tell('taken');
+      if (mine.awake) tell('taken');
+      else mine.owed += 1;
+      step(mine, 'given');
     } catch (error) {
       giveUp(mine, error);
     }
@@ -165,7 +192,7 @@ const screen_ = (() => {
     else if (tooEarly > 0.05) speed = mine.plays ? 1.1 : 1.5; // nobody sees it yet
     else if (tooEarly > 0.012) speed = 1.03;
     else if (tooEarly < -0.012) speed = 0.97;
-    if (tooEarly > (mine.plays ? 1 : 0.25)) {
+    if (tooEarly > (mine.plays ? 1 : 0.6)) {
       element.currentTime = time - 0.05;
       spares.length = 0;
     }
@@ -189,15 +216,23 @@ const screen_ = (() => {
       if (all < 100) return; // hardly a video
       tried.push(share);
       window.note(`video with ${spare * 1000} ms in reserve: ${share.toFixed(1)} of 100 pictures go wrong`);
-      if (share < 2) tried.length = SPARES.length;
+      if (share < 2) keepSpare();
       else if (tried.length < SPARES.length) spare = SPARES[tried.length];
       else {
         // 10 ms more are worth it if one picture less of 100 goes wrong.
         const costs = SPARES.map((each, number) => tried[number] + each * 100);
         spare = SPARES[costs.indexOf(Math.min(...costs))];
-        window.note(`video: ${spare * 1000} ms in reserve are best here`);
+        keepSpare();
       }
     }
+  }
+
+  // For the next time that this page is loaded, too.
+  function keepSpare() {
+    tried.length = SPARES.length;
+    triedAt = performance.now();
+    window.note(`video: ${spare * 1000} ms in reserve are best here`);
+    try { localStorage.setItem('reserve', spare); } catch { /* then it is tried again */ }
   }
 
   function forget(mine) {
@@ -214,16 +249,18 @@ const screen_ = (() => {
       if (Math.abs(each - time) < 200) { mine.waits.push(about.expectedDisplayTime - arrived); break; }
     }
     mine.shown += 1;
+    if (!mine.awake) wake(mine);
     if (about.processingDuration !== undefined) mine.unpack.push(about.processingDuration * 1000);
     if (mine.plays) tryOut(mine);
-    if (!mine.plays && mine.waits.length >= 9) {
-      if (middle(mine.waits.slice(-6)) < TOO_LATE + spare * 1000) {
+    if (!mine.plays && mine.waits.length >= 6) {
+      if (middle(mine.waits.slice(-4)) < TOO_LATE + spare * 1000) {
         mine.plays = true;
         mine.element.classList.add('plays');
-        window.note(`video plays, ${Math.round(middle(mine.waits.slice(-6)))} ms late, begun in ${Math.round(performance.now() - mine.since)} ms`);
+        window.note(`video plays, ${Math.round(middle(mine.waits.slice(-4)))} ms late, begun in ${Math.round(performance.now() - mine.since)} ms, `
+          + `${spare * 1000} ms in reserve, steps ${JSON.stringify(mine.steps)}`);
         tell('plays');
       }
-      mine.waits.splice(0, mine.waits.length - 6);
+      mine.waits.splice(0, mine.waits.length - 4);
     }
     if (mine.plays && mine.waits.length >= 600) {
       const now = performance.now();
@@ -235,6 +272,9 @@ const screen_ = (() => {
           + `most ${at(0.05)} to ${at(0.95)}, ${dropped - mine.dropped} dropped, ${mine.stops} stops, ${spare * 1000} ms in reserve, `
           + `${mine.unpack.length ? Math.round(middle(mine.unpack)) : '?'} ms to unpack`);
       }
+      // Something changed since the reserve was chosen.
+      const wrong = (dropped - mine.dropped + mine.stops) / 600;
+      if (mine.counted && wrong > 0.05 && tried.length >= SPARES.length && now - triedAt > 600000) [spare, tried] = [SPARES[0], []];
       Object.assign(mine, { counted: now, dropped, stops: 0, unpack: [] });
       mine.waits.length = 0;
       if (at(0.5) > TOO_LATE + spare * 1000) giveUp(mine, 'too late');
