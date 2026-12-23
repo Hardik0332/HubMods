@@ -120,7 +120,7 @@ fn main() {
         );
         for quality in [70, 92] {
             let mut length = 0;
-            let took = time(|| length = pack(new.pixels(), size, &[], &[(Area::whole(size), quality)], &[]).len());
+            let took = time(|| length = pack(new.pixels(), size, &[], &[(Area::whole(size), quality)]).len());
             println!("  pack all, quality {quality}: {took:.1} ms, {} KB", length / 1024);
         }
         let (mut fresh, start) = (0, Instant::now());

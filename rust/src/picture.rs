@@ -72,8 +72,8 @@ impl Area {
 
 /// A message for the page: how many moves and how many parts. Then for each move the box and where
 /// it goes, for each part its place and length, and at last all parts as JPEG. `pixels` is the whole picture, blue first, four bytes for each pixel. Each part comes
-/// with its quality. After them come the boxes that stand `still` while something moves.
-pub fn pack(pixels: &[u8], size: Size, moves: &[Move], parts: &[(Area, u8)], still: &[Area]) -> Vec<u8> {
+/// with its quality.
+pub fn pack(pixels: &[u8], size: Size, moves: &[Move], parts: &[(Area, u8)]) -> Vec<u8> {
     // Also a few new lines of a scrolled page are cut, so that all cores of the display unpack.
     let all: u32 = parts.iter().map(|(area, _)| area.pixels()).sum();
     let most = (all / CORES).clamp(SMALLEST_STRIP, STRIP);
@@ -106,11 +106,6 @@ pub fn pack(pixels: &[u8], size: Size, moves: &[Move], parts: &[(Area, u8)], sti
         message.extend((bytes.len() as u32).to_le_bytes());
     }
     packed.iter().for_each(|bytes| message.extend(bytes));
-    for area in still {
-        for number in [area.left, area.top, area.right - area.left, area.bottom - area.top] {
-            message.extend((number as u16).to_le_bytes());
-        }
-    }
     message
 }
 
@@ -146,7 +141,7 @@ mod tests {
         pixels.as_chunks_mut().0.fill([30, 80, 220, 0]); // blue, green, red
         let small = Area { left: 32, top: 64, right: 64, bottom: 96 };
         let shift = Move { area: small, right: -10, down: 300 };
-        let message = pack(&pixels, SIZE, &[shift], &[(small, FULL_COLOUR), (Area::whole(SIZE), 50)], &[small]);
+        let message = pack(&pixels, SIZE, &[shift], &[(small, FULL_COLOUR), (Area::whole(SIZE), 50)]);
         assert_eq!([3, 5, 7, 9, 11, 13].map(|at| number(&message[at..at + 2])), [32, 64, 32, 32, 22, 364]);
         // The large one in strips of whole tiles.
         assert_eq!(message[..3], [5, 1, 5]);
@@ -167,7 +162,6 @@ mod tests {
             }
             at += length;
         }
-        assert_eq!([0, 2, 4, 6].map(|each| number(&message[at + each..][..2])), [32, 64, 32, 32]); // stands still
-        assert_eq!(at + 8, message.len());
+        assert_eq!(at, message.len());
     }
 }

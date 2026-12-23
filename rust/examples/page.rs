@@ -1,4 +1,4 @@
-//! The page server alone, for a look in a browser: page <port> [scroll [fast] | film]
+//! The page server alone, for a look in a browser: page <port> [rest | scroll [fast] | film]
 //! With "scroll" all of the painted screen moves, which is the hardest case.
 //! Takes what the dock and the settings would do as JSON lines, and prints what was done on a
 //! page. The Windows screen it shows is painted, so nothing of the real one is seen.
@@ -64,7 +64,8 @@ impl Pictures for Painting {
             return self.film();
         }
         let (width, height) = self.size;
-        let left = (self.start.elapsed().as_millis() / 6) as u32 % (width - 120);
+        let rests = std::env::args().any(|word| word == "rest");
+        let left = if rests { 200 } else { (self.start.elapsed().as_millis() / 6) as u32 % (width - 120) };
         if left == self.last {
             return Grab::Same;
         }

@@ -7,7 +7,6 @@ use std::collections::HashMap;
 
 use crate::display::Size;
 use crate::picture::Area;
-use crate::region::Region;
 
 /// Columns are looked at in strips of this width, because a page rarely scrolls all across.
 const STRIP: u32 = 64;
@@ -151,35 +150,6 @@ pub fn scrolled(before: &[u8], now: &[u8], size: Size, changed: Area) -> Vec<Mov
     boxes.into_iter().filter_map(|each| Move::inside(from(each), 0, down, size)).collect()
 }
 
-/// What stands still where a scrolled page brings new lines, such as a button in the corner. The
-/// display lets the page glide there, and must not take these along. Not what is empty, in the
-/// colour that most of the page has.
-pub fn still(before: &[u8], now: &[u8], size: Size, ways: &[Move]) -> Vec<Area> {
-    let mut region = Region::none(size);
-    for way in ways.iter().filter(|way| way.right == 0) {
-        let (from, to) = (way.area, way.target());
-        let new = if way.down < 0 {
-            Area { top: to.bottom, bottom: from.bottom, ..from }
-        } else {
-            Area { top: from.top, bottom: to.top, ..from }
-        };
-        region.add(&Region::of(size, new));
-    }
-    if region.is_empty() {
-        return vec![];
-    }
-    let mut colours: HashMap<&[u8], usize> = HashMap::new();
-    now.as_chunks::<4>().0.iter().step_by(97).for_each(|pixel| *colours.entry(&pixel[..3]).or_default() += 1);
-    let page = colours.into_iter().max_by_key(|(_, count)| *count).map_or(&[][..], |(colour, _)| colour);
-    region.retain(|tile| {
-        let row = |row: u32| ((row * size.0 + tile.left) * 4) as usize..((row * size.0 + tile.right) * 4) as usize;
-        let same = (tile.top..tile.bottom).all(|each| before[row(each)] == now[row(each)]);
-        same && (tile.top..tile.bottom)
-            .any(|each| now[row(each)].as_chunks::<4>().0.iter().any(|pixel| &pixel[..3] != page))
-    });
-    region.areas()
-}
-
 /// The rows of a strip that hold what was `down` rows further up before.
 fn moved_rows(before: &[Option<u64>], now: &[Option<u64>], down: i32) -> Vec<(i32, i32)> {
     let mut found: Vec<(i32, i32)> = Vec::new();
@@ -233,6 +203,7 @@ fn way(before: &[Option<u64>], now: &[Option<u64>]) -> Option<i32> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::region::Region;
     use crate::secrets::below;
 
     const SIZE: Size = (640, 480);
@@ -362,26 +333,5 @@ mod tests {
         }
         assert_eq!(Move::inside([0, 0, 10, 10], 0, 0, SIZE), None);
         assert_eq!(Move::inside([0, 0, 10, 10], -20, 0, SIZE), None);
-    }
-
-    #[test]
-    fn says_what_stands_still_among_new_lines() {
-        let (page, all) = (page(), Area::whole(SIZE));
-        let (mut before, mut now) = (vec![0; (SIZE.0 * SIZE.1 * 4) as usize], vec![0; (SIZE.0 * SIZE.1 * 4) as usize]);
-        write(&mut before, &page, all, 200);
-        write(&mut now, &page, all, 320);
-        let button = Area { left: 544, top: 384, right: 608, bottom: 448 };
-        let empty = Area { left: 32, top: 384, right: 160, bottom: 448 };
-        for pixels in [&mut before, &mut now] {
-            for (area, colour) in [(button, 90), (empty, 250)] {
-                for row in area.top..area.bottom {
-                    let start = ((row * SIZE.0 + area.left) * 4) as usize;
-                    pixels[start..start + ((area.right - area.left) * 4) as usize].fill(colour);
-                }
-            }
-        }
-        let way = Move { area: Area { top: 120, ..all }, right: 0, down: -120 };
-        assert_eq!(still(&before, &now, SIZE, &[way]), [button]); // but not the empty place
-        assert_eq!(still(&before, &now, SIZE, &[]), []);
     }
 }

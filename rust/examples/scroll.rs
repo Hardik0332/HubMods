@@ -31,7 +31,7 @@ fn main() {
             large += 1;
             let bytes = |region: &Region| {
                 let parts: Vec<_> = region.areas().into_iter().map(|area| (area, quality)).collect();
-                pack(&new, size, &[], &parts, &[]).len()
+                pack(&new, size, &[], &parts).len()
             };
             let around = changed.areas().into_iter().reduce(Area::join).unwrap();
             let start = std::time::Instant::now();

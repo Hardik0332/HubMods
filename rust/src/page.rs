@@ -520,7 +520,7 @@ impl State {
         let (Some(stream), Some(viewer)) = (&self.stream, page.viewer) else { return };
         let number = |name: &str, high: f64| message[name].as_f64().filter(|each| (0.0..=high).contains(each));
         match kind {
-            "drawn" => stream.drawn(viewer, number("w", 1000.0).map(|work| Duration::from_secs_f64(work / 1000.0))),
+            "drawn" => stream.drawn(viewer),
             "video" => stream.video(viewer, message["k"].as_str().unwrap_or("")),
             "room" => {
                 if let (Some(width), Some(height)) = (number("w", 10_000.0), number("h", 10_000.0))
