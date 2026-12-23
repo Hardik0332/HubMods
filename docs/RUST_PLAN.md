@@ -230,3 +230,14 @@ Not better: a video still needs 1.6 to 2.8 s until it plays. The jump from 0.25 
 **Since 0.7.3.** The page keeps the reserve in the browser (`localStorage`), and tries all of them again only if more than 5 of 100 pictures go wrong later.
 
 At the start, only two pictures are under way until the page has seen one. Before, all pictures that came while the video chip woke up had to be unpacked one after another. If a player shows nothing before it has more, it gets one more every 0.3 s. With a pretended chip that needs 1 s to wake up and 27 ms for each picture, video begins after 1.4 to 1.7 s instead of 3.0. The log now has the steps of each start: `open`, `given` (the first picture), `ready`, `playing` and `seen`.
+
+**0.7.3 on the Nest Hub, 2026-12-23.** This time the Hub chose 110 ms: 24.2 of 100 pictures went wrong with 20 ms, 3.6 with 50, 2.4 with 80 and none with 110. It kept that through three restarts of HubMods.
+
+| | 0.7.2 | 0.7.3 |
+|---|---|---|
+| from the start until it plays | 1.6 to 2.8 s | 0.6 to 1.2 s, middle 0.7 s of 20 starts |
+| left out | 28 of 4,200 | 26 of 9,600, 22 of them in one stretch |
+| stops | 28 | 3 |
+| from the arrival to the eye, middle | 91 to 94 ms | 111 to 125 ms |
+
+Waking up the player takes most of the start: about 0.5 s until the first picture is seen.
