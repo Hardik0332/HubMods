@@ -24,10 +24,8 @@ const screen_ = (() => {
     if (mode !== 'display') return endVideo();
     room();
     if (canPlay) tell('can');
-    if (!viewOnly && !described) {
-      describe();
-      setTimeout(examine, 5000);
-    }
+    if (!viewOnly && !described) describe();
+    if (!viewOnly) setTimeout(examine, 5000);
     described = true;
   }
 
@@ -313,15 +311,20 @@ const screen_ = (() => {
       + `video ${Boolean(video)}, decoder ${'VideoDecoder' in window}, peer ${'RTCPeerConnection' in window}, ${navigator.userAgent}`);
   }
 
-  // Finds out once what this device is slow at, for the log. It takes four seconds, and waits
-  // until nothing else is to be shown.
-  let lastPicture = 0;
+  // Finds out once what this device is slow at, for the log. It takes a few seconds, and waits
+  // for a moment with little to show. A clock that ticks does not matter.
+  let lately = []; // when the last pictures came
+  let examined = false;
+  let tries = 0;
   async function examine() {
-    if (mode !== 'display') return;
-    if (video || performance.now() - lastPicture < 3000) {
-      setTimeout(examine, 5000);
+    if (examined || mode !== 'display') return;
+    tries += 1;
+    const busy = lately.filter((each) => performance.now() - each < 2000).length > 5;
+    if (video || (busy && tries < 20)) {
+      setTimeout(examine, 2000);
       return;
     }
+    examined = true;
     const [width, height, part] = [1024, 600, 128];
     const page = new OffscreenCanvas(width, height);
     const ink = page.getContext('2d');
@@ -358,7 +361,8 @@ const screen_ = (() => {
       const tool = trial.getContext('2d', { alpha: false, ...options });
       tool.drawImage(page, 0, 0);
       document.body.append(trial);
-      const next = () => new Promise(requestAnimationFrame);
+      // A browser that shows nothing at the moment must not stop this.
+      const next = () => new Promise((go) => { requestAnimationFrame(go); setTimeout(go, 100); });
       for (let turn = 0; turn < 5; turn += 1) await next();
       const began = performance.now();
       let own = 0;
@@ -382,13 +386,28 @@ const screen_ = (() => {
     drawn.move = await show({}, move);
     drawn['move, processor'] = await show({ willReadFrequently: true }, move);
     drawn['move, at once'] = await show({ desynchronized: true }, move);
+    // From one canvas to another, and back with the next picture.
+    const other = document.createElement('canvas');
+    [other.width, other.height] = [width, height];
+    const second = other.getContext('2d', { alpha: false });
+    drawn['move, two'] = await show({}, (tool, trial) => {
+      second.drawImage(trial, 0, part, width, height - part, 0, 0, width, height - part);
+      second.drawImage(lines, 0, height - part);
+      tool.drawImage(other, 0, 0);
+    });
+    // The whole canvas slides, and nothing is drawn.
+    let slid = 0;
+    drawn.slide = await show({}, (tool, trial) => {
+      slid += 1;
+      trial.style.transform = `translateY(${-(slid % 5) * 20}px)`;
+    });
     window.note(`draws: ${JSON.stringify(drawn)}`);
   }
 
   // Tells the log how fast this device is.
   function count(milliseconds, size) {
     const now = performance.now();
-    lastPicture = now;
+    lately = [...lately.slice(-9), now];
     if (!counted.since) counted.since = now;
     counted.pictures += 1;
     counted.unpack += milliseconds;
