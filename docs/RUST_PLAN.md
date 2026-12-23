@@ -174,7 +174,7 @@ What never rests is sent as H.264 instead of pictures, but only that part of the
 - `video.rs` makes it with Windows' own encoder (Media Foundation, in software, no waiting pictures). Its functions are looked up while running, because Windows N does not have them; there, all stays pictures.
 - `mp4.rs` wraps each picture as a piece of an MP4 file without an end. It adds to the encoder's settings that no picture comes out of order. Without that note, players may hold some back.
 - The page plays it with Media Source Extensions in a `<video>` over the canvas. WebCodecs would be simpler, but browsers only have it on secure pages, and ours is http.
-- The page measures how long each picture takes from its arrival until it is seen. Pictures go on until 12 were seen and the last ones took less than 180 ms. If the video does not start within 4 s, or gets later than that, the page says "cannot" and gets pictures from then on, and it tries again after 30 s, then after twice as long each time, up to 10 minutes.
+- The page measures how long each picture takes from its arrival until it is seen. Pictures go on until 9 were seen (12 before 0.7.2) and the last ones took less than 180 ms. If the video does not start within 4 s, or gets later than that, the page says "cannot" and gets pictures from then on, and it tries again after 30 s, then after twice as long each time, up to 10 minutes.
 - Until then the video is shown at 1 % and not at 0: at 0, Chrome draws it about once a second, and the measurement fails.
 - The preview in the window never gets video.
 
@@ -208,3 +208,9 @@ Do not measure in a browser that is not shown: it draws only a few times a secon
 | from the start until it plays | mostly 0.9 to 1.5 s | 1.7 to 2.2 s |
 
 Why the Hub's player still stops is not known. It never had to go back to pictures.
+
+**Since 0.7.2.** The stops could not be made to happen on the PC: not with a picture held back, a processor six times slower, or a network that takes up to 120 ms. So the page finds out on the display. While a video plays, it tries 20, 50, 80 and 110 ms in reserve for 7 seconds each (`tryOut` in `screen.js`), until less than 2 of 100 pictures go wrong. Otherwise it keeps the one with the best balance: 10 ms more have to save one picture of 100. The log says what each did, and how long a picture takes to unpack.
+
+The slower start came from `steer`: it only jumped to the newest picture when more than a second behind, and a video chip that needs a second to begin is just under that. Until the video is shown, it now jumps from 0.25 s on. With a pretended chip like that: 1.4 s instead of 2.9.
+
+A windowless Edge stops drawing after 10 seconds, unless it is started with `--disable-backgrounding-occluded-windows --disable-renderer-backgrounding`.

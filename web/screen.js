@@ -74,8 +74,12 @@ const screen_ = (() => {
   let canPlay = !viewOnly && 'requestVideoFrameCallback' in HTMLVideoElement.prototype
     && window.MediaSource && MediaSource.isTypeSupported('video/mp4; codecs="avc1.4D4028"');
   const CLOCK = 90000;
-  const TOO_LATE = 180; // milliseconds from the network to the eye
-  const SPARE = 0.02; // seconds for unpacking a picture
+  const TOO_LATE = 180; // milliseconds from the network to the eye, without the reserve
+  // Seconds that a picture comes before its time. Displays need more or less for unpacking, so
+  // each is tried in turn while a video plays, and what is best here is kept.
+  const SPARES = [0.02, 0.05, 0.08, 0.11];
+  let spare = SPARES[0];
+  let tried = []; // for each of them: how many of 100 pictures went wrong
   let video = null;
   let pause = 30; // seconds until it is tried again after it went wrong
 
@@ -95,6 +99,7 @@ const screen_ = (() => {
       arrived: new Map(), // time in the video: when it came
       spares: [], // how long before their time the last pictures came: [now, seconds]
       waits: [], stops: 0, dropped: 0, counted: 0, shown: 0,
+      unpack: [], trial: null, allStops: 0,
     };
     video = mine;
     Object.assign(element, { muted: true, playsInline: true, className: 'film' });
@@ -106,7 +111,7 @@ const screen_ = (() => {
     });
     const source = new MediaSource();
     element.src = URL.createObjectURL(source);
-    element.onwaiting = () => { mine.stops += 1; };
+    element.onwaiting = () => { mine.stops += 1; mine.allStops += 1; };
     element.onerror = () => giveUp(mine, element.error && element.error.message);
     source.onsourceopen = () => {
       URL.revokeObjectURL(element.src);
@@ -154,17 +159,45 @@ const screen_ = (() => {
     spares.push([now, time - element.currentTime]);
     while (spares[0][0] < now - 1000) spares.shift();
     if (element.readyState < 3 || spares.length < 5) return;
-    const tooEarly = Math.min(...spares.map(([, spare]) => spare)) - SPARE;
+    const tooEarly = Math.min(...spares.map(([, spare]) => spare)) - spare;
     let speed = element.playbackRate;
     if (Math.abs(tooEarly) < 0.004) speed = 1;
     else if (tooEarly > 0.05) speed = mine.plays ? 1.1 : 1.5; // nobody sees it yet
     else if (tooEarly > 0.012) speed = 1.03;
     else if (tooEarly < -0.012) speed = 0.97;
-    if (tooEarly > 1) {
+    if (tooEarly > (mine.plays ? 1 : 0.25)) {
       element.currentTime = time - 0.05;
       spares.length = 0;
     }
     if (speed !== element.playbackRate) element.playbackRate = speed;
+  }
+
+  // Counts what goes wrong with this reserve for a while, then takes the next one or the best.
+  function tryOut(mine) {
+    if (tried.length >= SPARES.length) return;
+    const now = performance.now();
+    const { totalVideoFrames, droppedVideoFrames } = mine.element.getVideoPlaybackQuality();
+    const wrong = droppedVideoFrames + mine.allStops;
+    if (!mine.trial) {
+      mine.trial = { from: now + 2500, until: now + 9500 }; // it needs a moment to settle
+    } else if (now >= mine.trial.from && mine.trial.all === undefined) {
+      Object.assign(mine.trial, { all: totalVideoFrames, wrong });
+    } else if (now >= mine.trial.until) {
+      const all = totalVideoFrames - mine.trial.all;
+      const share = (wrong - mine.trial.wrong) / Math.max(all, 1) * 100;
+      mine.trial = null;
+      if (all < 100) return; // hardly a video
+      tried.push(share);
+      window.note(`video with ${spare * 1000} ms in reserve: ${share.toFixed(1)} of 100 pictures go wrong`);
+      if (share < 2) tried.length = SPARES.length;
+      else if (tried.length < SPARES.length) spare = SPARES[tried.length];
+      else {
+        // 10 ms more are worth it if one picture less of 100 goes wrong.
+        const costs = SPARES.map((each, number) => tried[number] + each * 100);
+        spare = SPARES[costs.indexOf(Math.min(...costs))];
+        window.note(`video: ${spare * 1000} ms in reserve are best here`);
+      }
+    }
   }
 
   function forget(mine) {
@@ -181,14 +214,16 @@ const screen_ = (() => {
       if (Math.abs(each - time) < 200) { mine.waits.push(about.expectedDisplayTime - arrived); break; }
     }
     mine.shown += 1;
-    if (!mine.plays && mine.waits.length >= 12) {
-      if (middle(mine.waits.slice(-8)) < TOO_LATE) {
+    if (about.processingDuration !== undefined) mine.unpack.push(about.processingDuration * 1000);
+    if (mine.plays) tryOut(mine);
+    if (!mine.plays && mine.waits.length >= 9) {
+      if (middle(mine.waits.slice(-6)) < TOO_LATE + spare * 1000) {
         mine.plays = true;
         mine.element.classList.add('plays');
-        window.note(`video plays, ${Math.round(middle(mine.waits.slice(-8)))} ms late, begun in ${Math.round(performance.now() - mine.since)} ms`);
+        window.note(`video plays, ${Math.round(middle(mine.waits.slice(-6)))} ms late, begun in ${Math.round(performance.now() - mine.since)} ms`);
         tell('plays');
       }
-      mine.waits.splice(0, mine.waits.length - 8);
+      mine.waits.splice(0, mine.waits.length - 6);
     }
     if (mine.plays && mine.waits.length >= 600) {
       const now = performance.now();
@@ -197,11 +232,12 @@ const screen_ = (() => {
       const dropped = mine.element.getVideoPlaybackQuality().droppedVideoFrames;
       if (mine.counted) {
         window.note(`video: ${Math.round(600000 / (now - mine.counted))} pictures a second, ${at(0.5)} ms late, `
-          + `most ${at(0.05)} to ${at(0.95)}, ${dropped - mine.dropped} dropped, ${mine.stops} stops`);
+          + `most ${at(0.05)} to ${at(0.95)}, ${dropped - mine.dropped} dropped, ${mine.stops} stops, ${spare * 1000} ms in reserve, `
+          + `${mine.unpack.length ? Math.round(middle(mine.unpack)) : '?'} ms to unpack`);
       }
-      Object.assign(mine, { counted: now, dropped, stops: 0 });
+      Object.assign(mine, { counted: now, dropped, stops: 0, unpack: [] });
       mine.waits.length = 0;
-      if (at(0.5) > TOO_LATE) giveUp(mine, 'too late');
+      if (at(0.5) > TOO_LATE + spare * 1000) giveUp(mine, 'too late');
       else pause = 30;
     }
   }

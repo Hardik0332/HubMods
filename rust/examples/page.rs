@@ -31,10 +31,10 @@ struct Painting {
 }
 
 impl Painting {
-    /// A video in the middle of a page: 30 pictures a second for 8 seconds, then 4 seconds of rest.
+    /// A video in the middle of a page: 24 pictures a second for 56 seconds, then 4 seconds of rest.
     fn film(&mut self) -> Grab {
         let now = self.start.elapsed().as_millis() as u32;
-        let picture = (now / 12_000 * 240) + (now % 12_000).min(8_000) / 33;
+        let picture = (now / 60_000 * 1344) + (now % 60_000).min(56_000) * 24 / 1000;
         if picture == self.last {
             return Grab::Same;
         }
