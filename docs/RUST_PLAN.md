@@ -265,3 +265,22 @@ But twice in that time HubMods began to film what looks like the page (1024 x 47
 - they were sent in quality 84 to 92. While something large is scrolled they now have 72 at most (`SCROLLED` in `stream.rs`), which is 21 to 38 % less data than 92 on real pages. They turn sharp 120 ms after they rest. Slow scrolling brings little that is new, and is sharp at once as before.
 
 The log now says how many pictures a second there are while scrolling, without the pauses.
+
+**Gliding, since 0.7.6.** 0.7.5 made no difference for the user: still 26 to 27 pictures a second while scrolling, 43 to 47 ms there and back. The PC needs only about 2 ms for a step. So the pictures cannot come much faster, but the page can show more than it gets: it knows how far each picture moved, and goes there in two or three steps, one for each picture of the display (`glide` in `screen.js`).
+
+- The real canvas gets each picture at once and is always right. The steps are drawn on a second one above it (`.glider`), which disappears with the last step.
+- Lines on their way out come from the picture before, new lines from the new one.
+- What does not move along is left out, such as the mouse pointer or a button in the corner. Changed parts away from the new lines show such places. Where new lines come in, the PC says so (`still` in `moves.rs`), after the pictures in the message.
+- Moves of less than 12 pixels have no steps, nor what was not recognised as moved.
+
+The page now also says how long it worked on each picture, and the PC sends the next one after that time, or after half a trip if that is less, with up to three under way.
+
+Measured with a pretended display (four slow cores, 9 ms of network each way, 60 redraws a second, 6 pixels of scrolling in each ms). A whole picture takes it:
+
+| | 0.7.5 | 0.7.6 |
+|---|---|---|
+| 20 ms: pictures a second | 43 | 53 |
+| 40 ms: steps a second that are seen | 33 | 57 |
+| 40 ms: how uneven the steps are, in pixels | 93 | 40 |
+| 60 ms: steps a second that are seen | 23 | 50 |
+| 60 ms: how uneven the steps are, in pixels | 126 | 65 |

@@ -1,4 +1,4 @@
-//! The page server alone, for a look in a browser: page <port> [scroll | film]
+//! The page server alone, for a look in a browser: page <port> [scroll [fast] | film]
 //! With "scroll" all of the painted screen moves, which is the hardest case.
 //! Takes what the dock and the settings would do as JSON lines, and prints what was done on a
 //! page. The Windows screen it shows is painted, so nothing of the real one is seen.
@@ -27,6 +27,7 @@ struct Painting {
     start: Instant,
     last: u32,
     scroll: bool,
+    fast: bool,
     film: bool,
 }
 
@@ -68,7 +69,8 @@ impl Pictures for Painting {
             return Grab::Same;
         }
         self.last = left;
-        let scrolled = (self.start.elapsed().as_millis() / 4) as u32 % 4000;
+        let left = if self.fast { 400 } else { left }; // like a button that stands still
+        let scrolled = self.start.elapsed().as_millis() as u32 * if self.fast { 24 } else { 1 } / 4 % 40_000;
         for (at, pixel) in self.pixels.as_chunks_mut::<4>().0.iter_mut().enumerate() {
             let (x, y) = (at as u32 % width, at as u32 / width);
             let inside = (left..left + 100).contains(&x) && (height - 160..height - 60).contains(&y);
@@ -109,6 +111,7 @@ impl Windows for Painted {
             start: Instant::now(),
             last: u32::MAX,
             scroll: std::env::args().any(|word| word == "scroll"),
+            fast: std::env::args().any(|word| word == "fast"),
             film: std::env::args().any(|word| word == "film"),
         })
     }

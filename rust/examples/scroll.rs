@@ -21,24 +21,34 @@ fn main() {
     files.sort();
     let (mut large, mut found, mut without, mut with) = (0, 0, 0, 0);
     let (size, mut old) = load(&files[0]);
+    let mut took = [std::time::Duration::ZERO; 4]; // compare, find, try, pack
     for file in &files[1..] {
         let (_, new) = load(file);
+        let start = std::time::Instant::now();
         let changed = Region::difference(&old, &new, size);
+        let compared = start.elapsed();
         if changed.share() > 0.06 {
             large += 1;
             let bytes = |region: &Region| {
                 let parts: Vec<_> = region.areas().into_iter().map(|area| (area, quality)).collect();
-                pack(&new, size, &[], &parts).len()
+                pack(&new, size, &[], &parts, &[]).len()
             };
             let around = changed.areas().into_iter().reduce(Area::join).unwrap();
+            let start = std::time::Instant::now();
             let ways = scrolled(&old, &new, size, around);
+            let found_ways = start.elapsed();
             let mut moved = old.clone();
             ways.iter().for_each(|way| way.apply(&mut moved, size));
             let left = Region::difference(&moved, &new, size);
+            let tried = start.elapsed() - found_ways;
             let worth = !ways.is_empty() && left.share() < changed.share() * 0.7;
             found += u32::from(worth);
             without += bytes(&changed);
+            let start = std::time::Instant::now();
             with += bytes(if worth { &left } else { &changed });
+            for (sum, each) in took.iter_mut().zip([compared, found_ways, tried, start.elapsed()]) {
+                *sum += each;
+            }
             println!(
                 "changed {:.2}, {} boxes by {:?}, left {:.2}{}",
                 changed.share(),
@@ -50,5 +60,7 @@ fn main() {
         }
         old = new;
     }
+    let each = took.map(|each| format!("{:.1}", each.as_secs_f64() * 1000.0 / f64::from(large.max(1))));
+    println!("ms for each: compare {}, find {}, try {}, pack {}", each[0], each[1], each[2], each[3]);
     println!("{folder}: {found} of {large} large changes moved, {} KB instead of {} KB", with / 1024, without / 1024);
 }

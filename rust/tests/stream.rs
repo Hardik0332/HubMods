@@ -260,7 +260,7 @@ impl Setup {
     }
 
     fn drawn(&self) {
-        self.stream.drawn(self.viewer);
+        self.stream.drawn(self.viewer, None);
     }
 
     fn asked(&self) -> Vec<Option<(Size, Place)>> {
@@ -418,7 +418,7 @@ fn the_preview_is_slow_only_while_it_shows_itself() {
             while let Ok(message) = sent.try_recv() {
                 if matches!(message, Message::Binary(_)) {
                     count += 1;
-                    setup.stream.drawn(preview);
+                    setup.stream.drawn(preview, None);
                 }
             }
         }

@@ -34,7 +34,7 @@ use crate::region::Region;
 use crate::settings::DisplayChoice;
 use crate::touch::{FINGERS, Kind, Touch};
 
-const UNDER_WAY: usize = 2;
+const UNDER_WAY: usize = 3;
 const SHARP: u8 = FULL_COLOUR;
 /// A change of this share of the screen is small enough to be sent sharp at once.
 const SMALL: f32 = 0.12;
@@ -265,6 +265,8 @@ struct Viewer {
     last_sent: Option<Instant>,
     /// How long one takes there and back, on average.
     trip: Duration,
+    /// How long the page works on one, on average, without the time it waits. Zero if unknown.
+    work: Duration,
     /// Of large changes. Never more than what the user chose.
     quality: f32,
     next_at: Option<Instant>,
@@ -395,6 +397,7 @@ impl ScreenStream {
                 under_way: VecDeque::new(),
                 last_sent: None,
                 trip: Duration::ZERO,
+                work: Duration::ZERO,
                 quality: Moving::of(state.choice.quality).best,
                 next_at: None,
                 report: (Instant::now(), 0, 0, Duration::ZERO, 0),
@@ -417,11 +420,15 @@ impl ScreenStream {
         });
     }
 
-    pub fn drawn(&self, viewer: u64) {
+    /// `work` is how long the page worked on it, if it says so.
+    pub fn drawn(&self, viewer: u64, work: Option<Duration>) {
         self.tell(|state| {
             let moving = Moving::of(state.choice.quality);
             if let Some(viewer) = state.viewer(viewer) {
                 viewer.arrived(Instant::now(), moving);
+                if let Some(work) = work {
+                    viewer.work = if viewer.work.is_zero() { work } else { (viewer.work * 3 + work) / 4 };
+                }
             }
         });
     }
@@ -490,9 +497,10 @@ impl Viewer {
             (self.scrolled.1, self.scrolled.2) = (0, Duration::ZERO);
             if !self.preview && pictures > 20 {
                 info!(
-                    "{:.0} pictures a second, {} ms there and back, {} KB each, {} % with a move, large ones in quality {:.0}",
+                    "{:.0} pictures a second, {} ms there and back, {} ms of work, {} KB each, {} % with a move, large ones in quality {:.0}",
                     pictures as f32 / took.as_secs_f32(),
                     (trips / pictures).as_millis(),
+                    self.work.as_millis(),
                     bytes / pictures as usize / 1024,
                     moves * 100 / pictures,
                     self.quality,
@@ -502,11 +510,16 @@ impl Viewer {
         }
     }
 
-    /// Whether it can take another picture. The second one follows half a trip after the first,
-    /// so that it does not wait there and grow old.
+    /// Whether it can take another picture. The next ones follow as fast as the page works, so
+    /// that it always has something to do, but none waits there and grows old.
     fn is_ready(&self, now: Instant) -> bool {
-        let gap = if self.under_way.is_empty() { CLOSEST } else { CLOSEST.max(self.trip / 2) };
-        self.under_way.len() < UNDER_WAY && self.last_sent.is_none_or(|sent| now >= sent + gap)
+        let gap = match self.under_way.len() {
+            0 => CLOSEST,
+            _ if self.work.is_zero() => CLOSEST.max(self.trip / 2),
+            _ => CLOSEST.max(self.work.min(self.trip / 2)),
+        };
+        let most = if self.work.is_zero() { 2 } else { UNDER_WAY };
+        self.under_way.len() < most && self.last_sent.is_none_or(|sent| now >= sent + gap)
     }
 }
 
@@ -594,6 +607,8 @@ struct Frame {
     moves: Vec<Move>,
     /// With the quality of each.
     parts: Vec<(Area, u8)>,
+    /// What does not take part in the moves.
+    still: Vec<Area>,
     large: bool,
     scrolls: bool,
 }
@@ -665,6 +680,7 @@ impl Seen {
         }
         let just_moved = self.moved.back().is_some_and(|(at, _)| now - *at < STILL_SCROLLS);
         let scrolls = !moves.is_empty() || large && just_moved;
+        let still = moves::still(&self.pixels, &source.pixels, size, &moves);
         let quality = match large {
             true if scrolls => quality.min(SCROLLED),
             true => quality,
@@ -683,7 +699,7 @@ impl Seen {
             self.version = source.version;
         }
         let parts = |region: Region, quality| region.areas().into_iter().map(move |area| (area, quality));
-        Frame { moves, parts: parts(changed, quality).chain(parts(sharp, SHARP)).collect(), large, scrolls }
+        Frame { moves, parts: parts(changed, quality).chain(parts(sharp, SHARP)).collect(), still, large, scrolls }
     }
 
     fn stop(&mut self, size: Size) {
@@ -1088,7 +1104,7 @@ impl<W: Windows, E: Extra> Worker<W, E> {
                 seen.moved.push_back((now, area));
             }
             if !frame.moves.is_empty() || !frame.parts.is_empty() {
-                let message = pack(&source.pixels, source.size, &frame.moves, &frame.parts);
+                let message = pack(&source.pixels, source.size, &frame.moves, &frame.parts, &frame.still);
                 if let Some(viewer) = self.stream.state().viewer(page.number) {
                     viewer.under_way.push_back((now, frame.large, frame.scrolls));
                     viewer.last_sent = Some(now);
@@ -1158,6 +1174,7 @@ mod tests {
             under_way: VecDeque::new(),
             last_sent: None,
             trip: Duration::ZERO,
+            work: Duration::ZERO,
             quality: moving.best,
             next_at: None,
             report: (now, 0, 0, Duration::ZERO, 0),

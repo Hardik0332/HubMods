@@ -8,6 +8,7 @@ const screen_ = (() => {
   let mode = 'deck';
   let described = false;
   let queue = Promise.resolve();
+  let done = 0; // when the last picture was drawn
   let counted = { pictures: 0, unpack: 0, bytes: 0, since: 0 };
 
   function room() {
@@ -30,8 +31,12 @@ const screen_ = (() => {
 
   function setSize({ w, h }) {
     endVideo();
+    endGlide();
     canvas.width = w;
     canvas.height = h;
+    glider.width = w;
+    glider.height = h;
+    glider.style.setProperty('--shape', w / h);
     pen.imageSmoothingEnabled = false; // moves go by whole pixels
     // The largest size with the same shape that fits.
     canvas.style.setProperty('--shape', w / h);
@@ -57,15 +62,130 @@ const screen_ = (() => {
       parts.push(createImageBitmap(jpeg).then((picture) => ({ picture, x, y }), () => null));
       start += length;
     }
+    const still = [];
+    for (; start + 8 <= data.byteLength; start += 8) still.push([0, 2, 4, 6].map((at) => number(start + at)));
     queue = queue.then(() => Promise.all(parts)).then((all) => {
+      const steps = prepareGlide(moves);
       for (const [x, y, width, height, toX, toY] of moves) pen.drawImage(canvas, x, y, width, height, toX, toY, width, height);
       for (const part of all) {
         if (!part) continue;
         pen.drawImage(part.picture, part.x, part.y);
+        [part.width, part.height] = [part.picture.width, part.picture.height];
         if (part.picture.close) part.picture.close();
       }
+      if (steps > 1) glide(moves, steps, standing(moves, all, still));
       count(performance.now() - began, data.byteLength);
-    }).catch(() => {}).then(() => send({ t: 'drawn' }));
+    }).catch(() => {}).then(() => {
+      const now = performance.now();
+      // Without the time in which it waited for the one before, so that the PC knows how fast
+      // it may send.
+      send({ t: 'drawn', w: Math.round((now - Math.max(began, done)) * 10) / 10 });
+      done = now;
+    });
+  }
+
+  // ---- gliding
+
+  // This device cannot take a picture for each of its own, so a page that is scrolled fast would
+  // jump. But it knows how far the page moved, and goes there in steps. These are shown on a
+  // canvas above the real one, which is already where it has to be.
+  const glider = document.createElement('canvas');
+  const wing = glider.getContext('2d');
+  glider.className = 'glider';
+  glider.hidden = true;
+  canvas.after(glider);
+  const NEAR = 12; // pixels that need no steps
+  const MOST_STEPS = 3;
+  let lastScroll = 0;
+  let between = 33; // milliseconds from one scrolled picture to the next, on average
+  let gliding = 0; // counts them, so that an old one stops
+  let glided = { pictures: 0, steps: 0 }; // for the log
+
+  // Before the picture is drawn: keeps what is there now. Returns the number of steps.
+  function prepareGlide(moves) {
+    endGlide();
+    if (!moves.length || moves.some(([x, y, , , toX, toY]) => x !== toX || Math.abs(toY - y) < NEAR)) return 1;
+    const now = performance.now();
+    if (now - lastScroll < 150) between = between * 0.7 + (now - lastScroll) * 0.3;
+    lastScroll = now;
+    const steps = Math.max(1, Math.min(MOST_STEPS, Math.round(between / 16.7)));
+    if (steps < 2) return 1;
+    wing.clearRect(0, 0, glider.width, glider.height);
+    // Together, or one box would cover another.
+    for (const move of moves) shift(canvas, move, Math.round((move[5] - move[1]) / steps));
+    return steps;
+  }
+
+  // All that is between where a box was and where it goes, also the lines on their way out.
+  function shift(from, [x, y, width, height, , toY], by) {
+    const [top, end] = [Math.min(y, toY), Math.max(y, toY) + height];
+    const size = end - top - Math.abs(by);
+    wing.drawImage(from, x, by < 0 ? top - by : top, width, size, x, by < 0 ? top : top + by, width, size);
+  }
+
+  // The lines that come in at the end of a box, on their way.
+  function comeIn(moves, share) {
+    for (const [x, y, width, height, , toY] of moves) {
+      const way = toY - y;
+      const gone = Math.round(way * share);
+      const size = Math.abs(gone);
+      const top = way < 0 ? y + height + gone : y;
+      wing.drawImage(canvas, x, top + way - gone, width, size, x, top, width, size);
+    }
+  }
+
+  // Places where something does not move along, such as the mouse pointer: new parts that are not
+  // the lines that come in. With the way it would be dragged, which is left out.
+  function standing(moves, parts, still) {
+    const TILE = 32;
+    const places = [];
+    for (const part of parts) {
+      if (!part) continue;
+      const comes = moves.some(([, y, , height, , toY]) => {
+        const [top, end] = toY < y ? [toY + height, y + height] : [y, toY];
+        return part.y >= top - TILE && part.y + part.height <= end + TILE;
+      });
+      if (comes) continue;
+      const ways = moves.map(([, y, , , , toY]) => toY - y);
+      const [up, down] = [Math.min(0, ...ways), Math.max(0, ...ways)];
+      places.push([part.x, part.y + up, part.width, part.height + down - up]);
+    }
+    // And what stands still where new lines come in, says the PC.
+    const far = Math.max(...moves.map(([, y, , , , toY]) => Math.abs(toY - y))) + TILE;
+    for (const [x, y, width, height] of still) places.push([x - TILE, y - far, width + 2 * TILE, height + 2 * far]);
+    return places;
+  }
+
+  function glide(moves, steps, places) {
+    const mine = gliding;
+    glided.pictures += 1;
+    glided.steps += 1;
+    const leaveOut = () => places.forEach((place) => wing.clearRect(...place));
+    comeIn(moves, 1 / steps);
+    leaveOut();
+    glider.hidden = false;
+    let step = 1;
+    // The first of these comes before the first step is seen.
+    requestAnimationFrame(function next() {
+      requestAnimationFrame(() => {
+        if (mine !== gliding) return;
+        step += 1;
+        glided.steps += 1;
+        if (step >= steps) return endGlide();
+        for (const move of moves) {
+          const [before, now] = [step - 1, step].map((each) => Math.round((move[5] - move[1]) * each / steps));
+          shift(glider, move, now - before);
+        }
+        comeIn(moves, step / steps);
+        leaveOut();
+        next();
+      });
+    });
+  }
+
+  function endGlide() {
+    gliding += 1;
+    glider.hidden = true;
   }
 
   // ---- a part of the screen as real video
@@ -128,7 +248,7 @@ const screen_ = (() => {
       element.play().then(() => step(mine, 'playing')).catch(() => {});
     };
     element.oncanplay = () => step(mine, 'ready');
-    canvas.after(element);
+    glider.after(element);
     // If this player shows nothing before it has more pictures, it gets them one by one.
     const more = setInterval(() => {
       if (mine !== video || mine.awake) clearInterval(more);
@@ -320,6 +440,8 @@ const screen_ = (() => {
     const seconds = (now - counted.since) / 1000;
     if (seconds < 20) return;
     if (!viewOnly) {
+      if (glided.pictures) window.note(`glided ${glided.pictures} times in ${glided.steps} steps, ${Math.round(between)} ms between pictures`);
+      glided = { pictures: 0, steps: 0 };
       window.note(`${(counted.pictures / seconds).toFixed(1)} pictures a second, ${Math.round(counted.unpack / counted.pictures)} ms each, `
         + `${Math.round(counted.bytes / counted.pictures / 1024)} KB each`);
     }

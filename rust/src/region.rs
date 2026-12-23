@@ -108,6 +108,15 @@ impl Region {
         self.tiles.iter().filter(|tile| **tile).count() as f32 / self.tiles.len().max(1) as f32
     }
 
+    /// Keeps only the tiles of which this is true.
+    pub fn retain(&mut self, is_true: impl Fn(Area) -> bool) {
+        let (size, columns) = (self.size, self.columns.max(1));
+        for (at, tile) in self.tiles.iter_mut().enumerate().filter(|(_, tile)| **tile) {
+            let (left, top) = ((at % columns) as u32 * TILE, (at / columns) as u32 * TILE);
+            *tile = is_true(Area { left, top, right: (left + TILE).min(size.0), bottom: (top + TILE).min(size.1) });
+        }
+    }
+
     pub fn has(&self, tile: usize) -> bool {
         self.tiles[tile]
     }
