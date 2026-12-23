@@ -290,3 +290,26 @@ Measured with a pretended display (four slow cores, 9 ms of network each way, 60
 Instead of guessing, the page now finds out once what the display is slow at (`examine` in `screen.js`): how long it unpacks new lines in one piece and in four, and how often a second it can show something new while it draws nothing, draws 128 rows, or moves the page and draws them, also with other kinds of canvas. Since 0.7.9 it runs once on each device, right after the page is loaded, and the PC sends nothing meanwhile. (0.7.7 and 0.7.8 waited for a quiet moment. That never came on the user's PC, where a video seems to run on the extra monitor whenever nothing covers it.) The log has the results as "unpacks in ms" and "draws".
 
 **The edges of a video, since 0.7.9.** The log had videos of 960 x 576 at 32, 0 again and again, and beside them 26 to 30 pictures a second of 8 KB, 17 to 20 ms of work for the Hub each. `Watch::video` waited 0.7 s to be sure, and then gave the area as it was at the beginning of that time. The edges of a film change less and are noticed later, so they were missing, and were sent as pictures all the time. Now it gives the area as it is.
+
+**No strip beside a video, since 0.7.10.** The user filmed the Hub with 0.7.8: a moving wallpaper, and on the left and right a strip of 32 pixels with a visible line. The middle was video, the strips were pictures. The film shows two differences on the Hub:
+
+- Video is about 4 to 7 levels brighter and up to 12 levels bluer in grey parts than pictures (measured in the camera's picture, so only roughly). The video itself is right: with `examples/page.rs waves` it is less than 1.2 levels off on average in Edge. So the display shows video in another way. Why is not known.
+- A curve has a step at the line, because video is seen about 0.1 s later than pictures.
+
+So a gap of one tile between a video that fills half the screen or more and the edge of the screen now belongs to the video (`around` in `film.rs`), also if it stands still, such as the lower half of the taskbar. The bars of a browser are higher and stay sharp pictures. Around a smaller video on a page, a slight difference in colour can still be seen.
+
+**What the Nest Hub measured with 0.7.8, 2026-12-24,** while the wallpaper was running as a video:
+
+| | |
+|---|---|
+| unpack 128 new lines, in one piece / in four | 12.1 / 13.6 ms |
+| unpack a whole picture in four pieces | 29.5 ms |
+| something new a second, drawing nothing | 60 |
+| drawing 128 lines | 44 |
+| moving the page and drawing 128 lines | 37 |
+| the same with a canvas for the processor (`willReadFrequently`) | 41 |
+| the same with `desynchronized` | 55 |
+| the same with two canvases | 37 |
+| sliding the whole canvas with CSS | 36 |
+
+So cutting new lines into four pieces does not help this display, and `desynchronized` looks best for scrolling. 0.7.9 and later measure again, without a video.

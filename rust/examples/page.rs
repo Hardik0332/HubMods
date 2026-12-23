@@ -1,4 +1,4 @@
-//! The page server alone, for a look in a browser: page <port> [rest | scroll [fast] | film]
+//! The page server alone, for a look in a browser: page <port> [rest | scroll [fast] | film | waves]
 //! With "scroll" all of the painted screen moves, which is the hardest case.
 //! Takes what the dock and the settings would do as JSON lines, and prints what was done on a
 //! page. The Windows screen it shows is painted, so nothing of the real one is seen.
@@ -57,11 +57,40 @@ impl Painting {
     }
 }
 
+impl Painting {
+    /// Soft colours that change slowly everywhere, like a moving wallpaper. The number of the
+    /// picture stands in the middle, as bright and dark tiles, so that a script can compare.
+    fn waves(&mut self) -> Grab {
+        let number = self.start.elapsed().as_millis() as u32 / 33;
+        if number == self.last {
+            return Grab::Same;
+        }
+        self.last = number;
+        let width = self.size.0;
+        let wave = |at: f32| (at.sin() * 40.0 + 0.5).floor();
+        for (at, pixel) in self.pixels.as_chunks_mut::<4>().0.iter_mut().enumerate() {
+            let (x, y, time) = (at as u32 % width, at as u32 / width, number as f32 * 0.012);
+            *pixel = if (320..704).contains(&x) && (288..320).contains(&y) {
+                if number >> ((x - 320) / 32) & 1 == 1 { [230, 230, 230, 0] } else { [20, 20, 20, 0] }
+            } else {
+                let time = if (32..width - 32).contains(&x) { time } else { 0.0 }; // the edges stand still
+                let (x, y) = (x as f32, y as f32);
+                let (one, two) = (wave(x * 0.004 + y * 0.003 + time), wave(y * 0.005 - x * 0.002 - time * 0.7));
+                [(120.0 - one + two * 0.5) as u8, (155.0 + one * 0.5) as u8, (185.0 + one * 0.8 + two * 0.4) as u8, 0]
+            };
+        }
+        Grab::New
+    }
+}
+
 impl Pictures for Painting {
     /// A box that runs across a dark screen with a grid.
     fn grab(&mut self) -> Grab {
         if self.film {
             return self.film();
+        }
+        if std::env::args().any(|word| word == "waves") {
+            return self.waves();
         }
         let (width, height) = self.size;
         let rests = std::env::args().any(|word| word == "rest");

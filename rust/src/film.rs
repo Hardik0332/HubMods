@@ -72,11 +72,17 @@ impl Watch {
         let one = |(x, y): (u32, u32)| Area { left: x, top: y, right: x + 1, bottom: y + 1 };
         let around = tiles.iter().copied().map(one).reduce(Area::join)?;
         let all = (around.right - around.left) * (around.bottom - around.top);
+        // Displays show a video a little later than pictures, and some in slightly other colours.
+        // A narrow strip beside a large one would be seen, so it belongs to the video.
+        let (columns, rows) = (self.size.0.div_ceil(TILE), self.size.1.div_ceil(TILE));
+        let gap = u32::from(all * 2 >= columns * rows);
+        let start = |at: u32| if at <= gap { 0 } else { at * TILE };
+        let end = |at: u32, last: u32, size: u32| if at + gap >= last { size } else { at * TILE } & !1;
         let area = Area {
-            left: around.left * TILE,
-            top: around.top * TILE,
-            right: (around.right * TILE).min(self.size.0) & !1,
-            bottom: (around.bottom * TILE).min(self.size.1) & !1,
+            left: start(around.left),
+            top: start(around.top),
+            right: end(around.right, columns, self.size.0),
+            bottom: end(around.bottom, rows, self.size.1),
         };
         let large = area.right - area.left >= SMALLEST.0 && area.bottom - area.top >= SMALLEST.1;
         (large && tiles.len() as f32 >= all as f32 * FILLED).then_some(area)
@@ -249,6 +255,23 @@ mod tests {
             watch.video(start + Duration::from_millis(picture * 25))
         });
         assert_eq!(found, Some(Area::whole(SIZE)));
+    }
+
+    #[test]
+    fn no_narrow_strip_is_left_at_the_edge() {
+        let (start, all) = (Instant::now(), Area::whole(SIZE));
+        // A moving wallpaper above a taskbar, and one whose edges stand still.
+        for area in [Area { bottom: 576, ..all }, Area { left: 32, right: 992, bottom: 576, ..all }] {
+            let mut watch = Watch::new(SIZE);
+            let (now, found) = play(&mut watch, start, 0..80, Some(area));
+            assert_eq!(found, Some(all));
+            assert!(!watch.is_over(all, now));
+        }
+        // The bars of a browser are not narrow. They stay sharp. And a small video has the page
+        // around it anyway.
+        for page in [Area { top: 64, bottom: 544, ..all }, Area { left: 672, top: 320, right: 992, bottom: 576 }] {
+            assert_eq!(play(&mut Watch::new(SIZE), start, 0..80, Some(page)).1, Some(page));
+        }
     }
 
     #[test]
