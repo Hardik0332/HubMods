@@ -1,4 +1,4 @@
-//! How often scrolling is recognised in pictures of a real page: scroll <folder with PNG files>
+//! How often scrolling is recognised in pictures of a real page: scroll <folder with PNG files> [quality]
 
 use hubmods::moves::scrolled;
 use hubmods::picture::{Area, pack};
@@ -15,6 +15,7 @@ fn load(path: &std::path::Path) -> ((u32, u32), Vec<u8>) {
 }
 
 fn main() {
+    let quality = std::env::args().nth(2).and_then(|word| word.parse().ok()).unwrap_or(90);
     let folder = std::env::args().nth(1).expect("a folder");
     let mut files: Vec<_> = std::fs::read_dir(&folder).unwrap().map(|each| each.unwrap().path()).collect();
     files.sort();
@@ -26,7 +27,7 @@ fn main() {
         if changed.share() > 0.06 {
             large += 1;
             let bytes = |region: &Region| {
-                let parts: Vec<_> = region.areas().into_iter().map(|area| (area, 90)).collect();
+                let parts: Vec<_> = region.areas().into_iter().map(|area| (area, quality)).collect();
                 pack(&new, size, &[], &parts).len()
             };
             let around = changed.areas().into_iter().reduce(Area::join).unwrap();

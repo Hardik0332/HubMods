@@ -47,6 +47,11 @@ const WORTH_MOVING: f32 = 0.7;
 /// Where something moved, no video begins for so long. A page that is scrolled fast changes as
 /// much as one, but now and then it is seen that it only moved.
 const SCROLLS: Duration = Duration::from_secs(3);
+/// What a page brings while it is scrolled fast, in this quality at most. Nobody can read it yet,
+/// and it turns sharp when it rests. Small changes, as with slow scrolling, are always sharp.
+const SCROLLED: u8 = 72;
+/// After something moved, large changes count as scrolling for so long.
+const STILL_SCROLLS: Duration = Duration::from_millis(500);
 /// So long the places of a dragged window count. Pictures are a little behind Windows.
 const LATELY: Duration = Duration::from_millis(400);
 /// Displays show 60 pictures a second. More would only keep them busy.
@@ -254,8 +259,9 @@ struct Viewer {
     preview: bool,
     /// Its size in pixels.
     room: Size,
-    /// When each picture was sent that is still under way, and whether it was a large one.
-    under_way: VecDeque<(Instant, bool)>,
+    /// When each picture was sent that is still under way, whether it was a large one, and whether
+    /// something was scrolled.
+    under_way: VecDeque<(Instant, bool, bool)>,
     last_sent: Option<Instant>,
     /// How long one takes there and back, on average.
     trip: Duration,
@@ -264,6 +270,9 @@ struct Viewer {
     next_at: Option<Instant>,
     /// Since when, then pictures, bytes, all trips and pictures with a move since the last report.
     report: (Instant, u32, usize, Duration, u32),
+    /// When the last picture of something scrolled was drawn, how many followed another at once,
+    /// and how long that took in all.
+    scrolled: (Option<Instant>, u32, Duration),
     /// What the page said about video.
     news: News,
     /// Its own number for a finger, and the one Windows knows.
@@ -389,6 +398,7 @@ impl ScreenStream {
                 quality: Moving::of(state.choice.quality).best,
                 next_at: None,
                 report: (Instant::now(), 0, 0, Duration::ZERO, 0),
+                scrolled: (None, 0, Duration::ZERO),
                 news: News::default(),
                 fingers: BTreeMap::new(),
             });
@@ -454,7 +464,7 @@ fn about(size: Size) -> Message {
 impl Viewer {
     /// A picture has been drawn.
     fn arrived(&mut self, now: Instant, moving: Moving) {
-        let Some((sent, large)) = self.under_way.pop_front() else { return };
+        let Some((sent, large, scrolls)) = self.under_way.pop_front() else { return };
         let trip = now - sent;
         self.trip = if self.trip.is_zero() { trip } else { (self.trip * 3 + trip) / 4 };
         if large && trip > moving.slow {
@@ -463,11 +473,21 @@ impl Viewer {
             self.quality += 1.0;
         }
         self.quality = self.quality.clamp(moving.least, moving.best); // the choice may be new
+        if let Some(took) = self.scrolled.0.map(|last| now - last).filter(|took| scrolls && *took < STILL_SCROLLS) {
+            self.scrolled.1 += 1;
+            self.scrolled.2 += took;
+        }
+        self.scrolled.0 = scrolls.then_some(now);
         self.report.1 += 1;
         self.report.3 += trip;
         let (since, pictures, bytes, trips, moves) = self.report;
         let took = now - since;
         if took >= REPORT {
+            let (_, scrolled, scrolling) = self.scrolled;
+            if !self.preview && scrolled > 10 {
+                info!("{:.0} pictures a second while scrolling", scrolled as f32 / scrolling.as_secs_f32());
+            }
+            (self.scrolled.1, self.scrolled.2) = (0, Duration::ZERO);
             if !self.preview && pictures > 20 {
                 info!(
                     "{:.0} pictures a second, {} ms there and back, {} KB each, {} % with a move, large ones in quality {:.0}",
@@ -575,6 +595,7 @@ struct Frame {
     /// With the quality of each.
     parts: Vec<(Area, u8)>,
     large: bool,
+    scrolls: bool,
 }
 
 impl Seen {
@@ -596,7 +617,14 @@ impl Seen {
 
     /// What it needs to show the screen as it is now. `rests` knows the tiles that do not move.
     /// `plays` is whether the page plays the video, so that this part needs no pictures.
-    fn next(&mut self, source: &Source, quality: u8, plays: bool, rests: impl Fn(usize) -> bool) -> Frame {
+    fn next(
+        &mut self,
+        source: &Source,
+        quality: u8,
+        plays: bool,
+        now: Instant,
+        rests: impl Fn(usize) -> bool,
+    ) -> Frame {
         let (size, mut moves) = (source.size, Vec::new());
         let hidden = self.film.as_ref().filter(|_| plays).map(|film| film.area);
         let covered = hidden.map(|area| Region::of(size, area));
@@ -635,7 +663,13 @@ impl Seen {
         } else {
             self.rough.remove(&changed);
         }
-        let quality = if large { quality } else { SHARP };
+        let just_moved = self.moved.back().is_some_and(|(at, _)| now - *at < STILL_SCROLLS);
+        let scrolls = !moves.is_empty() || large && just_moved;
+        let quality = match large {
+            true if scrolls => quality.min(SCROLLED),
+            true => quality,
+            false => SHARP,
+        };
         let along = if changed.is_empty() { SHARPEN } else { SHARPEN_ALONG };
         let sharp = self.rough.take(along, rests);
         if self.version != source.version {
@@ -649,7 +683,7 @@ impl Seen {
             self.version = source.version;
         }
         let parts = |region: Region, quality| region.areas().into_iter().map(move |area| (area, quality));
-        Frame { moves, parts: parts(changed, quality).chain(parts(sharp, SHARP)).collect(), large }
+        Frame { moves, parts: parts(changed, quality).chain(parts(sharp, SHARP)).collect(), large, scrolls }
     }
 
     fn stop(&mut self, size: Size) {
@@ -1044,8 +1078,8 @@ impl<W: Windows, E: Extra> Worker<W, E> {
                 continue;
             }
             let plays = page.news.plays && seen.film.is_some();
-            let frame =
-                seen.next(source, page.quality, plays, |tile| !page.slow && source.rests(tile, now, self.pace.rest));
+            let frame = seen
+                .next(source, page.quality, plays, now, |tile| !page.slow && source.rests(tile, now, self.pace.rest));
             seen.at = now;
             if let Some(area) = frame.moves.iter().map(Move::target).reduce(Area::join) {
                 if seen.moved.len() == 8 {
@@ -1056,7 +1090,7 @@ impl<W: Windows, E: Extra> Worker<W, E> {
             if !frame.moves.is_empty() || !frame.parts.is_empty() {
                 let message = pack(&source.pixels, source.size, &frame.moves, &frame.parts);
                 if let Some(viewer) = self.stream.state().viewer(page.number) {
-                    viewer.under_way.push_back((now, frame.large));
+                    viewer.under_way.push_back((now, frame.large, frame.scrolls));
                     viewer.last_sent = Some(now);
                     viewer.next_at = page.slow.then(|| now + self.pace.preview);
                     viewer.report.2 += message.len();
@@ -1127,6 +1161,7 @@ mod tests {
             quality: moving.best,
             next_at: None,
             report: (now, 0, 0, Duration::ZERO, 0),
+            scrolled: (None, 0, Duration::ZERO),
             news: News::default(),
             fingers: BTreeMap::new(),
         }
@@ -1136,7 +1171,7 @@ mod tests {
     fn after(viewer: &mut Viewer, choice: u8, trip: u64) -> f32 {
         let start = Instant::now();
         for _ in 0..60 {
-            viewer.under_way.push_back((start, true));
+            viewer.under_way.push_back((start, true, false));
             viewer.arrived(start + Duration::from_millis(trip), Moving::of(choice));
         }
         viewer.quality

@@ -13,6 +13,10 @@ use crate::region::TILE;
 pub const FULL_COLOUR: u8 = 93;
 /// Larger parts are cut into strips, which a display can unpack at the same time.
 const STRIP: u32 = 160_000;
+/// Most displays have so many.
+const CORES: u32 = 4;
+/// Less is unpacked faster than handed to another core.
+const SMALLEST_STRIP: u32 = 32_000;
 /// Below this many pixels a thread of its own takes longer than the work.
 const WORTH_A_THREAD: u32 = 40_000;
 
@@ -55,9 +59,9 @@ impl Area {
         (self.right - self.left) * (self.bottom - self.top)
     }
 
-    /// In strips that are not too large, from the top.
-    fn strips(self) -> impl Iterator<Item = Self> {
-        let height = (STRIP / (self.right - self.left).max(1) / TILE * TILE).max(TILE);
+    /// In strips of about so many pixels, from the top.
+    fn strips(self, most: u32) -> impl Iterator<Item = Self> {
+        let height = most.div_ceil((self.right - self.left).max(1)).next_multiple_of(TILE).max(TILE);
         (self.top..self.bottom).step_by(height as usize).map(move |top| Self {
             top,
             bottom: (top + height).min(self.bottom),
@@ -70,7 +74,11 @@ impl Area {
 /// it goes, for each part its place and length, and at last all parts as JPEG. `pixels` is the whole picture, blue first, four bytes for each pixel. Each part comes
 /// with its quality.
 pub fn pack(pixels: &[u8], size: Size, moves: &[Move], parts: &[(Area, u8)]) -> Vec<u8> {
-    let parts: Vec<_> = parts.iter().flat_map(|(area, quality)| area.strips().map(|strip| (strip, *quality))).collect();
+    // Also a few new lines of a scrolled page are cut, so that all cores of the display unpack.
+    let all: u32 = parts.iter().map(|(area, _)| area.pixels()).sum();
+    let most = (all / CORES).clamp(SMALLEST_STRIP, STRIP);
+    let parts: Vec<_> =
+        parts.iter().flat_map(|(area, quality)| area.strips(most).map(|strip| (strip, *quality))).collect();
     let packed: Vec<Vec<u8>> = thread::scope(|scope| {
         let work: Vec<_> = parts
             .iter()

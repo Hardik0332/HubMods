@@ -258,3 +258,10 @@ So the detection is not what keeps moves out of the log. Either little was scrol
 **On the Nest Hub, the same evening.** The user scrolled a page for a while: 42 and 27 % of the pictures were sent as moves, at 26 to 31 a second. So it was the first: little had been scrolled.
 
 But twice in that time HubMods began to film what looks like the page (1024 x 472 below the bars of the browser). A test with fast scrolling shows the same: single steps that go so far that nothing old is left cannot be moves, and look like a video. Since 0.7.4 no video begins where something moved in the last 3 seconds (`SCROLLS` in `stream.rs`). A real video on a page that was just scrolled therefore begins up to 3 seconds later.
+
+**Fast scrolling, since 0.7.5.** With 0.7.4 the user found slow scrolling clear and smooth, but fast scrolling not smooth. The log had 24 pictures a second then, 67 % with a move, 53 ms there and back, 28 ms of it in the page. Fast scrolling brings many new lines with each step, and:
+
+- they were cut into strips of 160,000 pixels, so one or two for a step, and most cores of the Hub had nothing to do. Now what is new is always cut into about four strips (`CORES` in `picture.rs`). In Edge on the PC, 320 rows unpack in 1.3 ms instead of 2.6, but 160 rows in 0.9 to 1.1 instead of 1.0 to 1.7.
+- they were sent in quality 84 to 92. While something large is scrolled they now have 72 at most (`SCROLLED` in `stream.rs`), which is 21 to 38 % less data than 92 on real pages. They turn sharp 120 ms after they rest. Slow scrolling brings little that is new, and is sharp at once as before.
+
+The log now says how many pictures a second there are while scrolling, without the pauses.
