@@ -304,7 +304,12 @@ fn find(device: &str) -> Result<(IDXGIAdapter1, IDXGIOutput1), Error> {
     Err(DXGI_ERROR_NOT_FOUND.into())
 }
 
-fn texture(device: &ID3D11Device, size: Size, bind: u32, usage: D3D11_USAGE) -> Result<ID3D11Texture2D, Error> {
+pub(crate) fn texture(
+    device: &ID3D11Device,
+    size: Size,
+    bind: u32,
+    usage: D3D11_USAGE,
+) -> Result<ID3D11Texture2D, Error> {
     let about = D3D11_TEXTURE2D_DESC {
         Width: size.0,
         Height: size.1,

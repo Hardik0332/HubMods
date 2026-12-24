@@ -1,10 +1,11 @@
-// Shows a Windows screen instead of the deck, and sends touches back.
+// Shows a Windows screen or the panel instead of the deck, and sends touches back.
 'use strict';
 
 const screen_ = (() => {
   const canvas = document.getElementById('screen');
-  const back = document.getElementById('switch');
+  const ways = document.getElementById('switch');
   const pen = canvas.getContext('2d', { alpha: false });
+  const NAMES = { deck: 'Deck', display: 'Display', panel: 'Panel' };
   let mode = 'deck';
   let described = false;
   let queue = Promise.resolve();
@@ -17,11 +18,17 @@ const screen_ = (() => {
 
   function setMode(message) {
     mode = message.mode;
-    document.body.classList.toggle('display', mode === 'display');
-    back.hidden = viewOnly || !message.button;
-    back.textContent = mode === 'display' ? 'Deck' : 'Display';
+    document.body.classList.toggle('display', mode !== 'deck');
+    ways.hidden = viewOnly || !message.ways.length;
+    fill(ways, message.ways.map((way) => {
+      const button = document.createElement('button');
+      button.type = 'button';
+      button.textContent = NAMES[way];
+      button.addEventListener('click', () => send({ t: 'mode', to: way }));
+      return button;
+    }));
     counted = { pictures: 0, unpack: 0, bytes: 0, since: 0 };
-    if (mode !== 'display') return endVideo();
+    if (mode === 'deck') return endVideo();
     room();
     if (!described) {
       described = true;
@@ -375,8 +382,7 @@ const screen_ = (() => {
         send({ t: 'finger', n: number, k: 'up', ...place(event) });
       });
     }
-    back.addEventListener('click', () => send({ t: 'mode', to: mode === 'display' ? 'deck' : 'display' }));
-    window.addEventListener('resize', () => { if (mode === 'display') room(); });
+    window.addEventListener('resize', () => { if (mode !== 'deck') room(); });
   }
 
   return { setMode, setSize, setVideo, draw, film };

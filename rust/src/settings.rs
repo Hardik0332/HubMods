@@ -13,6 +13,7 @@ use serde_json::{Map, Value, json};
 use crate::clock::Rule;
 use crate::models::Model;
 use crate::secrets::below;
+use crate::stream::PANEL;
 
 pub const WEB_PORT: u16 = 8765;
 
@@ -28,12 +29,13 @@ fn defaults() -> Map<String, Value> {
         "clock": {"when": "never", "after": 5, "from": "23:00", "to": "07:00"},
         "hub": {"host": "", "name": "", "id": ""}, // the id stays when the address changes
         "show": true, // keep the deck on the Hub
-        "mode": "deck", // what the screens show: the deck, or a Windows screen ("display")
+        "mode": "deck", // what the screens show: the deck, a Windows screen ("display") or the "panel"
         // The Windows screen to show ("" = the main one, "virtual" = the extra one), whether
         // touches go back, the quality of the pictures in percent, and whether the deck has a
         // button to switch over.
         "display": {"monitor": "", "touch": true, "quality": 70, "button": false},
-        "button_offered": false, // whether that button was turned on once, or the user decided about it
+        "panel": {"button": false}, // whether the screens have buttons to switch to the panel and away
+        "button_offered": false, // whether the display's button was turned on once, or the user decided about it
         "place": null, // where the extra monitor is on the desktop: [left, top], once Windows has placed it
         "screens": [], // allowed browsers: {id, name, key}, where key is the fingerprint of a secret
         "setup_done": false, // whether the first-start guide is finished
@@ -41,6 +43,31 @@ fn defaults() -> Map<String, Value> {
     });
     let Value::Object(values) = values else { unreachable!("it is one") };
     values
+}
+
+/// What the screens show.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Mode {
+    Deck,
+    Display,
+    Panel,
+}
+
+impl Mode {
+    pub const ALL: [Self; 3] = [Self::Deck, Self::Display, Self::Panel];
+
+    /// Its name in the settings and for the pages.
+    pub fn name(self) -> &'static str {
+        match self {
+            Self::Deck => "deck",
+            Self::Display => "display",
+            Self::Panel => "panel",
+        }
+    }
+
+    pub fn find(name: &str) -> Option<Self> {
+        Self::ALL.into_iter().find(|mode| mode.name() == name)
+    }
 }
 
 /// The "display" setting.
@@ -114,12 +141,13 @@ fn check(name: &str, value: &Value) -> bool {
                 && name.is_string()
                 && id.as_str().is_some_and(|id| id.is_empty() || is_uuid(id))
         }),
-        "mode" => text.is_some_and(|mode| ["deck", "display"].contains(&mode)),
+        "mode" => text.is_some_and(|mode| Mode::find(mode).is_some()),
         "display" => {
             parts(value, ["monitor", "touch", "quality", "button"]).is_some_and(|[monitor, touch, quality, button]| {
                 monitor.is_string() && touch.is_boolean() && whole(quality, 30, 95) && button.is_boolean()
             })
         }
+        "panel" => parts(value, ["button"]).is_some_and(|[button]| button.is_boolean()),
         "place" => {
             value.is_null()
                 || list.is_some_and(|list| list.len() == 2 && list.iter().all(|each| whole(each, -100_000, 100_000)))
@@ -179,7 +207,9 @@ impl Settings {
         }
         if values["display"]["button"] != self.values["display"]["button"] {
             values.insert("button_offered".into(), true.into()); // decided, so it stays that way
-        } else if values["mode"] != self.values["mode"] && values["button_offered"] == false {
+        } else if (values["mode"] == "display") != (self.values["mode"] == "display")
+            && values["button_offered"] == false
+        {
             // To the display, or away from one that was used before this existed.
             offer_button(&mut values);
         }
@@ -217,8 +247,29 @@ impl Settings {
         self.get("show")
     }
 
-    pub fn shows_display(&self) -> bool {
-        self.values["mode"] == "display"
+    pub fn mode(&self) -> Mode {
+        self.values["mode"].as_str().and_then(Mode::find).unwrap_or(Mode::Deck)
+    }
+
+    /// What the screens have buttons for. From the display there is always a way back to the
+    /// deck. Who only uses the panel sees none.
+    pub fn ways(&self) -> Vec<Mode> {
+        let (display, panel) = (self.display().button, self.values["panel"]["button"] == true);
+        let ways = match self.mode() {
+            Mode::Deck => [(display, Mode::Display), (panel, Mode::Panel)],
+            Mode::Display => [(true, Mode::Deck), (panel, Mode::Panel)],
+            Mode::Panel => [(panel, Mode::Deck), (panel && display, Mode::Display)],
+        };
+        ways.into_iter().filter(|(wanted, _)| *wanted).map(|(_, mode)| mode).collect()
+    }
+
+    /// What pictures are sent of: the chosen Windows screen, or the panel, where touches always count.
+    pub fn pictures(&self) -> DisplayChoice {
+        let choice = self.display();
+        match self.mode() {
+            Mode::Panel => DisplayChoice { monitor: PANEL.into(), touch: true, ..choice },
+            _ => choice,
+        }
     }
 
     pub fn distro(&self) -> String {
@@ -302,7 +353,7 @@ mod tests {
         again.update(changes(json!({"layout": "mk2", "place": [-1024, 0]}))).unwrap();
         assert_eq!((again.model().id, again.grid(), again.place()), ("mk2", (5, 3), Some((-1024, 0))));
         // Every one can be read in its own type.
-        let _ = (again.clock(), again.display(), again.screens(), again.show(), again.shows_display(), again.distro());
+        let _ = (again.clock(), again.display(), again.screens(), again.show(), again.mode(), again.distro());
         assert_eq!(again.look(), changes(json!({"gap": 12, "radius": 14, "background": "#000000"})));
     }
 
@@ -333,6 +384,9 @@ mod tests {
             json!({"hub": {"host": "10.0.0.5"}}),
             json!({"hub": {"host": "10.0.0.5", "name": "", "id": "mine"}}),
             json!({"show": 1}),
+            json!({"mode": "tv"}),
+            json!({"panel": {"button": 1}}),
+            json!({"panel": {}}),
             json!({"unknown": 1}),
             json!({"gap": 5, "radius": 99}),
             night("when", "noon".into()),
@@ -402,6 +456,29 @@ mod tests {
         settings.update(changes(without)).unwrap();
         settings.update(changes(json!({"mode": "display"}))).unwrap();
         assert!(!settings.display().button);
+    }
+
+    #[test]
+    fn the_panel_stands_alone_unless_the_user_wants_buttons() {
+        let folder = tempfile::tempdir().unwrap();
+        let mut settings = Settings::load(folder.path());
+        let mut ways = |value: Value| {
+            settings.update(changes(value)).unwrap();
+            (settings.mode(), settings.ways())
+        };
+        assert_eq!(ways(json!({"mode": "panel"})), (Mode::Panel, vec![]));
+        assert_eq!(ways(json!({"mode": "deck"})), (Mode::Deck, vec![])); // nor does it bring the display's
+        assert_eq!(ways(json!({"panel": {"button": true}})), (Mode::Deck, vec![Mode::Panel]));
+        assert_eq!(ways(json!({"mode": "display"})), (Mode::Display, vec![Mode::Deck, Mode::Panel]));
+        assert_eq!(ways(json!({"mode": "panel"})), (Mode::Panel, vec![Mode::Deck, Mode::Display]));
+        // Its touches count, whatever was chosen for the display.
+        let display = json!({"monitor": "B", "touch": false, "quality": 85, "button": false});
+        settings.update(changes(json!({"display": display}))).unwrap();
+        assert_eq!(settings.ways(), [Mode::Deck]);
+        let of = |monitor: &str, touch| DisplayChoice { monitor: monitor.into(), touch, quality: 85, button: false };
+        assert_eq!(settings.pictures(), of(PANEL, true));
+        settings.update(changes(json!({"mode": "display"}))).unwrap();
+        assert_eq!(settings.pictures(), of("B", false));
     }
 
     #[test]

@@ -12,7 +12,7 @@ use hubmods::grab::Grab;
 use hubmods::models::Model;
 use hubmods::page::{Action, HubPage};
 use hubmods::screens::Screens;
-use hubmods::settings::DisplayChoice;
+use hubmods::settings::{DisplayChoice, Mode};
 use hubmods::stream::{NoExtra, Pace, Pictures, ScreenStream, Windows};
 use hubmods::touch::Kind;
 use serde_json::{Map, Value, json};
@@ -476,17 +476,17 @@ async fn switching_between_deck_and_display() {
         ScreenStream::start(choice, None, move || (Touched(sender), NoExtra), |_| {}, Pace::default());
     setup.page.set_stream(stream.clone());
     let mut browser = setup.browser().await;
-    assert_eq!(browser.read().await.0["mode"], json!({"t": "mode", "mode": "deck", "button": false}));
+    assert_eq!(browser.read().await.0["mode"], json!({"t": "mode", "mode": "deck", "ways": []}));
     browser.send(json!({"t": "mode", "to": "display"})).await; // there is no button for it
     browser.send(json!({"t": "finger", "n": 0, "k": "down", "x": 0.5, "y": 0.5})).await; // nor a picture
     browser.send(json!({"t": "key", "k": 1, "down": true})).await;
     browser.read().await;
     assert_eq!(setup.done(), [key(1, true)]);
-    setup.page.set_mode(true, false);
+    setup.page.set_mode(Mode::Display, vec![Mode::Deck]);
     stream.turn(true);
     assert_eq!(setup.done(), [key(1, false)]); // let go
     let messages = browser.read().await.0;
-    assert_eq!(messages["mode"], json!({"t": "mode", "mode": "display", "button": true}));
+    assert_eq!(messages["mode"], json!({"t": "mode", "mode": "display", "ways": ["deck"]}));
     assert_eq!(messages["screen"], json!({"t": "screen", "w": 1024, "h": 512}));
     for message in [
         json!({"t": "key", "k": 2, "down": true}),
@@ -496,12 +496,13 @@ async fn switching_between_deck_and_display() {
         json!({"t": "finger", "n": 0, "k": "move", "x": 2, "y": 0}),
         json!({"t": "finger", "n": 0, "k": "poke", "x": 0, "y": 0}),
         json!({"t": "finger", "n": 0, "k": "up", "x": 1, "y": 1}),
+        json!({"t": "mode", "to": "panel"}), // no button for this one either
         json!({"t": "mode", "to": "deck"}),
     ] {
         browser.send(message).await;
     }
     assert_eq!(browser.read().await.0["screen"], json!({"t": "screen", "w": 500, "h": 250}));
-    assert_eq!(setup.done(), [Action::Mode { display: false }]);
+    assert_eq!(setup.done(), [Action::Mode(Mode::Deck)]);
     let mut preview = setup.socket("/ws?view", &[]).await.unwrap();
     preview.send(json!({"t": "finger", "n": 0, "k": "down", "x": 0.5, "y": 0.5})).await; // only looks
     preview.read().await;

@@ -232,6 +232,7 @@ The **App keys** section of the window makes these profiles (`rust/src/profiles.
 The dock protocol has no password, and anyone who can press a key can run its action. So:
 
 - The dock ports are inside WSL, not on your home network, and the relay accepts connections only from this PC.
+- The panel's buttons work for everybody who can touch the display, like the keys.
 - The web port accepts only the chosen display, this PC and browsers that the user allowed after comparing a number ([SCREENS.md](SCREENS.md)). It refuses connections made by other web pages.
 - HubMods keeps its settings in `%APPDATA%\HubMods`. `HubMods.exe --data <folder>` uses another folder, for tests.
 
@@ -253,6 +254,7 @@ HubMods/
 │  ├─ src/elgato.rs, links.rs, profiles.rs, app_keys.rs, key_icons.rs   the Stream Deck app
 │  ├─ src/stream.rs, grab.rs, card.rs, picture.rs, display.rs, touch.rs   a Windows screen on the Hub
 │  ├─ src/extra.rs               the extra monitor
+│  ├─ src/panel.rs, phonebox.rs  the panel of PhoneBox
 │  ├─ relay/                     the program for Linux that runs in WSL
 │  ├─ tests/                     tests of the parts; each file in src has its own as well
 │  └─ examples/                  small programs to look at one part
@@ -392,9 +394,39 @@ Windows lists a screen only if a display driver reports one, so this has two par
    - Touches did not arrive in the virtual machine, on no monitor, though Windows accepted them. On the development PC they arrive on both real monitors, and the user reports that the extra monitor works there too. The log does not record touches, so it only shows that Windows refused none.
    - On the development PC the Nest Hub drew 19 to 26 pictures a second from the extra monitor, 12 to 17 ms each. The user moved it below the main monitor, and that place was saved. Back on the deck, the monitor was gone from the desktop.
 
-The window has the tabs **Deck** and **Display**. The screen has a button back to the deck, and on request the deck has one to the display.
+The window has the tabs **Deck**, **Display** and **Panel** (phase 10). The screen has a button back to the deck, and on request the deck has one to the display.
 
 Known limits: not for games or films, no sound, protected video stays black, and Windows is small on 7 inches. The picture of the desktop travels unencrypted through the home network, so only the chosen display and allowed screens may get it, and only while this is turned on.
+
+### Phase 10: a desk panel, by PhoneBox
+
+**Status, 2026-12-24:** built (0.8.0) and tested on the development PC in a browser. Not yet on the Nest Hub.
+
+[PhoneBox](https://github.com/ersinkoc/phonebox) (MIT) turns a phone into a panel for the desk: clock, weather, music, how busy the PC is, and buttons. The user wanted that on the Hub without having to maintain it, and for people who use neither a Stream Deck nor an extra monitor. So PhoneBox stays a program of its own that the user installs. HubMods only finds it, starts it and shows its page.
+
+Why not simply open that page on the Hub: PhoneBox serves its panel to the network only with a certificate it made itself, which the Hub refuses, and forbids showing it in another page. Its port for the PC trusts everybody who reaches it, so it must not be passed on to the network. HubMods passes on pictures and touches instead.
+
+- `rust/src/panel.rs` opens the page in a browser without a window (WebView2, drawn into a visual that belongs to nothing). Windows hands over its pictures on the graphics card. They go the same way as those of a Windows screen (`stream.rs`). Touches reach the page as fingers, not as the mouse.
+- It has the size of the display. A larger one than the Nest Hub gets the same layout, only sharper.
+- It exists only while a display or the preview shows it.
+- It stays on its own site, may not use microphone, camera or files, and opens no windows.
+- `rust/src/phonebox.rs` reads the port PhoneBox runs on from PhoneBox' folder and asks there whether it is PhoneBox. If PhoneBox would use the port of HubMods (both have 8765), it saves another one, the way PhoneBox' own installer does. HubMods now also holds that port for the PC itself, so PhoneBox' installer should notice and offer another one (not tried).
+- HubMods starts PhoneBox once when the panel is to be shown, and not again if someone closes it. After the start of Windows it first waits 30 seconds, because PhoneBox can start by itself.
+- The relay in WSL runs only for a deck: while the deck is chosen, or if the Stream Deck app is installed.
+
+Measured on the development PC on 2026-12-24, with PhoneBox 0.13.0:
+
+| | |
+|---|---|
+| Until the page can be seen | 0.4 to 0.6 s |
+| A page that always changes | 59 pictures a second, 7 to 13 ms after they were made |
+| The hidden browser | 6 processes, 373 MB, only while the panel is shown |
+| Processor, with HubMods | 4 % of one core for the start page |
+| Swipes of 64, 160 and 400 ms | All turned the page |
+
+The user first tried the panel by hand in a browser on the extra monitor: the text was large enough, but touches did nothing. That was the setting **Touches control Windows**, which was off. The panel does not depend on it.
+
+**TEST:** on the Nest Hub, and what the panel shows while the PC is locked or its monitors are off.
 
 ## 13. Risks
 
@@ -406,6 +438,7 @@ Known limits: not for games or films, no sound, protected video stays black, and
 | WSL IP changes after restart | High | Phase 6 |
 | Setting up WSL puts off some users | High | Wizard; also document the app 7.6.0 and second-device routes |
 | Windows warns about the installer because it is unsigned | High | Explain it on the website, or buy a signing certificate |
+| PhoneBox changes its page, its port file or its licence, or ends | Medium | The panel only needs `panel/` on the noted port. The deck and the display do not need PhoneBox at all |
 | Elgato or Google objects to the project | Low | No logos or brand names in the project name, "unofficial" note, no Elgato code or files included |
 
 The Hub's own features (clock, photos, weather) stay hidden while the deck is showing. "Hey Google" should still work.

@@ -1,6 +1,7 @@
 //! Everything that runs behind the window: dock, relay, page, pictures and the Hub.
 
 use std::net::Ipv4Addr;
+use std::path::PathBuf;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex, MutexGuard};
 use std::thread::JoinHandle;
@@ -9,7 +10,7 @@ use std::time::{Duration, Instant};
 use log::{info, warn};
 use serde_json::{Map, Value, json};
 use tokio::sync::mpsc::{UnboundedReceiver, unbounded_channel};
-use tokio::time::interval;
+use tokio::time::{interval, sleep};
 use tokio_util::sync::CancellationToken;
 
 use crate::app_keys::APPS;
@@ -20,11 +21,15 @@ use crate::extra;
 use crate::keeper::{self, HomeNetwork, Keeper};
 use crate::links;
 use crate::page::{Action, HubPage};
+use crate::phonebox::{self, PhoneBox};
 use crate::profiles::AppProfiles;
 use crate::relay::{Ports, Relay};
 use crate::screens::Screens;
-use crate::settings::{Settings, WEB_PORT};
+use crate::settings::{Mode, Settings, WEB_PORT};
 use crate::stream::{self, Desktop, Extra, ScreenStream, Windows};
+
+/// After Windows has started, PhoneBox may start by itself for so long.
+const PHONEBOX_COMES: Duration = Duration::from_secs(30);
 
 pub struct Engine {
     settings: Arc<Mutex<Settings>>,
@@ -32,6 +37,7 @@ pub struct Engine {
     pub page: HubPage,
     pub relay: Relay,
     pub keeper: Keeper,
+    pub phonebox: PhoneBox,
     connector: Connector,
     /// Whether the page can be opened.
     ready: AtomicBool,
@@ -50,8 +56,9 @@ fn object(value: Value) -> Map<String, Value> {
 
 impl Engine {
     /// Fails if the made-up serial numbers cannot be saved.
-    pub fn new(settings: Settings, ports: Ports) -> Result<Self, String> {
-        Self::with(settings, ports, || (Desktop::default(), extra::Monitor))
+    /// `folder` is for what the browser of the panel keeps.
+    pub fn new(settings: Settings, ports: Ports, folder: PathBuf) -> Result<Self, String> {
+        Self::with(settings, ports, || (Desktop::new(folder), extra::Monitor))
     }
 
     /// With another Windows, for tests.
@@ -67,7 +74,7 @@ impl Engine {
         let dock = Dock::new(model, &deck_serial, &settings.serial("dock")?, ports.deck, events);
         let relay = Relay::new(dock.clone(), settings.distro(), ports);
         let (known, look, grid, hub) = (settings.screens(), settings.look(), settings.grid(), settings.hub());
-        let (choice, place) = (settings.display(), settings.place());
+        let (choice, place) = (settings.pictures(), settings.place());
         let settings = Arc::new(Mutex::new(settings));
 
         let save = |settings: &Arc<Mutex<Settings>>| {
@@ -94,6 +101,7 @@ impl Engine {
         page.set_stream(stream.clone());
         let engine = Self {
             keeper: Keeper::new(settings.clone(), page.clone(), keeper::Pace::default()),
+            phonebox: PhoneBox::find(),
             connector: Connector::default(),
             ready: AtomicBool::new(false),
             settings,
@@ -122,7 +130,8 @@ impl Engine {
         let waiting = self.waiting.lock().unwrap_or_else(|broken| broken.into_inner()).take();
         let Some((from_dock, from_page)) = waiting else { return Ok(()) }; // it runs already
         tokio::join!(
-            self.relay.run(),
+            self.keep_relay(),
+            self.keep_phonebox(),
             self.keeper.run(&HomeNetwork),
             self.keep_clock(),
             self.show_deck(from_dock),
@@ -175,8 +184,6 @@ impl Engine {
             self.page.set_look(look);
         }
         if changed(&["mode", "display"]) {
-            let choice = self.settings().display();
-            self.stream.choose(choice);
             self.show_mode();
         }
         if changed(&["clock"]) {
@@ -192,14 +199,59 @@ impl Engine {
     }
 
     fn show_mode(&self) {
-        let (display, button) = {
+        let (mode, ways, choice) = {
             let settings = self.settings();
-            (settings.shows_display(), settings.display().button)
+            (settings.mode(), settings.ways(), settings.pictures())
         };
-        self.page.set_mode(display, button);
-        self.stream.turn(display);
-        if display {
+        // Not on the way to the deck, or the desktop would flash up in place of the panel.
+        if mode != Mode::Deck {
+            self.stream.choose(choice);
+        }
+        self.page.set_mode(mode, ways);
+        self.stream.turn(mode != Mode::Deck);
+        if mode != Mode::Deck {
             self.page.set_clock(None);
+        }
+    }
+
+    /// Linux takes memory, so it only runs for a deck. Whoever only wants a second screen or the
+    /// panel needs neither it nor the Stream Deck app.
+    async fn keep_relay(&self) {
+        let wanted = || self.settings().mode() == Mode::Deck || self.has_stream_deck();
+        let until = async |answer: bool| {
+            while wanted() != answer {
+                sleep(Duration::from_secs(2)).await;
+            }
+        };
+        loop {
+            until(true).await;
+            tokio::select! {
+                () = self.relay.run() => {}
+                () = until(false) => self.relay.forget(),
+            }
+        }
+    }
+
+    /// Starts PhoneBox when the panel is to be shown, but not again if someone closes it.
+    async fn keep_phonebox(&self) {
+        let begun = Instant::now();
+        let until = async |panel: bool| {
+            while (self.settings().mode() == Mode::Panel) != panel {
+                sleep(Duration::from_millis(500)).await;
+            }
+        };
+        let mut at_once = self.settings().mode() != Mode::Panel;
+        loop {
+            until(true).await;
+            if !std::mem::replace(&mut at_once, true) {
+                sleep(PHONEBOX_COMES.saturating_sub(begun.elapsed())).await;
+            }
+            let phonebox = self.phonebox.clone();
+            let start = move || (phonebox.state() == phonebox::State::Stopped).then(|| phonebox.start());
+            if let Ok(Some(Err(problem))) = tokio::task::spawn_blocking(start).await {
+                warn!("{problem}");
+            }
+            until(false).await;
         }
     }
 
@@ -213,7 +265,7 @@ impl Engine {
             tick.tick().await;
             let (deck, rule) = {
                 let settings = self.settings();
-                (!settings.shows_display(), settings.clock())
+                (settings.mode() == Mode::Deck, settings.clock())
             };
             let idle = self.idle.lock().unwrap_or_else(|broken| broken.into_inner());
             let wanted = deck && idle.wants_clock(Instant::now(), minute_of_day(), &rule);
@@ -250,8 +302,8 @@ impl Engine {
                 Action::Turn { dial, steps } => self.dock.turn_dial(dial, steps),
                 Action::Strip(stroke) => self.dock.touch_strip(stroke),
                 Action::Touch => self.touched(),
-                Action::Mode { display } => {
-                    let mode = if display { "display" } else { "deck" };
+                Action::Mode(mode) => {
+                    let mode = mode.name();
                     info!("a screen switched to the {mode}");
                     if let Err(error) = self.apply(object(json!({"mode": mode}))).await {
                         warn!("{error}");

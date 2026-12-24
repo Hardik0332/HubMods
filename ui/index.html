@@ -11,6 +11,7 @@
 <div class="tabs" role="tablist" aria-label="Use the screen as">
   <button id="tab-deck" type="button" role="tab" aria-controls="panel" aria-selected="true">Deck</button>
   <button id="tab-display" type="button" role="tab" aria-controls="panel" aria-selected="false">Display</button>
+  <button id="tab-panel" type="button" role="tab" aria-controls="panel" aria-selected="false">Panel</button>
 </div>
 
 <div class="columns">
@@ -58,6 +59,20 @@
   </section>
 
   <div class="panel" id="panel">
+    <fieldset data-tab="panel">
+      <legend>PhoneBox</legend>
+      <p id="phonebox-text" class="hint"></p>
+      <button id="phonebox-button" type="button" hidden></button>
+      <p id="phonebox-problem" class="hint" role="status"></p>
+    </fieldset>
+
+    <fieldset data-tab="panel">
+      <legend>Panel</legend>
+      <label class="row check"><input id="panel-buttons" type="checkbox">Buttons on the screen to switch between panel, deck and display</label>
+      <p class="hint">The panel needs neither the Stream Deck app nor an extra monitor. Touch it to press its buttons, and swipe to turn its pages.</p>
+      <p class="hint">Whoever can touch the screen can press the buttons you put on the panel.</p>
+    </fieldset>
+
     <fieldset data-tab="display">
       <legend>Windows screen</legend>
       <div id="monitors" role="radiogroup" aria-label="Screen to show"></div>

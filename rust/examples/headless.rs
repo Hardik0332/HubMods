@@ -4,6 +4,7 @@
 //! The folder is used as it is, so give it a copy.
 
 use std::io::{BufRead, stdin};
+use std::path::Path;
 use std::sync::Arc;
 use std::time::Instant;
 
@@ -33,9 +34,10 @@ async fn main() {
     log::set_max_level(log::LevelFilter::Info);
     let test = words.get(1).is_some_and(|word| word == "test");
     let ports = if test { Ports { dock: 6343, deck: 6344, tunnel: 6345, announce: false } } else { Ports::default() };
-    let engine = Arc::new(Engine::new(Settings::load(folder.as_ref()), ports).unwrap());
+    let engine =
+        Arc::new(Engine::new(Settings::load(folder.as_ref()), ports, Path::new(folder).join("panel")).unwrap());
     let running = engine.clone();
-    let port = if test { 8766 } else { PAGE_PORT };
+    let port = if test { 8775 } else { PAGE_PORT };
     let (changing, now) = (engine.clone(), tokio::runtime::Handle::current());
     let input = tokio::task::spawn_blocking(move || {
         for line in stdin().lock().lines().map_while(Result::ok) {

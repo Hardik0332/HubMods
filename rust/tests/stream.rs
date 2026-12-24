@@ -8,7 +8,7 @@ use axum::extract::ws::Message;
 use hubmods::display::{Monitor, Size};
 use hubmods::grab::Grab;
 use hubmods::settings::DisplayChoice;
-use hubmods::stream::{EXTRA, Extra, Pace, Pictures, ScreenStream, Windows};
+use hubmods::stream::{EXTRA, Extra, PANEL, Pace, Pictures, ScreenStream, Windows};
 use hubmods::touch::Kind;
 use serde_json::{Value, json};
 use tokio::sync::mpsc::{UnboundedReceiver, UnboundedSender, unbounded_channel};
@@ -33,6 +33,10 @@ struct World {
     front: Option<(isize, [i32; 4])>,
     locked: bool,
     open: i32,
+    /// Which screens were opened, and in which size.
+    opened: Vec<(String, Size)>,
+    crashed: bool,
+    refuses: bool,
     window_here: bool,
     touches: Vec<(u32, Kind, Place)>,
     holds: u32,
@@ -89,6 +93,9 @@ impl Pictures for Painting {
     fn eager(&self) -> bool {
         false
     }
+    fn broken(&self) -> bool {
+        std::mem::take(&mut self.world.get().crashed)
+    }
 }
 
 impl Windows for Shared {
@@ -96,7 +103,11 @@ impl Windows for Shared {
     fn monitors(&mut self) -> Vec<Monitor> {
         self.get().monitors.clone()
     }
-    fn pictures(&mut self, _: &Monitor, size: Size) -> Result<Painting, String> {
+    fn pictures(&mut self, monitor: &Monitor, size: Size) -> Result<Painting, String> {
+        self.get().opened.push((monitor.device.clone(), size));
+        if self.get().refuses {
+            return Err("no".into());
+        }
         self.get().open += 1;
         Ok(Painting { world: self.clone(), size, pixels: vec![0; (size.0 * size.1 * 4) as usize] })
     }
@@ -453,6 +464,53 @@ fn touches() {
             (1, Kind::Up, (-800, 100)),
         ]
     );
+}
+
+#[test]
+fn the_panel_is_as_large_as_the_display_and_there_only_while_somebody_looks() {
+    let mut setup = Setup::new(PANEL, |_| {});
+    setup.stream.turn(true);
+    setup.first_picture();
+    assert_eq!(setup.sizes(), [json!({"t": "screen", "w": 1000, "h": 600})]);
+    assert_eq!(setup.world.get().opened, [(PANEL.into(), (1000, 600))]);
+    assert_eq!(setup.asked(), []); // no monitor for it
+    setup.stream.finger(setup.viewer, 0, Kind::Down, (0.5, 0.5));
+    setup.stream.finger(setup.viewer, 0, Kind::Up, (1.0, 1.0));
+    setup.until("the touch", |setup| setup.world.get().touches.len() == 2);
+    assert_eq!(setup.world.get().touches, [(0, Kind::Down, (500, 300)), (0, Kind::Up, (999, 599))]);
+    // A display that loads its page again finds it as it was.
+    setup.stream.leave(setup.viewer);
+    sleep(Duration::from_millis(50));
+    assert_eq!(setup.world.get().open, 1);
+    setup.until("the end", |setup| setup.world.get().open == 0);
+    // The preview in the window is enough for it.
+    let (out, mut sent) = unbounded_channel();
+    setup.stream.join(out, true);
+    setup.until("a picture", |_| {
+        std::iter::from_fn(|| sent.try_recv().ok()).any(|each| matches!(each, Message::Binary(_)))
+    });
+}
+
+#[test]
+fn a_panel_that_crashed_comes_back() {
+    let mut setup = Setup::new(PANEL, |_| {});
+    setup.stream.turn(true);
+    setup.first_picture();
+    setup.world.get().crashed = true;
+    setup.until("another one", |setup| setup.world.get().opened.len() == 2);
+    setup.until("its size again", |setup| setup.sizes().iter().filter(|each| each["t"] == "screen").count() >= 2);
+    assert_eq!(setup.world.get().open, 1);
+}
+
+#[test]
+fn a_panel_that_does_not_open_is_tried_again_but_not_all_the_time() {
+    let mut setup = Setup::new(PANEL, |world| world.refuses = true);
+    setup.stream.turn(true);
+    sleep(Duration::from_millis(200)); // it looks every 10, and may try every 20
+    let tries = setup.world.get().opened.len();
+    assert!((2..=11).contains(&tries), "{tries}");
+    setup.world.get().refuses = false;
+    setup.first_picture();
 }
 
 #[test]

@@ -186,6 +186,11 @@ impl Relay {
         self.lock().clone()
     }
 
+    /// After it was cancelled.
+    pub fn forget(&self) {
+        *self.lock() = RelayState::default();
+    }
+
     /// Until it is cancelled.
     pub async fn run(&self) {
         loop {

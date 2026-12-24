@@ -12,9 +12,12 @@
 //! If the extra monitor is chosen, it is part of the desktop only while a display shows it, so
 //! that no window gets lost on it.
 //!
+//! The panel is a screen like the others, only that it exists nowhere but here (panel.rs).
+//!
 //! All of it runs on one thread, because Windows ties pictures and touches to a thread.
 
 use std::collections::{BTreeMap, HashMap, VecDeque};
+use std::path::PathBuf;
 use std::sync::{Arc, Condvar, Mutex, MutexGuard};
 use std::thread::{self, JoinHandle};
 use std::time::{Duration, Instant};
@@ -29,6 +32,8 @@ use crate::display::{self, Monitor, Size, choose, fit};
 use crate::film::{Film, News, PAUSED, Watch};
 use crate::grab::{Grab, Grabber};
 use crate::moves::{self, Move};
+use crate::panel::{Hand, Panel};
+use crate::phonebox::PhoneBox;
 use crate::picture::{Area, FULL_COLOUR, pack};
 use crate::region::Region;
 use crate::settings::DisplayChoice;
@@ -67,6 +72,8 @@ const LARGEST: Size = (1920, 1200);
 const NO_ROOM: Size = (1024, 600);
 /// Stands for the extra monitor in the settings, because Windows' name for it changes.
 pub const EXTRA: &str = "virtual";
+/// Stands for the panel, which is no screen of Windows.
+pub const PANEL: &str = "panel";
 
 /// How large changes are sent, such as a video. They never rest, so this is all one sees of them.
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -148,6 +155,10 @@ pub trait Pictures {
     }
     /// Whether looking costs nothing while nothing changes.
     fn eager(&self) -> bool;
+    /// Whether it will never have a picture again.
+    fn broken(&self) -> bool {
+        false
+    }
 }
 
 pub trait Windows {
@@ -175,27 +186,55 @@ pub trait Extra {
 }
 
 /// The real one.
-#[derive(Default)]
 pub struct Desktop {
     touch: Option<Touch>,
+    /// For the browser of the panel.
+    folder: PathBuf,
+    /// Touches the panel, while that is what is shown.
+    panel: Option<Hand>,
 }
 
-impl Pictures for Grabber {
+pub enum Sight {
+    Screen(Grabber),
+    Panel(Panel),
+}
+
+impl Pictures for Sight {
     fn grab(&mut self) -> Grab {
-        Grabber::grab(self)
+        match self {
+            Self::Screen(screen) => screen.grab(),
+            Self::Panel(panel) => panel.grab(),
+        }
     }
     fn pixels(&self) -> &[u8] {
-        Grabber::pixels(self)
+        match self {
+            Self::Screen(screen) => screen.pixels(),
+            Self::Panel(panel) => panel.pixels(),
+        }
     }
     fn at(&self) -> Option<Instant> {
-        Grabber::at(self)
+        match self {
+            Self::Screen(screen) => screen.at(),
+            Self::Panel(_) => None,
+        }
     }
     fn eager(&self) -> bool {
-        self.uses_card()
+        match self {
+            Self::Screen(screen) => screen.uses_card(),
+            Self::Panel(_) => true,
+        }
+    }
+    fn broken(&self) -> bool {
+        matches!(self, Self::Panel(panel) if panel.broken())
     }
 }
 
 impl Desktop {
+    /// `folder` is for what the browser of the panel keeps.
+    pub fn new(folder: PathBuf) -> Self {
+        Self { touch: None, folder, panel: None }
+    }
+
     fn touch(&mut self, act: impl FnOnce(&mut Touch) -> Result<(), windows::core::Error>) {
         if self.touch.is_none() {
             self.touch = Touch::new().inspect_err(|error| warn!("Windows does not take touches: {error}")).ok();
@@ -207,19 +246,31 @@ impl Desktop {
 }
 
 impl Windows for Desktop {
-    type Pictures = Grabber;
+    type Pictures = Sight;
 
     fn monitors(&mut self) -> Vec<Monitor> {
         display::monitors()
     }
-    fn pictures(&mut self, monitor: &Monitor, size: Size) -> Result<Grabber, String> {
-        Grabber::new(monitor.clone(), size).map_err(|error| error.to_string())
+    fn pictures(&mut self, monitor: &Monitor, size: Size) -> Result<Sight, String> {
+        self.panel = None;
+        if monitor.device != PANEL {
+            return Grabber::new(monitor.clone(), size).map(Sight::Screen).map_err(|error| error.to_string());
+        }
+        let phonebox = PhoneBox::find();
+        let panel = Panel::open(self.folder.clone(), size, Box::new(move |shown| phonebox.panel(shown)))?;
+        self.panel = Some(panel.hand());
+        Ok(Sight::Panel(panel))
     }
     fn finger(&mut self, number: u32, kind: Kind, at: (i32, i32)) {
-        self.touch(|touch| touch.finger(number, kind, at));
+        match &self.panel {
+            Some(panel) => panel.finger(number, kind, at),
+            None => self.touch(|touch| touch.finger(number, kind, at)),
+        }
     }
     fn hold(&mut self) {
-        self.touch(Touch::hold);
+        if self.panel.is_none() {
+            self.touch(Touch::hold);
+        }
     }
     fn lift_all(&mut self) {
         if self.touch.is_some() {
@@ -227,10 +278,10 @@ impl Windows for Desktop {
         }
     }
     fn shows_our_window(&mut self, monitor: &Monitor) -> bool {
-        display::shows_our_window(monitor)
+        monitor.device != PANEL && display::shows_our_window(monitor)
     }
     fn front_window(&mut self, monitor: &Monitor) -> Option<(isize, [i32; 4])> {
-        display::front_window(monitor)
+        if monitor.device == PANEL { None } else { display::front_window(monitor) }
     }
 }
 
@@ -950,10 +1001,11 @@ impl<W: Windows, E: Extra> Worker<W, E> {
     fn show(&mut self) {
         let stream = self.stream.clone();
         let mut pictures: Option<W::Pictures> = None;
-        let (mut source, mut shown) = (Source::default(), None); // the last picture, and what it is a picture of
+        // The last picture, and what it is a picture of.
+        let (mut source, mut shown): (_, Option<(Size, Monitor)>) = (Source::default(), None);
         self.seen.clear();
         let start = Instant::now();
-        let (mut look_again, mut moved, mut next_look) = (start, start, start);
+        let (mut look_again, mut moved, mut next_look, mut try_again) = (start, start, start, start);
         let _fine = FineClock::start();
         let mut seen: Option<Instant> = None; // when a display last showed it. The preview does not count
         let mut problem = String::new();
@@ -969,12 +1021,14 @@ impl<W: Windows, E: Extra> Worker<W, E> {
                 (state.choice.monitor.clone(), state.room(), !state.viewers.is_empty(), rearrange)
             };
             let watched = seen.is_some_and(|seen| now.duration_since(seen) < self.pace.away);
-            if !anybody && self.extra_on.is_none() {
+            // Neither the extra monitor nor the browser of the panel stays when nobody looks.
+            let to_put_away = self.extra_on.is_some() || shown.as_ref().is_some_and(|(_, each)| each.device == PANEL);
+            if !anybody && !to_put_away {
                 next_look = now + self.pace.calm;
             } else {
                 if rearrange || now >= look_again || pictures.is_none() {
                     look_again = now + self.pace.look_again;
-                    let monitor = self.arrange(&wanted, room, watched).unwrap_or_else(|error| {
+                    let monitor = self.arrange(&wanted, room, watched, anybody).unwrap_or_else(|error| {
                         if problem != error {
                             warn!("the extra monitor: {error}");
                             problem = error;
@@ -984,12 +1038,24 @@ impl<W: Windows, E: Extra> Worker<W, E> {
                     let wish = monitor.map(|monitor| (fit(monitor.size(), room), monitor));
                     if wish != shown || pictures.is_none() {
                         pictures = None; // before the next one: Windows allows only one for each screen
+                        if wish != shown {
+                            try_again = now;
+                        }
                         shown = wish;
-                        if let Some((size, monitor)) = &shown {
-                            pictures = self.windows.pictures(monitor, *size).inspect_err(|error| warn!("{error}")).ok();
-                            if pictures.is_some() {
-                                let (width, height) = monitor.size();
-                                info!("showing {}, {width} x {height} as {} x {}", monitor.device, size.0, size.1);
+                        if let Some((size, monitor)) = shown.as_ref().filter(|_| now >= try_again) {
+                            match self.windows.pictures(monitor, *size) {
+                                Ok(found) => {
+                                    let (width, height) = monitor.size();
+                                    info!("showing {}, {width} x {height} as {} x {}", monitor.device, size.0, size.1);
+                                    (pictures, problem) = (Some(found), String::new());
+                                }
+                                Err(error) => {
+                                    if problem != error {
+                                        warn!("{error}");
+                                        problem = error;
+                                    }
+                                    try_again = now + self.pace.look_again;
+                                }
                             }
                         }
                         source = Source { size: shown.as_ref().map_or((0, 0), |(size, _)| *size), ..Source::default() };
@@ -1002,6 +1068,10 @@ impl<W: Windows, E: Extra> Worker<W, E> {
                     look_for_window = now + self.pace.window;
                     let preview = stream.state().viewers.iter().any(|each| each.preview);
                     mirrored = preview && self.windows.shows_our_window(monitor);
+                }
+                if pictures.as_ref().is_some_and(Pictures::broken) {
+                    pictures = None;
+                    try_again = now + self.pace.look_again;
                 }
                 if let Some(pictures) = &mut pictures {
                     if now >= next_look {
@@ -1179,9 +1249,15 @@ impl<W: Windows, E: Extra> Worker<W, E> {
     // ---- which screen
 
     /// The screen to show now. Adds the extra monitor to the desktop, or takes it away.
-    fn arrange(&mut self, wanted: &str, room: Size, watched: bool) -> Result<Option<Monitor>, String> {
+    fn arrange(&mut self, wanted: &str, room: Size, watched: bool, anybody: bool) -> Result<Option<Monitor>, String> {
         if wanted != EXTRA || !watched {
             self.put_away()?;
+        }
+        if wanted == PANEL {
+            // As large as the display, in even numbers. The preview alone is reason enough for it.
+            let (width, height) = fit(room, room);
+            let panel = Monitor { device: PANEL.into(), left: 0, top: 0, width, height, main: false };
+            return Ok((watched || anybody).then_some(panel));
         }
         if wanted != EXTRA {
             return Ok(choose(&self.windows.monitors(), wanted).cloned());

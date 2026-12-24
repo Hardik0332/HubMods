@@ -1,13 +1,17 @@
 [package]
 name = "hubmods"
-version = "0.7.11"
+version = "0.8.0"
 edition = "2024"
 publish = false
-description = "Turns a smart display into a touch Stream Deck and a second screen"
+description = "Turns a smart display into a touch Stream Deck, a second screen or a desk panel"
 
 [[bin]]
 name = "HubMods"
 path = "src/main.rs"
+
+[[test]]
+name = "phonebox"
+harness = false # it also plays PhoneBox
 
 [dependencies]
 ab_glyph = "0.2"
@@ -28,12 +32,19 @@ tempfile = "3"
 tokio = { version = "1", features = ["io-util", "macros", "net", "process", "rt-multi-thread", "sync", "time"] }
 tokio-native-tls = "0.3"
 tokio-util = "0.7"
+webview2-com = "0.39"
+windows-numerics = "0.3"
 windows-registry = "0.6"
 wry = { version = "0.58", default-features = false, features = ["os-webview"] }
 
 [dependencies.windows]
 version = "0.62"
 features = [
+    "Foundation_Numerics",
+    "Graphics_Capture",
+    "Graphics_DirectX_Direct3D11",
+    "System",
+    "UI_Composition",
     "Win32_Devices_DeviceAndDriverInstallation",
     "Win32_Devices_Properties",
     "Win32_Foundation",
@@ -56,6 +67,8 @@ features = [
     "Win32_System_SystemInformation",
     "Win32_System_Threading",
     "Win32_System_Variant",
+    "Win32_System_WinRT",
+    "Win32_System_WinRT_Direct3D11",
     "Win32_UI_Controls",
     "Win32_UI_HiDpi",
     "Win32_UI_Input_Pointer",

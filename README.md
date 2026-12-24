@@ -1,6 +1,6 @@
 # HubMods
 
-A Windows app that turns a smart display into a touch Stream Deck, controlled from the official Elgato Stream Deck app. It is made for Google displays such as the Nest Hub, and also works in the browser of an Echo Show, tablet or phone.
+A Windows app that turns a smart display into a touch Stream Deck, controlled from the official Elgato Stream Deck app. Or into a second screen for Windows, or a desk panel with clock, music and how busy the PC is. It is made for Google displays such as the Nest Hub, and also works in the browser of an Echo Show, tablet or phone.
 
 **Status:** early version, tested on one PC with Windows 11, Stream Deck 8.0.0 and one Nest Hub (2nd gen). [Other screens](docs/SCREENS.md) should work but were not tested on the real devices.
 
@@ -10,8 +10,15 @@ Run `HubMods-Setup-<version>.exe` and follow the guide in the window. It needs:
 
 - Windows 11, or Windows 10 version 2004 or later, 64-bit
 - A screen on the same network as the PC: a display with Google Cast, or anything with a browser
+
+Only for the deck:
+
 - The Stream Deck app, version 8.0 (others are untested)
 - WSL with Ubuntu, which the guide can install
+
+Only for the panel:
+
+- [PhoneBox](https://github.com/ersinkoc/phonebox), a free program by another maker, which the **Panel** tab leads to
 
 Windows warns about the installer because it is not signed: choose **More info**, then **Run anyway**.
 
@@ -21,9 +28,10 @@ Closing the window keeps the deck running. Open or quit HubMods from its tray ic
 
 - **Keys, icons and profiles** are set in the Stream Deck app. HubMods sets the grid and the look.
 - **Display** shows a Windows screen instead of the deck, and passes touches back to Windows: a copy of one of your screens, or an extra monitor that extends your desktop. The extra monitor needs a driver, which HubMods adds and removes with your permission. It is not made for games, films or sound.
+- **Panel** shows the panel of PhoneBox instead of the deck. It needs neither the Stream Deck app, WSL nor an extra monitor. What is on it is chosen in PhoneBox, where it is the device `hub`.
 - **Each layout** is a separate device in the Stream Deck app, with its own profiles. **Custom** shows the top-left part of the 8 × 4 deck.
 - **Keys that follow the app you use** are Stream Deck's Smart Profiles. They pause while the Stream Deck window is open.
-- **Security:** anyone who can press a key can run its action. HubMods accepts only your Hub and this PC.
+- **Security:** anyone who can press a key, or a button on the panel, can run its action. HubMods accepts only your Hub and this PC.
 
 ## Development
 

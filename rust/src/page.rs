@@ -1,7 +1,7 @@
 //! Serves the page on the Hub and carries images and touches over a WebSocket.
 
 use std::collections::{BTreeMap, BTreeSet};
-use std::net::{IpAddr, SocketAddr};
+use std::net::{IpAddr, Ipv4Addr, SocketAddr};
 use std::sync::{Arc, Mutex, MutexGuard};
 use std::time::{Duration, Instant};
 
@@ -26,6 +26,7 @@ use crate::dock::{Part, Stroke};
 use crate::models::Model;
 use crate::screens::{Answer, Known, Screens};
 use crate::secrets::{fingerprint, hex};
+use crate::settings::Mode;
 use crate::stream::ScreenStream;
 use crate::touch::Kind;
 
@@ -73,10 +74,8 @@ pub enum Action {
     Strip(Stroke),
     /// Any touch, whatever it did. The clock is gone already.
     Touch,
-    /// Asks for the display, or for the deck.
-    Mode {
-        display: bool,
-    },
+    /// Asks for something else to show.
+    Mode(Mode),
 }
 
 struct Page {
@@ -103,8 +102,9 @@ struct State {
     screens: Screens,
     actions: UnboundedSender<Action>,
     stream: Option<ScreenStream>,
-    display: bool,
-    button: bool,
+    mode: Mode,
+    /// What it has buttons for.
+    ways: Vec<Mode>,
     images: BTreeMap<u8, Bytes>,
     /// Parts of the touch strip, oldest first.
     strip: Vec<(Part, Bytes)>,
@@ -144,8 +144,8 @@ impl HubPage {
             screens,
             actions,
             stream: None,
-            display: false,
-            button: false,
+            mode: Mode::Deck,
+            ways: vec![],
             images: BTreeMap::new(),
             strip: Vec::new(),
             points: BTreeMap::new(),
@@ -167,6 +167,10 @@ impl HubPage {
     pub async fn start(&self, address: SocketAddr, end: CancellationToken) -> std::io::Result<SocketAddr> {
         let listener = TcpListener::bind(address).await?;
         let address = listener.local_addr()?;
+        // Windows would let another program take over the same port for this PC alone, as PhoneBox
+        // does. With one of our own there, the other one notices and takes another port.
+        let here = SocketAddr::from((Ipv4Addr::LOCALHOST, address.port()));
+        let here = if address.ip().is_unspecified() { TcpListener::bind(here).await.ok() } else { None };
         let router = Router::new()
             .route("/ws", get(socket))
             .route("/join", post(join))
@@ -176,11 +180,20 @@ impl HubPage {
             .with_state(self.clone())
             .into_make_service_with_connect_info::<SocketAddr>();
         // Touches are small and must not wait for more to send.
-        let listener = listener.tap_io(|stream| _ = stream.set_nodelay(true));
+        let quick = |listener: TcpListener| listener.tap_io(|stream| _ = stream.set_nodelay(true));
+        if let Some(here) = here {
+            let (router, end) = (router.clone(), end.clone());
+            tokio::spawn(async move {
+                tokio::select! {
+                    _ = axum::serve(quick(here), router) => {}
+                    () = end.cancelled() => {}
+                }
+            });
+        }
         let page = self.clone();
         tokio::spawn(async move {
             tokio::select! {
-                _ = axum::serve(listener, router) => {}
+                _ = axum::serve(quick(listener), router) => {}
                 () = end.cancelled() => {}
             }
             for page in &page.state().pages {
@@ -255,13 +268,13 @@ impl HubPage {
         messages.into_iter().for_each(|message| state.send(&message));
     }
 
-    /// The display or the deck. `button` puts one on the deck to switch over.
-    pub fn set_mode(&self, display: bool, button: bool) {
+    /// What to show. The page gets a button for each of `ways`.
+    pub fn set_mode(&self, mode: Mode, ways: Vec<Mode>) {
         let mut state = self.state();
-        if display {
+        if mode != Mode::Deck {
             state.let_go();
         }
-        (state.display, state.button) = (display, button);
+        (state.mode, state.ways) = (mode, ways);
         state.send(&state.mode_message());
     }
 
@@ -407,9 +420,8 @@ impl State {
     }
 
     fn mode_message(&self) -> Message {
-        // The screen always has a way back to the deck.
-        let mode = if self.display { "display" } else { "deck" };
-        text(&json!({"t": "mode", "mode": mode, "button": self.button || self.display}))
+        let ways: Vec<_> = self.ways.iter().map(|mode| mode.name()).collect();
+        text(&json!({"t": "mode", "mode": self.mode.name(), "ways": ways}))
     }
 
     fn look_message(&self) -> Message {
@@ -440,12 +452,13 @@ impl State {
         let whole = |name: &str, low: i64, high: i64| message[name].as_i64().filter(|each| (low..=high).contains(each));
         match message["t"].as_str().unwrap_or("") {
             kind @ ("drawn" | "room" | "finger" | "video") => self.screen_message(at, kind, &message),
-            "mode" => match message["to"].as_str() {
-                Some("deck") => self.act(Action::Mode { display: false }),
-                Some("display") if self.button => self.act(Action::Mode { display: true }),
-                _ => {}
-            },
-            "key" | "dial" | "turn" | "strip" if self.display => {} // the deck is not to be seen
+            "mode" => {
+                let wanted = message["to"].as_str().and_then(Mode::find);
+                if let Some(mode) = wanted.filter(|mode| self.ways.contains(mode)) {
+                    self.act(Action::Mode(mode));
+                }
+            }
+            "key" | "dial" | "turn" | "strip" if self.mode != Mode::Deck => {} // the deck is not to be seen
             "key" => {
                 let (Some(key), Some(down)) = (whole("k", 0, 255), message["down"].as_bool()) else { return };
                 let key = key as u8;
@@ -531,7 +544,7 @@ impl State {
                     stream.set_room(viewer, (width as u32, height as u32));
                 }
             }
-            _ if self.display && !page.preview => {
+            _ if self.mode != Mode::Deck && !page.preview => {
                 let kind = match message["k"].as_str() {
                     Some("down") => Kind::Down,
                     Some("move") => Kind::Move,

@@ -22,7 +22,7 @@ HubMods belongs to Hardik Rathod. You get permission to install it and use it, f
 
 HubMods contains open-source parts, listed in its `licenses` folder. Their own licences apply to them and come before these terms. In particular, you may replace the parts under the GNU Lesser General Public License (`pystray` and `zeroconf`) with your own versions, and take HubMods apart as far as needed to test that.
 
-HubMods also works with things it does not contain, such as the Stream Deck app, Windows Subsystem for Linux and the DashCast page that shows the deck on the Hub. The terms of their makers apply to those.
+HubMods also works with things it does not contain, such as the Stream Deck app, PhoneBox, Windows Subsystem for Linux and the DashCast page that shows the deck on the Hub. The terms of their makers apply to those.
 
 ## 4. Not an official product
 

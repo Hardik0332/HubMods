@@ -111,7 +111,7 @@ fn main() {
     let runtime = Arc::new(runtime.expect("Windows has room for two threads"));
     let ports =
         if place.test { Ports { dock: 6343, deck: 6344, tunnel: 6345, announce: false } } else { Ports::default() };
-    let engine = match Engine::new(Settings::load(&place.data), ports) {
+    let engine = match Engine::new(Settings::load(&place.data), ports, place.cache.with_file_name("panel")) {
         Ok(engine) => Arc::new(engine),
         Err(problem) => {
             error!("cannot start: {problem}");
@@ -120,7 +120,7 @@ fn main() {
         }
     };
     let api = Arc::new(Api { engine: engine.clone(), problem: Mutex::default(), log_file });
-    let port = if place.test { WEB_PORT + 1 } else { WEB_PORT };
+    let port = if place.test { WEB_PORT + 10 } else { WEB_PORT };
     runtime.spawn(run(api.clone(), port));
 
     let events = EventLoopBuilder::<News>::with_user_event().build();

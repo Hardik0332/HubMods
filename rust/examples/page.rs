@@ -12,7 +12,7 @@ use hubmods::grab::Grab;
 use hubmods::models::Model;
 use hubmods::page::{Action, HubPage};
 use hubmods::screens::Screens;
-use hubmods::settings::DisplayChoice;
+use hubmods::settings::{DisplayChoice, Mode};
 use hubmods::stream::{NoExtra, Pace, Pictures, ScreenStream, Windows};
 use hubmods::touch::Kind;
 use serde_json::{Value, json};
@@ -158,6 +158,10 @@ impl Windows for Painted {
     }
 }
 
+fn others(mode: Mode) -> Vec<Mode> {
+    Mode::ALL.into_iter().filter(|each| *each != mode).collect()
+}
+
 fn say(action: &Action) {
     let line = match *action {
         Action::Key { key, down } => json!(["key", key, down]),
@@ -167,7 +171,7 @@ fn say(action: &Action) {
         Action::Strip(Stroke::Hold((x, y))) => json!(["strip", "hold", x, y]),
         Action::Strip(Stroke::Swipe((x, y), (x2, y2))) => json!(["strip", "swipe", x, y, x2, y2]),
         Action::Touch => json!(["touch"]),
-        Action::Mode { display } => json!(["mode", if display { "display" } else { "deck" }]),
+        Action::Mode(mode) => json!(["mode", mode.name()]),
     };
     println!("{line}");
 }
@@ -187,9 +191,9 @@ async fn main() {
     tokio::spawn(async move {
         while let Some(action) = actions.recv().await {
             say(&action);
-            if let Action::Mode { display } = action {
-                deck.set_mode(display, true);
-                screen.turn(display);
+            if let Action::Mode(mode) = action {
+                deck.set_mode(mode, others(mode));
+                screen.turn(mode != Mode::Deck);
             }
         }
     });
@@ -218,8 +222,9 @@ async fn main() {
                 }
                 "look" => page.set_look(command[1].as_object().unwrap().clone()),
                 "mode" => {
-                    page.set_mode(command[1] == "display", command[2] == true);
-                    screen.turn(command[1] == "display");
+                    let mode = Mode::find(command[1].as_str().unwrap()).unwrap();
+                    page.set_mode(mode, if command[2] == true { others(mode) } else { vec![] });
+                    screen.turn(mode != Mode::Deck);
                 }
                 other => panic!("what is {other}?"),
             }

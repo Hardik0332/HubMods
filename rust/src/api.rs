@@ -12,6 +12,7 @@ use windows::core::{HSTRING, PCWSTR};
 use windows_registry::CURRENT_USER;
 
 use crate::engine::Engine;
+use crate::phonebox::DOWNLOAD;
 use crate::profiles::ProfileError;
 use crate::settings::WEB_PORT;
 use crate::stream::EXTRA;
@@ -52,6 +53,20 @@ impl Api {
                     .into();
             }
             "monitors" => return blocking(monitors).await,
+            "panel" => {
+                let phonebox = self.engine.phonebox.clone();
+                return blocking(move || phonebox.state().name().into()).await;
+            }
+            "start_phonebox" => {
+                let phonebox = self.engine.phonebox.clone();
+                return blocking(move || phonebox.start().err().unwrap_or_default().into()).await;
+            }
+            "get_phonebox" => open("open", DOWNLOAD, ""),
+            "set_up_panel" => {
+                if let Some(address) = self.engine.phonebox.settings() {
+                    open("open", &address, "");
+                }
+            }
             "add_screen" => return blocking(|| change_screen(extra::ADD).into()).await,
             "remove_screen" => return self.remove_screen().await,
             "allow_screen" if yes(1) => screens(&|screens| screens.allow(text(0))),

@@ -146,7 +146,7 @@ html, body {
 }
 #clock.on { visibility: visible; opacity: 1; transition: opacity 2s; }
 
-/* A Windows screen instead of the deck. --shape is its width divided by its height. */
+/* A Windows screen or the panel instead of the deck. --shape is its width divided by its height. */
 #screen {
   display: none;
   position: fixed;
@@ -168,14 +168,18 @@ html, body {
   top: 0;
   left: 50%;
   transform: translateX(-50%);
-  padding: 6px 22px 8px;
-  border: 0;
+  display: flex;
   border-radius: 0 0 14px 14px;
   background: #000a;
+}
+#switch[hidden] { display: none; }
+#switch button {
+  padding: 6px 22px 8px;
+  border: 0;
+  background: none;
   color: #fffb;
   font: 600 16px system-ui, sans-serif;
 }
-#switch[hidden] { display: none; }
 
 #start {
   position: fixed;
