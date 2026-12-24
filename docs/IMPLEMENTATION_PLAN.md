@@ -400,7 +400,7 @@ Known limits: not for games or films, no sound, protected video stays black, and
 
 ### Phase 10: a desk panel, by PhoneBox
 
-**Status, 2026-12-24:** built (0.8.0) and tested on the development PC in a browser. Not yet on the Nest Hub.
+**Status, 2026-12-24:** built (0.8.0) and in use on the Nest Hub. Swiping, buttons and the volume work there. 0.8.1 makes swipes smoother and the text larger; not yet tried on the Hub.
 
 [PhoneBox](https://github.com/ersinkoc/phonebox) (MIT) turns a phone into a panel for the desk: clock, weather, music, how busy the PC is, and buttons. The user wanted that on the Hub without having to maintain it, and for people who use neither a Stream Deck nor an extra monitor. So PhoneBox stays a program of its own that the user installs. HubMods only finds it, starts it and shows its page.
 
@@ -426,7 +426,18 @@ Measured on the development PC on 2026-12-24, with PhoneBox 0.13.0:
 
 The user first tried the panel by hand in a browser on the extra monitor: the text was large enough, but touches did nothing. That was the setting **Touches control Windows**, which was off. The panel does not depend on it.
 
-**TEST:** on the Nest Hub, and what the panel shows while the PC is locked or its monitors are off.
+**What the user said about 0.8.0 on the Nest Hub, and what came of it (0.8.1):**
+
+| Said | Cause | Since 0.8.1 |
+|---|---|---|
+| Not that smooth | Every picture of a swipe was sent whole: about 10 a second over 20 seconds, 45 to 48 ms there and back, "0 % with a move". In a recorded swipe the page moves by whole pixels, but only 40 % of them stay exactly the same, because a glow behind the cards stands still. 99 % are within 4 of 255 | `moves::slid` finds the way from the edges in the picture (1.2 ms). The Hub moves the page itself while no colour is more than 8 apart, gets only what is new, and all of it sharp when it rests |
+| Text is small | The page has 1024 × 600 points on 7 inches | A choice of sizes, 125 % at first. From 150 % on some texts wrap |
+| The time line of a song does not move | The player was Apple Music, which tells Windows that it cannot be moved (`canSeek: false`). PhoneBox also wants a finger to rest 0.3 s on a slider before it moves, so that a swipe turns the page | A hint in the window |
+| Locking Windows changes nothing | As it should be: the log shows 2 pictures a second all the time | |
+
+The recorded swipe, played to a stand-in as slow as the Hub (`cargo run --release --example swipe`): 49 pictures a second instead of 30, one after 16 ms instead of 30, and about half the data. Such stand-ins were wrong about the Hub twice before, so only the lines "while scrolling" in the log of the real one count.
+
+**TEST:** what the panel shows while the monitors of the PC are off.
 
 ## 13. Risks
 

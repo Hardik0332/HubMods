@@ -21,6 +21,7 @@ use crate::extra;
 use crate::keeper::{self, HomeNetwork, Keeper};
 use crate::links;
 use crate::page::{Action, HubPage};
+use crate::panel::Zoom;
 use crate::phonebox::{self, PhoneBox};
 use crate::profiles::AppProfiles;
 use crate::relay::{Ports, Relay};
@@ -38,6 +39,8 @@ pub struct Engine {
     pub relay: Relay,
     pub keeper: Keeper,
     pub phonebox: PhoneBox,
+    /// Of the panel.
+    zoom: Zoom,
     connector: Connector,
     /// Whether the page can be opened.
     ready: AtomicBool,
@@ -58,7 +61,10 @@ impl Engine {
     /// Fails if the made-up serial numbers cannot be saved.
     /// `folder` is for what the browser of the panel keeps.
     pub fn new(settings: Settings, ports: Ports, folder: PathBuf) -> Result<Self, String> {
-        Self::with(settings, ports, || (Desktop::new(folder), extra::Monitor))
+        let zoom: Zoom = Arc::new(settings.zoom().into());
+        let shown = zoom.clone();
+        let engine = Self::with(settings, ports, || (Desktop::new(folder, shown), extra::Monitor))?;
+        Ok(Self { zoom, ..engine })
     }
 
     /// With another Windows, for tests.
@@ -102,6 +108,7 @@ impl Engine {
         let engine = Self {
             keeper: Keeper::new(settings.clone(), page.clone(), keeper::Pace::default()),
             phonebox: PhoneBox::find(),
+            zoom: Zoom::default(),
             connector: Connector::default(),
             ready: AtomicBool::new(false),
             settings,
@@ -183,7 +190,8 @@ impl Engine {
             let look = self.settings().look();
             self.page.set_look(look);
         }
-        if changed(&["mode", "display"]) {
+        if changed(&["mode", "display", "panel"]) {
+            self.zoom.store(self.settings().zoom(), Ordering::Relaxed);
             self.show_mode();
         }
         if changed(&["clock"]) {

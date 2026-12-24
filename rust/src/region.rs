@@ -19,6 +19,11 @@ pub struct Region {
     tiles: Vec<bool>,
 }
 
+/// The largest difference of two colours.
+pub fn apart(before: &[u8], now: &[u8]) -> u8 {
+    before.iter().zip(now).fold(0, |most, (old, new)| most.max(old.abs_diff(*new)))
+}
+
 impl Region {
     pub fn none(size: Size) -> Self {
         let (columns, rows) = (size.0.div_ceil(TILE) as usize, size.1.div_ceil(TILE) as usize);
@@ -50,6 +55,20 @@ impl Region {
                     *tile = *tile || old != new;
                 }
             }
+        }
+        region
+    }
+
+    /// The tiles in which a colour is more than `near` apart.
+    pub fn beyond(before: &[u8], now: &[u8], size: Size, near: u8) -> Self {
+        let mut region = Self::difference(before, now, size);
+        for number in region.numbers().collect::<Vec<_>>() {
+            let (left, top) = ((number % region.columns) as u32 * TILE, (number / region.columns) as u32 * TILE);
+            let columns = TILE.min(size.0 - left);
+            region.tiles[number] = (top..(top + TILE).min(size.1)).any(|row| {
+                let row = ((row * size.0 + left) * 4) as usize..((row * size.0 + left + columns) * 4) as usize;
+                apart(&before[row.clone()], &now[row]) > near
+            });
         }
         region
     }

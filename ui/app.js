@@ -161,6 +161,7 @@ function renderMode() {
   $('mode-button').dataset.to = to;
   $('mode-button').classList.toggle('primary', tab !== 'deck' && to !== 'deck');
   $('panel-buttons').checked = settings.panel.button;
+  $('panel-zoom').value = settings.panel.zoom;
   const { monitor, touch, quality, button } = settings.display;
   $('touch').checked = touch;
   $('switch-button').checked = button;
@@ -412,7 +413,9 @@ function connectControls() {
   for (const name of TABS) $(`tab-${name}`).addEventListener('click', () => showTab(name));
   $('mode-button').addEventListener('click', () => change({ mode: $('mode-button').dataset.to }));
   $('phonebox-button').addEventListener('click', () => PHONEBOX[phonebox].act());
-  $('panel-buttons').addEventListener('change', () => change({ panel: { button: $('panel-buttons').checked } }));
+  const changePanel = (part) => change({ panel: { ...settings.panel, ...part } });
+  $('panel-buttons').addEventListener('change', () => changePanel({ button: $('panel-buttons').checked }));
+  $('panel-zoom').addEventListener('change', () => changePanel({ zoom: Number($('panel-zoom').value) }));
   $('add-extra').addEventListener('click', async () => {
     if (await changeExtra($('add-extra'), () => api.add_screen(), 'Adding…')) changeDisplay({ monitor: EXTRA });
   });

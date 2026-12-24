@@ -8,7 +8,7 @@
 
 use std::collections::BTreeSet;
 use std::path::PathBuf;
-use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicU8, Ordering};
 use std::sync::mpsc::{Receiver, Sender, channel};
 use std::sync::{Arc, Mutex, MutexGuard};
 use std::thread::{self, JoinHandle};
@@ -52,8 +52,10 @@ use crate::display::Size;
 use crate::grab::Grab;
 use crate::touch::Kind;
 
-/// How often it looks whether the page has another address now, in milliseconds.
-const LOOK_AGAIN: u32 = 2000;
+/// How often it looks whether another size was chosen, in milliseconds.
+const LOOK_AGAIN: u32 = 250;
+/// Every so many times it also looks whether the page has another address now.
+const ADDRESS: u32 = 8;
 /// The browser is there within a second. Without an answer it will not come.
 const PATIENCE: Duration = Duration::from_secs(20);
 /// A page looks like on a Nest Hub on every display. A larger one shows it sharper.
@@ -87,6 +89,9 @@ impl Hand {
     }
 }
 
+/// How large everything on the page is, in percent. It can change while the page is shown.
+pub type Zoom = Arc<AtomicU8>;
+
 /// The page, as the thread of the pictures sees it.
 pub struct Panel {
     hand: Hand,
@@ -99,14 +104,14 @@ pub struct Panel {
 
 impl Panel {
     /// `folder` is for what the browser keeps.
-    pub fn open(folder: PathBuf, size: Size, address: Address) -> Result<Self, String> {
+    pub fn open(folder: PathBuf, size: Size, zoom: Zoom, address: Address) -> Result<Self, String> {
         let (orders, list) = channel();
         let (tell, told) = channel();
         let broken = Arc::new(AtomicBool::new(false));
         let breaks = broken.clone();
         let browser = thread::Builder::new()
             .name("panel".into())
-            .spawn(move || browse(&folder, size, address, &list, &tell, &breaks))
+            .spawn(move || browse(&folder, size, zoom, address, &list, &tell, &breaks))
             .map_err(|error| error.to_string())?;
         let made = told.recv_timeout(PATIENCE).map_err(|_| "cannot open the panel: no answer".to_string())?;
         let (window, item) = made.map_err(|error| format!("cannot open the panel: {error}"))?;
@@ -237,6 +242,7 @@ type Made = Result<(isize, GraphicsCaptureItem), Error>;
 fn browse(
     folder: &std::path::Path,
     size: Size,
+    zoom: Zoom,
     address: Address,
     orders: &Receiver<Order>,
     tell: &Sender<Made>,
@@ -244,7 +250,7 @@ fn browse(
 ) {
     unsafe {
         let _ = CoInitializeEx(None, COINIT_APARTMENTTHREADED);
-        match Browser::open(folder, size, address, broken.clone()) {
+        match Browser::open(folder, size, zoom, address, broken.clone()) {
             Err(error) => _ = tell.send(Err(error)),
             Ok((mut browser, item)) => {
                 let _ = tell.send(Ok((browser.window.0 as isize, item)));
@@ -264,6 +270,11 @@ struct Browser {
     page: ICoreWebView2,
     /// The fingers on it.
     down: BTreeSet<u32>,
+    /// How much larger the display is than usual.
+    scale: f64,
+    zoom: Zoom,
+    /// The zoom it has now.
+    zoomed: u8,
     address: Address,
     /// What it shows now. None while it shows that it waits.
     shown: Arc<Mutex<Option<String>>>,
@@ -276,6 +287,7 @@ impl Browser {
     unsafe fn open(
         folder: &std::path::Path,
         size: Size,
+        zoom: Zoom,
         address: Address,
         broken: Arc<AtomicBool>,
     ) -> Result<(Self, GraphicsCaptureItem), Error> {
@@ -318,7 +330,6 @@ impl Browser {
             exact.SetShouldDetectMonitorScaleChanges(false)?;
             let larger = |side: u32, usual: u32| f64::from(side) / f64::from(usual);
             let scale = larger(size.0, USUAL.0).min(larger(size.1, USUAL.1)).max(1.0);
-            exact.SetRasterizationScale(scale)?;
             exact.SetDefaultBackgroundColor(COREWEBVIEW2_COLOR { A: 255, R: 0, G: 0, B: 0 })?;
             controller.SetIsVisible(true)?;
             let page = controller.CoreWebView2()?;
@@ -326,18 +337,22 @@ impl Browser {
             prepare(&page, &shown, broken)?;
             let item = GraphicsCaptureItem::CreateFromVisual(&root)?;
             SetTimer(Some(window), 1, LOOK_AGAIN, None);
-            let browser = Self {
+            let mut browser = Self {
                 window,
                 environment,
                 composition,
                 controller,
                 page,
                 down: BTreeSet::new(),
+                scale,
+                zoom,
+                zoomed: 0,
                 address,
                 shown,
                 _compositor: compositor,
                 _queue: queue,
             };
+            browser.fit();
             browser.look();
             if browser.lock().is_none() {
                 browser.wait_page();
@@ -347,7 +362,7 @@ impl Browser {
     }
 
     fn run(&mut self, orders: &Receiver<Order>) {
-        let mut message = MSG::default();
+        let (mut message, mut looks) = (MSG::default(), 0);
         while unsafe { GetMessageW(&mut message, None, 0, 0) }.as_bool() {
             if message.hwnd == self.window && message.message == WM_APP {
                 while let Ok(order) = orders.try_recv() {
@@ -361,7 +376,11 @@ impl Browser {
                     }
                 }
             } else if message.hwnd == self.window && message.message == WM_TIMER {
-                self.look();
+                self.fit();
+                looks += 1;
+                if looks % ADDRESS == 0 {
+                    self.look();
+                }
             } else {
                 unsafe {
                     let _ = TranslateMessage(&message);
@@ -373,6 +392,19 @@ impl Browser {
 
     fn lock(&self) -> MutexGuard<'_, Option<String>> {
         self.shown.lock().unwrap_or_else(|broken| broken.into_inner())
+    }
+
+    /// Makes the page as large as was chosen.
+    fn fit(&mut self) {
+        let zoom = self.zoom.load(Ordering::Relaxed);
+        if zoom != self.zoomed {
+            self.zoomed = zoom;
+            let scale = self.scale * f64::from(zoom) / 100.0;
+            let done = self.controller.cast::<ICoreWebView2Controller3>();
+            if let Err(error) = done.and_then(|exact| unsafe { exact.SetRasterizationScale(scale) }) {
+                warn!("the panel keeps its size: {error}");
+            }
+        }
     }
 
     /// Goes to the page if it is elsewhere now, or came back.
@@ -448,6 +480,8 @@ fn environment(folder: &std::path::Path) -> Result<ICoreWebView2Environment3, Er
             let options = CoreWebView2EnvironmentOptions::default();
             // It would stop drawing, because it is on no screen.
             options.set_additional_browser_arguments("--disable-features=CalculateNativeWinOcclusion".into());
+            // As on a phone: thin, and only while something is scrolled.
+            options.set_scroll_bar_style(COREWEBVIEW2_SCROLLBAR_STYLE_FLUENT_OVERLAY);
             let options: ICoreWebView2EnvironmentOptions = options.into();
             CreateCoreWebView2EnvironmentWithOptions(PCWSTR::null(), &folder, &options, &done)
                 .map_err(webview2_com::Error::WindowsError)

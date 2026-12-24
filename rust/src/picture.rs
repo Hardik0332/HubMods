@@ -6,7 +6,7 @@ use jpeg_encoder::{ColorType, Encoder, SamplingFactor};
 
 use crate::display::Size;
 use crate::moves::Move;
-use crate::region::TILE;
+use crate::region::{TILE, apart};
 
 /// From this quality on, the colours of neighbours are not mixed, so coloured text stays sharp.
 /// It takes a display half as long again, and in a video nobody sees it: those come mixed.
@@ -54,16 +54,22 @@ impl Area {
 
     /// The smallest part of it that holds all that is different in two pictures. None if nothing is.
     pub fn trimmed(self, old: &[u8], new: &[u8], width: u32) -> Option<Self> {
+        self.trimmed_beyond(old, new, width, 0)
+    }
+
+    /// The same for colours that are more than `near` apart.
+    pub fn trimmed_beyond(self, old: &[u8], new: &[u8], width: u32, near: u8) -> Option<Self> {
         let mut found: Option<Self> = None;
         for top in self.top..self.bottom {
             let row = ((top * width + self.left) * 4) as usize..((top * width + self.right) * 4) as usize;
             let (old, new) = (&old[row.clone()], &new[row]);
-            if old == new {
+            if old == new || near > 0 && apart(old, new) <= near {
                 continue;
             }
+            let differ = |(old, new): (&[u8; 4], &[u8; 4])| old != new && (near == 0 || apart(old, new) > near);
             let mut pairs = old.as_chunks::<4>().0.iter().zip(new.as_chunks::<4>().0);
-            let first = pairs.position(|(old, new)| old != new).unwrap_or(0) as u32;
-            let last = first + pairs.rposition(|(old, new)| old != new).map_or(0, |at| at as u32 + 1);
+            let first = pairs.position(differ).unwrap_or(0) as u32;
+            let last = first + pairs.rposition(differ).map_or(0, |at| at as u32 + 1);
             let part = Self { left: self.left + first, top, right: self.left + last + 1, bottom: top + 1 };
             found = Some(found.map_or(part, |all| all.join(part)));
         }
@@ -190,5 +196,10 @@ mod tests {
         assert_eq!(paint(&[(50, 70)]), Some(Area { left: 50, top: 70, right: 51, bottom: 71 }));
         assert_eq!(paint(&[(60, 80), (40, 100), (70, 80)]), Some(Area { left: 40, top: 80, right: 71, bottom: 101 }));
         assert_eq!(paint(&[(32, 64), (95, 127)]), Some(area));
+        // Small differences can be left out.
+        let mut new = old.clone();
+        (new[((70 * SIZE.0 + 40) * 4) as usize], new[((90 * SIZE.0 + 60) * 4) as usize]) = (9 + 8, 9 + 9);
+        assert_eq!(area.trimmed_beyond(&old, &new, SIZE.0, 8), Some(Area { left: 60, top: 90, right: 61, bottom: 91 }));
+        assert_eq!(area.trimmed_beyond(&old, &new, SIZE.0, 9), None);
     }
 }

@@ -153,6 +153,47 @@ pub fn scrolled(before: &[u8], now: &[u8], size: Size, changed: Area) -> Vec<Mov
     boxes.into_iter().filter_map(|each| Move::inside(from(each), 0, down, size)).collect()
 }
 
+/// How a page slid sideways within `changed`, if it did. The colours need not be the same after
+/// that: a panel glows through its cards, and the glow stands still. So only edges are compared,
+/// and whoever moves it has to look at what is wrong then.
+pub fn slid(before: &[u8], now: &[u8], size: Size, changed: Area) -> Option<Move> {
+    const BANDS: u32 = 12;
+    const EACH_ROW: usize = 3; // rows look much like the ones beside them
+    let (columns, rows) = (changed.right - changed.left, changed.bottom - changed.top);
+    if columns < 200 || rows < 60 {
+        return None;
+    }
+    // For each band and column, how much the green differs from the next column's.
+    let edges = |pixels: &[u8]| -> Vec<Vec<u16>> {
+        let band = |band: u32| {
+            let mut sums = vec![0_u16; columns as usize - 1];
+            for row in (changed.top + rows * band / BANDS..changed.top + rows * (band + 1) / BANDS).step_by(EACH_ROW) {
+                let start = ((row * size.0 + changed.left) * 4) as usize;
+                let row = pixels[start..][..columns as usize * 4].as_chunks::<4>().0;
+                for (sum, two) in sums.iter_mut().zip(row.windows(2)) {
+                    *sum += u16::from(two[0][1].abs_diff(two[1][1]));
+                }
+            }
+            sums
+        };
+        (0..BANDS).map(band).collect()
+    };
+    let (old, new) = (edges(before), edges(now));
+    let wrong = |right: i32| {
+        let (from, to) = ((-right).max(0) as usize, right.max(0) as usize);
+        let pairs = old.iter().zip(&new).map(|(old, new)| {
+            old[from..].iter().zip(&new[to..]).map(|(old, new)| u32::from(old.abs_diff(*new))).sum::<u32>()
+        });
+        pairs.sum::<u32>() as f32 / (columns - right.unsigned_abs()) as f32
+    };
+    let most = columns as i32 * 3 / 4;
+    let ways = (-most..=most).filter(|right| *right != 0).map(|right| (right, wrong(right)));
+    let (right, least) = ways.min_by(|a, b| a.1.total_cmp(&b.1))?;
+    let (left, end) = (changed.left as i32, changed.right as i32);
+    let from = [left.max(left - right), changed.top as i32, end.min(end - right), changed.bottom as i32];
+    (least < wrong(0) / 2.0).then(|| Move::inside(from, right, 0, size)).flatten()
+}
+
 /// The rows of a strip that hold what was `down` rows further up before.
 fn moved_rows(before: &[Option<u64>], now: &[Option<u64>], down: i32) -> Vec<(i32, i32)> {
     let old = |row: usize| row.checked_add_signed(-down as isize).and_then(|old| before.get(old));
@@ -268,6 +309,39 @@ mod tests {
             let new = down.unsigned_abs() as f32 / 390.0;
             assert!(left.share() < all.share() * (new + 0.45), "{down}: {} of {}", left.share(), all.share());
         }
+    }
+
+    #[test]
+    fn finds_how_far_a_panel_slid() {
+        let page = page();
+        // Cards with letters, which a glow behind them shines through. It stands still.
+        let paint = |from: i32| {
+            let mut pixels = vec![0; (SIZE.0 * SIZE.1 * 4) as usize];
+            for (at, pixel) in pixels.as_chunks_mut::<4>().0.iter_mut().enumerate() {
+                let (x, y) = (at as u32 % SIZE.0, at as u32 / SIZE.0);
+                let across = (x as i32 + from) as u32;
+                let card = across % 210 > 12 && y % 120 > 10;
+                let ink = card && y % 24 < 12 && page[((y / 2 * 700 + across / 3) % page.len() as u32) as usize] > 170;
+                let glow = (x / 16 + y / 20) as u8;
+                pixel[..3].fill(if ink { 220 } else { glow + 25 * u8::from(card) });
+            }
+            pixels
+        };
+        let before = paint(5000);
+        for right in [-300, -41, -2, 3, 38, 250] {
+            let now = paint(5000 - right);
+            let way = slid(&before, &now, SIZE, Area::whole(SIZE)).unwrap();
+            assert_eq!((way.right, way.down), (right, 0));
+            let mut moved = before.clone();
+            way.apply(&mut moved, SIZE);
+            let left = Region::beyond(&moved, &now, SIZE, 20).share();
+            assert!(left < (right.unsigned_abs() + 32) as f32 / SIZE.0 as f32 + 0.01, "{right}: {left}");
+        }
+        assert_eq!(slid(&before, &before, SIZE, Area::whole(SIZE)), None);
+        let mut other = vec![90; before.len()];
+        write(&mut other, &page, Area::whole(SIZE), 300);
+        assert_eq!(slid(&before, &other, SIZE, Area::whole(SIZE)), None);
+        assert_eq!(slid(&before, &vec![7; before.len()], SIZE, Area::whole(SIZE)), None);
     }
 
     #[test]

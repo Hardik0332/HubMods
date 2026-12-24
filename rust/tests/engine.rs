@@ -23,11 +23,14 @@ fn changes(value: Value) -> Map<String, Value> {
 async fn the_deck_gets_its_button_when_the_display_was_used() {
     let folder = tempfile::tempdir().unwrap();
     // Nothing of the real screens is taken: nobody looks at them here.
-    let engine =
-        Engine::with(Settings::load(folder.path()), Ports::default(), || (Desktop::new("".into()), NoExtra)).unwrap();
+    let engine = Engine::with(Settings::load(folder.path()), Ports::default(), || {
+        (Desktop::new("".into(), Default::default()), NoExtra)
+    })
+    .unwrap();
     let address = engine.page.start("127.0.0.1:0".parse().unwrap(), Default::default()).await.unwrap();
     let mut modes = vec![];
-    for change in [json!({}), json!({"mode": "display"}), json!({"mode": "deck"})] {
+    let panel = json!({"panel": {"button": true, "zoom": 125}});
+    for change in [json!({}), json!({"mode": "display"}), json!({"mode": "deck"}), panel] {
         engine.apply(changes(change)).await.unwrap();
         let (mut page, _) = connect_async(format!("ws://{address}/ws?view")).await.unwrap();
         while let Ok(Some(Ok(message))) = timeout(Duration::from_secs(2), page.next()).await {
@@ -40,10 +43,10 @@ async fn the_deck_gets_its_button_when_the_display_was_used() {
         }
     }
     engine.stop();
-    assert_eq!(
-        modes,
-        [(json!("deck"), json!([])), (json!("display"), json!(["deck"])), (json!("deck"), json!(["display"]))]
-    );
+    let mode = |mode: &str, ways: &[&str]| (json!(mode), json!(ways));
+    // The panel's button comes at once when it is asked for.
+    let wanted = [mode("deck", &[]), mode("display", &["deck"]), mode("deck", &["display"])];
+    assert_eq!((&modes[..3], &modes[3]), (&wanted[..], &mode("deck", &["display", "panel"])));
 }
 
 /// Writes down what is opened, and shows nothing.

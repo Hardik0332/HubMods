@@ -792,6 +792,63 @@ fn a_dragged_window_is_moved_and_comes_out_right() {
     assert!(display.moves >= 15, "{} moves", display.moves);
 }
 
+/// The panel after its page slid so far: cards with letters, and a glow that stands still behind them.
+fn panel(from: i32) -> Vec<u8> {
+    let mut pixels = vec![0; 1000 * 600 * 4];
+    for (at, pixel) in pixels.as_chunks_mut::<4>().0.iter_mut().enumerate() {
+        let (x, y) = (at as u32 % 1000, at as u32 / 1000);
+        let across = (x as i32 + from + 100_000) as u32;
+        let card = across % 330 > 15 && y % 190 > 12;
+        let letter = ((y / 3 * 911 + across / 4).wrapping_mul(2_654_435_761) >> 24) as u8;
+        let ink = card && y % 30 < 14 && letter > 150;
+        pixel[..3].fill(if ink { 210 } else { (x / 25 + y / 30) as u8 + 20 * u8::from(card) });
+    }
+    pixels
+}
+
+/// Slides it to the side and back, and returns the display after it has come to rest.
+fn slide(monitor: &str) -> Display {
+    let mut setup = Setup::new(monitor, |world| {
+        world.ours = false; // putting the extra monitor away would bring back the usual screens
+        world.monitors[0] = self::monitor("A", (0, 0), (1000, 600), true);
+        world.picture = Some(panel(0));
+    });
+    setup.stream.turn(true);
+    let pixels = vec![0; 1000 * 600 * 3];
+    let mut display = Display { size: (1000, 600), pixels, moves: 0, bytes: 0, films: (false, false, 0, 0) };
+    let (mut drawn, mut at) = (0, 0);
+    for step in 0..100 {
+        if step == 30 {
+            (display.moves, display.bytes) = (0, 0);
+        }
+        at += match step {
+            30..40 => 45,
+            40..50 => 90 - (step - 40) * 8,
+            50..60 => -61,
+            _ => 0,
+        };
+        setup.world.get().picture = Some(panel(at));
+        sleep(Duration::from_millis(12));
+        let new = setup.all()[drawn..].to_vec();
+        drawn += new.len();
+        for message in new.iter().filter_map(|each| if let Message::Binary(bytes) = each { Some(bytes) } else { None })
+        {
+            display.draw(message);
+            setup.drawn();
+        }
+    }
+    let (average, worst) = display.apart(&panel(at));
+    assert!(average < 1.0 && worst < 50, "{average:.2} on average, {worst} at worst");
+    display
+}
+
+#[test]
+fn a_panel_that_slides_is_moved_although_it_glows() {
+    let (moved, sent) = (slide(PANEL), slide("A"));
+    assert!(moved.moves >= 12 && sent.moves == 0, "{} and {} moves", moved.moves, sent.moves);
+    assert!(moved.bytes * 3 < sent.bytes * 2, "{} and {} bytes", moved.bytes, sent.bytes);
+}
+
 #[test]
 fn whatever_happens_the_picture_ends_right() {
     let display = play(90, |desk, step| match step / 6 % 7 {

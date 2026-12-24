@@ -32,7 +32,7 @@ use crate::display::{self, Monitor, Size, choose, fit};
 use crate::film::{Film, News, PAUSED, Watch};
 use crate::grab::{Grab, Grabber};
 use crate::moves::{self, Move};
-use crate::panel::{Hand, Panel};
+use crate::panel::{Hand, Panel, Zoom};
 use crate::phonebox::PhoneBox;
 use crate::picture::{Area, FULL_COLOUR, pack};
 use crate::region::Region;
@@ -62,6 +62,9 @@ const SCROLLS: Duration = Duration::from_secs(3);
 const SCROLLED: u8 = 72;
 /// After something moved, large changes count as scrolling for so long.
 const STILL_SCROLLS: Duration = Duration::from_millis(500);
+/// The panel glows through its cards, so what slides changes a little on its way. The display moves
+/// it all the same while no colour is further apart than this of 255, and gets it right when it rests.
+const NEAR: u8 = 8;
 /// So long the places of a dragged window count. Pictures are a little behind Windows.
 const LATELY: Duration = Duration::from_millis(400);
 /// Displays show 60 pictures a second. More would only keep them busy.
@@ -190,6 +193,7 @@ pub struct Desktop {
     touch: Option<Touch>,
     /// For the browser of the panel.
     folder: PathBuf,
+    zoom: Zoom,
     /// Touches the panel, while that is what is shown.
     panel: Option<Hand>,
 }
@@ -231,8 +235,8 @@ impl Pictures for Sight {
 
 impl Desktop {
     /// `folder` is for what the browser of the panel keeps.
-    pub fn new(folder: PathBuf) -> Self {
-        Self { touch: None, folder, panel: None }
+    pub fn new(folder: PathBuf, zoom: Zoom) -> Self {
+        Self { touch: None, folder, zoom, panel: None }
     }
 
     fn touch(&mut self, act: impl FnOnce(&mut Touch) -> Result<(), windows::core::Error>) {
@@ -257,7 +261,8 @@ impl Windows for Desktop {
             return Grabber::new(monitor.clone(), size).map(Sight::Screen).map_err(|error| error.to_string());
         }
         let phonebox = PhoneBox::find();
-        let panel = Panel::open(self.folder.clone(), size, Box::new(move |shown| phonebox.panel(shown)))?;
+        let panel =
+            Panel::open(self.folder.clone(), size, self.zoom.clone(), Box::new(move |shown| phonebox.panel(shown)))?;
         self.panel = Some(panel.hand());
         Ok(Sight::Panel(panel))
     }
@@ -627,6 +632,8 @@ struct Source {
     /// The window in front and where it was lately.
     front: isize,
     places: VecDeque<(Instant, [i32; 4])>,
+    /// Whether it is the panel, whose pages slide sideways.
+    slides: bool,
 }
 
 impl Source {
@@ -701,6 +708,17 @@ struct Frame {
     scrolls: bool,
 }
 
+/// What a page can move by itself.
+struct Moved {
+    ways: Vec<Move>,
+    /// What is still wrong after that.
+    left: Region,
+    /// The picture then.
+    after: Vec<u8>,
+    /// How far apart the colours in the rest of it can be.
+    near: u8,
+}
+
 impl Seen {
     fn new(size: Size) -> Self {
         let (at, watch) = (Instant::now(), Watch::new(size));
@@ -728,7 +746,7 @@ impl Seen {
         now: Instant,
         rests: impl Fn(usize) -> bool,
     ) -> Frame {
-        let (size, mut moves, mut moved) = (source.size, Vec::new(), None);
+        let (size, mut moves, mut moved, mut near) = (source.size, Vec::new(), None, 0);
         let hidden = self.film.as_ref().filter(|_| plays).map(|film| film.area);
         let covered = hidden.map(|area| Region::of(size, area));
         let mut changed = if self.pixels.is_empty() {
@@ -744,10 +762,10 @@ impl Seen {
         }
         if changed.share() > SMALL / 2.0
             && !self.pixels.is_empty()
-            && let Some((ways, left, after)) = self.find_moves(source, &changed, hidden)
+            && let Some(found) = self.find_moves(source, &changed, hidden)
         {
-            ways.iter().for_each(|way| self.rough.follow(way));
-            (moves, changed, moved) = (ways, left, Some(after));
+            found.ways.iter().for_each(|way| self.rough.follow(way));
+            (moves, changed, moved, near) = (found.ways, found.left, Some(found.after), found.near);
         }
         if self.version != source.version {
             // Of what is filmed, any change counts. Of the rest, only what did not just move.
@@ -764,7 +782,8 @@ impl Seen {
         let before = moved.as_ref().unwrap_or(&self.pixels);
         let mut areas = changed.areas();
         if !before.is_empty() {
-            areas = areas.into_iter().filter_map(|area| area.trimmed(before, &source.pixels, size.0)).collect();
+            let trimmed = |area: Area| area.trimmed_beyond(before, &source.pixels, size.0, near);
+            areas = areas.into_iter().filter_map(trimmed).collect();
         }
         if let Some(area) = uncovered {
             areas.extend(area.areas());
@@ -788,13 +807,27 @@ impl Seen {
         if self.version != source.version {
             // Under the video the page still has what was there before.
             let kept = hidden.filter(|_| !self.pixels.is_empty()).map(|area| (area, part_of(&self.pixels, size, area)));
-            self.pixels.clear();
-            self.pixels.extend_from_slice(&source.pixels);
+            match moved.filter(|_| near > 0) {
+                // Only what is sent becomes as it should be. The rest is, as said, a little apart.
+                Some(after) => {
+                    self.pixels = after;
+                    areas.iter().for_each(|area| copy_part(&source.pixels, &mut self.pixels, size, *area));
+                    self.rough.add(&Region::difference(&self.pixels, &source.pixels, size));
+                }
+                None => {
+                    self.pixels.clear();
+                    self.pixels.extend_from_slice(&source.pixels);
+                }
+            }
             if let Some((area, kept)) = kept {
                 put_part(&mut self.pixels, size, area, &kept);
             }
+            if let Some(covered) = &covered {
+                self.rough.remove(covered);
+            }
             self.version = source.version;
         }
+        sharp.areas().iter().for_each(|area| copy_part(&source.pixels, &mut self.pixels, size, *area));
         let parts = |areas: Vec<Area>, quality| areas.into_iter().map(move |area| (area, quality));
         Frame { moves, parts: parts(areas, quality).chain(parts(sharp.areas(), SHARP)).collect(), large, scrolls }
     }
@@ -847,30 +880,30 @@ impl Seen {
 
     /// Parts that only moved, and what is still different after that, if it saves enough.
     /// Nothing goes in or out of `hidden`, which the page does not keep up to date.
-    fn find_moves(
-        &self,
-        source: &Source,
-        changed: &Region,
-        hidden: Option<Area>,
-    ) -> Option<(Vec<Move>, Region, Vec<u8>)> {
+    fn find_moves(&self, source: &Source, changed: &Region, hidden: Option<Area>) -> Option<Moved> {
         let (old, new, size) = (&self.pixels, &source.pixels, source.size);
-        let try_it = |ways: Vec<Move>| {
+        let try_it = |ways: Vec<Move>, near: u8| {
             let hides = |area: Area| hidden.is_some_and(|hidden| area.within(hidden).is_some());
             if ways.is_empty() || ways.iter().any(|way| hides(way.area) || hides(way.target())) {
                 return None;
             }
             let mut moved = old.clone();
             ways.iter().for_each(|way| way.apply(&mut moved, size));
-            let mut left = Region::difference(&moved, new, size);
+            let mut left = Region::beyond(&moved, new, size, near);
             hidden.iter().for_each(|hidden| left.remove(&Region::of(size, *hidden)));
-            (left.share() < changed.share() * WORTH_MOVING).then_some((ways, left, moved))
+            let worth = left.share() < changed.share() * WORTH_MOVING;
+            worth.then_some(Moved { ways, left, after: moved, near })
         };
+        let around = changed.areas().into_iter().reduce(Area::join)?;
+        if source.slides
+            && let Some(way) = moves::slid(old, new, size, around)
+            && let Some(moved) = try_it(vec![way], NEAR)
+        {
+            return Some(moved);
+        }
         let places: Vec<[i32; 4]> = source.places.iter().map(|(_, place)| *place).collect();
         let dragged = (places.len() > 1).then(|| moves::dragged(old, new, size, &places)).flatten();
-        dragged.and_then(|way| try_it(vec![way])).or_else(|| {
-            let around = changed.areas().into_iter().reduce(Area::join)?;
-            try_it(moves::scrolled(old, new, size, around))
-        })
+        dragged.and_then(|way| try_it(vec![way], 0)).or_else(|| try_it(moves::scrolled(old, new, size, around), 0))
     }
 }
 
@@ -878,6 +911,14 @@ impl Seen {
 fn part_of(pixels: &[u8], (width, _): Size, area: Area) -> Vec<u8> {
     let row = |row: u32| ((row * width + area.left) * 4) as usize..((row * width + area.right) * 4) as usize;
     (area.top..area.bottom).flat_map(|each| pixels[row(each)].iter().copied()).collect()
+}
+
+/// Copies a part from one picture into another.
+fn copy_part(from: &[u8], to: &mut [u8], (width, _): Size, area: Area) {
+    for row in area.top..area.bottom {
+        let row = ((row * width + area.left) * 4) as usize..((row * width + area.right) * 4) as usize;
+        to[row.clone()].copy_from_slice(&from[row]);
+    }
 }
 
 /// Puts it back.
@@ -1058,7 +1099,11 @@ impl<W: Windows, E: Extra> Worker<W, E> {
                                 }
                             }
                         }
-                        source = Source { size: shown.as_ref().map_or((0, 0), |(size, _)| *size), ..Source::default() };
+                        source = Source {
+                            size: shown.as_ref().map_or((0, 0), |(size, _)| *size),
+                            slides: shown.as_ref().is_some_and(|(_, monitor)| monitor.device == PANEL),
+                            ..Source::default()
+                        };
                         self.present(shown.as_ref().filter(|_| pictures.is_some()));
                     }
                 }

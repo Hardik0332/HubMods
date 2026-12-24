@@ -1,10 +1,11 @@
-//! Opens a page without a screen and saves what it looks like: panel <address> <folder> [swipe | tap <x> <y> | clock]
+//! Opens a page without a screen and saves what it looks like: panel <address> <folder> [swipe | film | tap <x> <y> | clock]
 //! Without a page, with "none" as its address, it waits. The size is that of a Nest Hub, or WIDTH and HEIGHT.
 //!
 //! "clock" is for a page whose first pixel is the time in milliseconds, red and green: how late its pictures are.
 
 use std::fs::File;
 use std::path::Path;
+use std::sync::Arc;
 use std::time::{Duration, Instant};
 
 use hubmods::grab::Grab;
@@ -31,6 +32,30 @@ fn watch(panel: &mut Panel, what: &str, time: Duration) {
         }
     }
     println!("{what}: {count} pictures in {:.1} s, the first after {first:?}", time.as_secs_f32());
+}
+
+/// Swipes and saves every picture of it, blue first, four bytes for each pixel.
+fn film(panel: &mut Panel, size: (u32, u32), folder: &Path) {
+    let hand = panel.hand();
+    let (start, mut pictures, mut step) = (Instant::now(), vec![], 0);
+    let at = |step: i32| (size.0 as i32 * 3 / 4 - step * size.0 as i32 / 40, size.1 as i32 / 12);
+    while start.elapsed() < Duration::from_millis(1500) {
+        if step <= 20 && start.elapsed() >= Duration::from_millis(16 * step as u64) {
+            hand.finger(0, if step == 0 { Kind::Down } else { Kind::Move }, at(step));
+            step += 1;
+            if step == 21 {
+                hand.finger(0, Kind::Up, at(20));
+            }
+        }
+        if panel.grab() == Grab::New {
+            pictures.push((start.elapsed().as_millis(), panel.pixels().to_vec()));
+        }
+        std::thread::sleep(Duration::from_millis(1));
+    }
+    for (time, picture) in &pictures {
+        std::fs::write(folder.join(format!("{time:04}.raw")), picture).unwrap();
+    }
+    println!("{} pictures", pictures.len());
 }
 
 fn clock(panel: &mut Panel) {
@@ -72,6 +97,7 @@ fn main() {
     let mut panel = Panel::open(
         folder.join("browser"),
         size,
+        Arc::new((side("ZOOM", 100) as u8).into()),
         Box::new(move |_| Some(address.clone()).filter(|address| address != "none")),
     )
     .unwrap();
@@ -88,6 +114,7 @@ fn main() {
             }
             hand.finger(0, Kind::Up, (200, 40));
         }
+        Some("film") => return film(&mut panel, size, &folder),
         Some("tap") => {
             let at = (words[3].parse().unwrap(), words[4].parse().unwrap());
             hand.finger(0, Kind::Down, at);
