@@ -80,6 +80,19 @@ fn write(picture: &mut Picture, file: PathBuf, text: &str, size: f32, (x, y): (f
     Ok(())
 }
 
+/// Whether every font it can be drawn with, on Windows 10 and 11, has this symbol or text.
+pub fn can_be_drawn(symbol: &str) -> bool {
+    let (names, text) = match symbol.strip_prefix('"') {
+        Some(text) => (vec!["seguisb.ttf"], text.trim_end_matches('"').to_string()),
+        None => (SYMBOLS.to_vec(), character(symbol)),
+    };
+    let fonts: Vec<FontVec> =
+        names.iter().filter_map(|name| FontVec::try_from_vec(fs::read(fonts().join(name)).ok()?).ok()).collect();
+    !text.is_empty()
+        && !fonts.is_empty()
+        && fonts.iter().all(|font| text.chars().all(|each| font.glyph_id(each).0 != 0))
+}
+
 /// The symbol alone, for the touch strip above a dial.
 pub fn draw_dial(symbol: &str) -> Result<Picture, String> {
     let mut picture = Picture { size: DIAL_SIZE, pixels: vec![0; (DIAL_SIZE * DIAL_SIZE * 4) as usize] };

@@ -6,7 +6,7 @@ use std::sync::{Mutex, MutexGuard};
 
 use hubmods::app_keys::{APPS, App, BROWSER_DIALS, CHROME, EXPLORER, EXPLORER_DIALS, VLC, VLC_DIALS};
 use hubmods::elgato::{ConnectorError, StreamDeck};
-use hubmods::key_icons::is_colour;
+use hubmods::key_icons::{can_be_drawn, is_colour};
 use hubmods::profiles::{AppProfiles, AppState, HOTKEY, PAGE_ON, ProfileError, Shape, Spot, arrange, read, read_dials};
 use serde_json::{Value, json};
 use tempfile::TempDir;
@@ -436,6 +436,20 @@ async fn says_what_is_missing() {
     says(maker.offer().await.unwrap_err(), "newer");
 }
 
+/// The names that Stream Deck 8 has for keys, from its own description of a hotkey.
+fn is_key(name: &str) -> bool {
+    const OTHERS: &str = "Left Right Up Down Home End PageUp PageDown Insert Delete Backspace Space Tab Return Escape \
+                          Minus Equal Comma Period Slash Semicolon Apostrophe QuoteLeft BracketLeft BracketRight \
+                          Backslash Pause Menu Clear Help Sleep PrintScreen Enter NumpadMinus NumpadPeriod NumpadSlash \
+                          NumpadClear NumpadPlus NumpadAsterisk";
+    let one =
+        |text: &str| text.len() == 1 && text.bytes().all(|each| each.is_ascii_uppercase() || each.is_ascii_digit());
+    let function =
+        name.strip_prefix('F').and_then(|text| text.parse().ok()).is_some_and(|at: u8| (1..=24).contains(&at));
+    let numpad = name.strip_prefix("Numpad").is_some_and(|text| one(text) && text.as_bytes()[0].is_ascii_digit());
+    one(name) || function || numpad || OTHERS.split(' ').any(|each| each == name)
+}
+
 #[test]
 fn every_app_fits_every_deck() {
     for app in &APPS {
@@ -444,6 +458,12 @@ fn every_app_fits_every_deck() {
         for things in [&keys, &dials] {
             let what: std::collections::HashSet<_> = things.iter().map(|key| key.settings.to_string()).collect();
             assert_eq!(what.len(), things.len(), "{} has two for one shortcut", app.name);
+        }
+        for key in keys.iter().chain(&dials) {
+            for press in key.settings.as_object().unwrap().values() {
+                assert!(is_key(press["key"].as_str().unwrap()), "{}: {press}", app.name);
+            }
+            assert!(can_be_drawn(&key.symbol), "{} has no picture for {}", app.name, key.label);
         }
         for key in &keys {
             assert!(key.action == HOTKEY && key.label.chars().count() <= 10 && is_colour(&key.colour), "{key:?}");

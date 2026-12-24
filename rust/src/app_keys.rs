@@ -346,6 +346,243 @@ Terminal | E756 | Ctrl+QuoteLeft | grey
 Save all | E74E | Ctrl+Shift+S | teal
 "#;
 
+pub const FIREFOX: &str = r#"
+Back | E72B | Alt+Left | blue
+Forward | E72A | Alt+Right | blue
+Reload | E72C | Ctrl+R | blue
+New tab | E710 | Ctrl+T | green
+Close tab | E711 | Ctrl+W | red
+Reopen | E81C | Ctrl+Shift+T | green
+Prev tab | E76B | Ctrl+PageUp | purple
+Next tab | E76C | Ctrl+PageDown | purple
+
+Window | E78B | Ctrl+N | green
+Private | E727 | Ctrl+Shift+P | grey
+Address | E774 | Ctrl+L | blue
+Find | E721 | Ctrl+F | orange
+Reader | E736 | F9 | orange
+Bookmark | E734 | Ctrl+D | orange
+History | E823 | Ctrl+H | teal
+Downloads | E896 | Ctrl+J | teal
+
+Zoom - | E71F | Ctrl+Minus | grey
+100% | "1:1" | Ctrl+0 | grey
+Zoom + | E8A3 | Ctrl+Equal | grey
+Full | E740 | F11 | grey
+Mute tab | E74F | Ctrl+M | red
+Snapshot | E722 | Ctrl+Shift+S | teal
+Print | E749 | Ctrl+P | teal
+DevTools | E943 | F12 | purple
+"#;
+
+/// Copying a look has other shortcuts here than in PowerPoint. In versions before Microsoft 365
+/// they were the same.
+pub const WORD: &str = r#"
+Bold | E8DD | Ctrl+B | blue
+Italic | E8DB | Ctrl+I | blue
+Underline | E8DC | Ctrl+U | blue
+Heading 1 | "H1" | Ctrl+Alt+1 | orange
+Heading 2 | "H2" | Ctrl+Alt+2 | orange
+Normal | "Aa" | Ctrl+Shift+N | orange
+Bullets | E8FD | Ctrl+Shift+L | purple
+Comment | E90A | Ctrl+Alt+M | green
+
+Left | E8E4 | Ctrl+L | grey
+Center | E8E3 | Ctrl+E | grey
+Right | E8E2 | Ctrl+R | grey
+Indent | E72A | Ctrl+M | grey
+Smaller | E8E7 | Ctrl+Shift+Comma | blue
+Bigger | E8E8 | Ctrl+Shift+Period | blue
+Copy look | E771 | Ctrl+Alt+C | purple
+Paste look | E77F | Ctrl+Alt+V | purple
+
+Track | E70F | Ctrl+Shift+E | green
+Link | E71B | Ctrl+K | teal
+Page break | E7C3 | Ctrl+Return | teal
+Find | E721 | Ctrl+F | orange
+Replace | "a>b" | Ctrl+H | orange
+Spelling | "abc" | F7 | green
+Undo | E7A7 | Ctrl+Z | grey
+Save | E74E | Ctrl+S | teal
+"#;
+
+pub const EXCEL: &str = r#"
+Sum | "Σ" | Alt+Equal | green
+Edit | E70F | F2 | blue
+Fill down | E74B | Ctrl+D | blue
+Fill right | E72A | Ctrl+R | blue
+Insert | E710 | Ctrl+Shift+Equal | green
+Delete | E738 | Ctrl+Minus | red
+Filter | E71C | Ctrl+Shift+L | orange
+Table | E80A | Ctrl+T | orange
+
+Number | "0.0" | Ctrl+Shift+1 | purple
+Currency | "$" | Ctrl+Shift+4 | purple
+Percent | "%" | Ctrl+Shift+5 | purple
+Date | E787 | Ctrl+Shift+3 | purple
+Format | E713 | Ctrl+1 | purple
+Bold | E8DD | Ctrl+B | blue
+Border | E739 | Ctrl+Shift+7 | grey
+Chart | E9D2 | Alt+F1 | green
+
+Today | E8BF | Ctrl+Semicolon | teal
+Formulas | "fx" | Ctrl+QuoteLeft | teal
+Paste as | E77F | Ctrl+Alt+V | teal
+New sheet | E7C3 | Shift+F11 | green
+Find | E721 | Ctrl+F | orange
+Recalc | E72C | F9 | grey
+Undo | E7A7 | Ctrl+Z | grey
+Save | E74E | Ctrl+S | teal
+"#;
+
+/// The first row is for showing the slides, the others for making them.
+pub const POWERPOINT: &str = r#"
+Start | E768 | F5 | green
+From here | E893 | Shift+F5 | green
+Back | E72B | PageUp | blue
+Next | E72A | PageDown | blue
+Laser | E754 | Ctrl+L | red
+Pen | ED63 | Ctrl+P | orange
+Black | E708 | Period | grey
+End | E711 | Escape | red
+
+New slide | E710 | Ctrl+M | green
+Duplicate | E8C8 | Ctrl+D | green
+Group | E8B7 | Ctrl+G | purple
+Ungroup | E8E5 | Ctrl+Shift+G | purple
+Forward | E74A | Ctrl+Shift+BracketRight | purple
+Backward | E74B | Ctrl+Shift+BracketLeft | purple
+Copy look | E771 | Ctrl+Shift+C | purple
+Paste look | E77F | Ctrl+Shift+V | purple
+
+Bold | E8DD | Ctrl+B | blue
+Smaller | E8E7 | Ctrl+Shift+Comma | blue
+Bigger | E8E8 | Ctrl+Shift+Period | blue
+Center | E8E3 | Ctrl+E | blue
+Comment | E90A | Ctrl+Alt+M | teal
+Guides | ED5E | Alt+F9 | grey
+Undo | E7A7 | Ctrl+Z | grey
+Save | E74E | Ctrl+S | teal
+"#;
+
+/// The Outlook of Microsoft Office. The new one from the store is another program.
+pub const OUTLOOK: &str = r#"
+New mail | E710 | Ctrl+Shift+M | green
+Reply | E8CA | Ctrl+R | blue
+Reply all | E8C2 | Ctrl+Shift+R | blue
+Forward | E89C | Ctrl+F | blue
+Send | E724 | Ctrl+Return | green
+Delete | E74D | Delete | red
+Move | E8DE | Ctrl+Shift+V | orange
+Flag | E7C1 | Insert | orange
+
+Read | E8C3 | Ctrl+Q | teal
+Unread | E91F | Ctrl+U | teal
+Search | E721 | Ctrl+E | orange
+Inbox | E8B7 | Ctrl+Shift+I | blue
+Mail | E715 | Ctrl+1 | purple
+Calendar | E787 | Ctrl+2 | purple
+Check mail | E72C | F9 | grey
+Print | E749 | Ctrl+P | grey
+
+Event | E8D1 | Ctrl+Shift+A | green
+Meeting | E716 | Ctrl+Shift+Q | green
+Contact | E8FA | Ctrl+Shift+C | green
+Task | E73E | Ctrl+Shift+K | green
+Day | E8BF | Ctrl+Alt+1 | purple
+Work week | E8C0 | Ctrl+Alt+2 | purple
+Month | E787 | Ctrl+Alt+4 | purple
+Undo | E7A7 | Ctrl+Z | grey
+"#;
+
+pub const FIGMA: &str = r#"
+Move | E8B0 | V | blue
+Frame | "[ ]" | F | blue
+Rectangle | E739 | R | blue
+Ellipse | EA3A | O | blue
+Pen | ED63 | P | blue
+Text | E8D2 | T | blue
+Comment | E90A | C | orange
+Hand | E815 | H | blue
+
+Component | EA86 | Ctrl+Alt+K | purple
+Layout | E80A | Shift+A | purple
+Group | E8B7 | Ctrl+G | green
+Ungroup | E8E5 | Ctrl+Shift+G | green
+Duplicate | E8C8 | Ctrl+D | green
+Front | E74A | BracketRight | teal
+Back | E74B | BracketLeft | teal
+Flip | E8AB | Shift+H | teal
+
+Copy look | E771 | Ctrl+Alt+C | purple
+Paste look | E77F | Ctrl+Alt+V | purple
+Pick color | EF3C | I | orange
+Export | E72D | Ctrl+Shift+E | green
+Actions | E721 | Ctrl+K | orange
+Fit | E9A6 | Shift+1 | grey
+Hide UI | E890 | Ctrl+Backslash | grey
+Undo | E7A7 | Ctrl+Z | grey
+"#;
+
+/// From the shortcuts in the program's own resources, 2026.
+pub const CINEMA_4D: &str = r#"
+Move | E7C2 | E | blue
+Scale | E740 | T | blue
+Rotate | E7AD | R | blue
+Select | E8B0 | Space | blue
+Axis | "XYZ" | L | orange
+Editable | E70F | C | orange
+Extrude | E898 | D | purple
+Inset | E73F | I | purple
+
+Play | E768 | F8 | green
+Record | E7C8 | F9 | red
+Autokey | "A" | Ctrl+F9 | red
+Start | E892 | Shift+F | blue
+End | E893 | Shift+G | blue
+Prev key | E76B | Ctrl+F | purple
+Next key | E76C | Ctrl+G | purple
+All views | E80A | F5 | grey
+
+Frame sel | E8A3 | S | teal
+Fit object | E7B8 | O | teal
+Fit all | E9A6 | H | teal
+Render | E722 | Ctrl+R | green
+To viewer | E72D | Shift+R | green
+Settings | E713 | Ctrl+B | grey
+Undo | E7A7 | Ctrl+Z | grey
+Save | E74E | Ctrl+S | teal
+"#;
+
+pub const ZOOM: &str = r#"
+Mute | E720 | Alt+A | red
+Video | E714 | Alt+V | red
+Share | E7F4 | Alt+S | green
+Hand | E815 | Alt+Y | orange
+Chat | E8BD | Alt+H | blue
+People | E716 | Alt+U | blue
+Speaker | E77B | Alt+F1 | purple
+Gallery | E80A | Alt+F2 | purple
+
+Clap | "clap" | Alt+Shift+4 | orange
+Like | E8E1 | Alt+Shift+5 | orange
+Heart | EB52 | Alt+Shift+6 | orange
+Laugh | E76E | Alt+Shift+7 | orange
+Party | "tada" | Alt+Shift+9 | orange
+Reactions | E899 | Ctrl+Shift+Y | orange
+Invite | E8FA | Alt+I | blue
+Copy link | E71B | Alt+Shift+I | blue
+
+Record | E7C8 | Alt+R | red
+Cloud rec | E753 | Alt+C | red
+Pause rec | E769 | Alt+P | grey
+Hold share | E71A | Alt+T | grey
+Camera | E89E | Alt+N | grey
+Mute all | E74F | Alt+M | grey
+Full | E740 | Alt+F | grey
+Leave | E711 | Alt+Q | red
+"#;
+
 /// Explorer is also in front whenever the desktop is. So its profile is a copy of the default
 /// one, with these keys in the places that are empty there.
 pub const EXPLORER: &str = r#"
@@ -441,7 +678,63 @@ Tabs | E8A9 | Ctrl+Shift+Tab | Ctrl+Tab | Ctrl+T
 Undo | E7A7 | Ctrl+Z | Ctrl+Y | F5
 "#;
 
-pub static APPS: [App; 13] = [
+pub const WORD_DIALS: &str = r#"
+Page | E7C3 | PageUp | PageDown | Ctrl+Home
+Size | E8D2 | Ctrl+BracketLeft | Ctrl+BracketRight | Ctrl+Space
+Undo | E7A7 | Ctrl+Z | Ctrl+Y | Ctrl+S
+Words | E8AB | Ctrl+Left | Ctrl+Right | Ctrl+F
+Paragraph | E8CB | Alt+Shift+Up | Alt+Shift+Down | Ctrl+M
+"#;
+
+pub const EXCEL_DIALS: &str = r#"
+Sheet | E7C3 | Ctrl+PageUp | Ctrl+PageDown | Shift+F11
+Row | E8CB | Up | Down | F2
+Undo | E7A7 | Ctrl+Z | Ctrl+Y | Ctrl+S
+Column | E8AB | Left | Right | Ctrl+Space
+Screen | E8A5 | PageUp | PageDown | Ctrl+Home
+"#;
+
+pub const POWERPOINT_DIALS: &str = r#"
+Slide | E7C3 | PageUp | PageDown | F5
+Size | E8D2 | Ctrl+Shift+Comma | Ctrl+Shift+Period | Ctrl+B
+Undo | E7A7 | Ctrl+Z | Ctrl+Y | Ctrl+S
+Layer | E81E | Ctrl+Shift+BracketLeft | Ctrl+Shift+BracketRight | Ctrl+G
+Order | E8CB | Ctrl+Up | Ctrl+Down | Ctrl+D
+"#;
+
+pub const OUTLOOK_DIALS: &str = r#"
+Mails | E8CB | Up | Down | Return
+Read | E736 | Shift+Space | Space | Ctrl+Q
+Undo | E7A7 | Ctrl+Z | Ctrl+Y | Delete
+Opened | E715 | Ctrl+Comma | Ctrl+Period | Ctrl+R
+Day | E787 | Left | Right | Ctrl+2
+"#;
+
+pub const FIGMA_DIALS: &str = r#"
+Zoom | E8A3 | Ctrl+Minus | Ctrl+Equal | Shift+1
+Layer | E81E | Ctrl+BracketLeft | Ctrl+BracketRight | Ctrl+G
+Undo | E7A7 | Ctrl+Z | Ctrl+Shift+Z | Ctrl+D
+Across | E8AB | Shift+Left | Shift+Right | Shift+2
+Down | E8CB | Shift+Up | Shift+Down | Shift+A
+"#;
+
+pub const CINEMA_4D_DIALS: &str = r#"
+Frame | E8B2 | F | G | F8
+Key | E9D2 | Ctrl+F | Ctrl+G | F9
+Undo | E7A7 | Ctrl+Z | Ctrl+Y | Ctrl+S
+View | E823 | Ctrl+Shift+Z | Ctrl+Shift+Y | H
+Ends | E916 | Shift+F | Shift+G | F5
+"#;
+
+pub const ZOOM_DIALS: &str = r#"
+Gallery | E80A | PageUp | PageDown | Alt+A
+Tabs | E8A9 | Ctrl+Shift+Tab | Ctrl+Tab | Ctrl+F
+Chats | E8BD | Ctrl+Up | Ctrl+Down | Ctrl+N
+Size | E8A3 | Ctrl+Minus | Ctrl+Equal | Alt+H
+History | E823 | Alt+Left | Alt+Right | Alt+V
+"#;
+
+pub static APPS: [App; 22] = [
     App {
         name: "Chrome",
         table: CHROME,
@@ -470,7 +763,71 @@ pub static APPS: [App; 13] = [
             r#"%LOCALAPPDATA%\BraveSoftware\Brave-Browser\Application\brave.exe"#,
         ],
     },
+    App {
+        name: "Firefox",
+        table: FIREFOX,
+        dials: BROWSER_DIALS,
+        places: &[
+            r#"%ProgramFiles%\Mozilla Firefox\firefox.exe"#,
+            r#"%ProgramFiles(x86)%\Mozilla Firefox\firefox.exe"#,
+            r#"%LOCALAPPDATA%\Mozilla Firefox\firefox.exe"#,
+        ],
+    },
     App { name: "File Explorer", table: EXPLORER, dials: EXPLORER_DIALS, places: &[r#"%SystemRoot%\explorer.exe"#] },
+    App {
+        name: "Word",
+        table: WORD,
+        dials: WORD_DIALS,
+        places: &[
+            r#"%ProgramFiles%\Microsoft Office\root\Office*\WINWORD.EXE"#,
+            r#"%ProgramFiles(x86)%\Microsoft Office\root\Office*\WINWORD.EXE"#,
+            r#"%ProgramFiles%\Microsoft Office\Office*\WINWORD.EXE"#,
+            r#"%ProgramFiles(x86)%\Microsoft Office\Office*\WINWORD.EXE"#,
+        ],
+    },
+    App {
+        name: "Excel",
+        table: EXCEL,
+        dials: EXCEL_DIALS,
+        places: &[
+            r#"%ProgramFiles%\Microsoft Office\root\Office*\EXCEL.EXE"#,
+            r#"%ProgramFiles(x86)%\Microsoft Office\root\Office*\EXCEL.EXE"#,
+            r#"%ProgramFiles%\Microsoft Office\Office*\EXCEL.EXE"#,
+            r#"%ProgramFiles(x86)%\Microsoft Office\Office*\EXCEL.EXE"#,
+        ],
+    },
+    App {
+        name: "PowerPoint",
+        table: POWERPOINT,
+        dials: POWERPOINT_DIALS,
+        places: &[
+            r#"%ProgramFiles%\Microsoft Office\root\Office*\POWERPNT.EXE"#,
+            r#"%ProgramFiles(x86)%\Microsoft Office\root\Office*\POWERPNT.EXE"#,
+            r#"%ProgramFiles%\Microsoft Office\Office*\POWERPNT.EXE"#,
+            r#"%ProgramFiles(x86)%\Microsoft Office\Office*\POWERPNT.EXE"#,
+        ],
+    },
+    App {
+        name: "Outlook",
+        table: OUTLOOK,
+        dials: OUTLOOK_DIALS,
+        places: &[
+            r#"%ProgramFiles%\Microsoft Office\root\Office*\OUTLOOK.EXE"#,
+            r#"%ProgramFiles(x86)%\Microsoft Office\root\Office*\OUTLOOK.EXE"#,
+            r#"%ProgramFiles%\Microsoft Office\Office*\OUTLOOK.EXE"#,
+            r#"%ProgramFiles(x86)%\Microsoft Office\Office*\OUTLOOK.EXE"#,
+        ],
+    },
+    App {
+        name: "Zoom",
+        table: ZOOM,
+        dials: ZOOM_DIALS,
+        places: &[
+            r#"%APPDATA%\Zoom\bin\Zoom.exe"#,
+            r#"%ProgramFiles%\Zoom\bin\Zoom.exe"#,
+            r#"%ProgramFiles(x86)%\Zoom\bin\Zoom.exe"#,
+        ],
+    },
     App {
         name: "VLC",
         table: VLC,
@@ -495,6 +852,13 @@ pub static APPS: [App; 13] = [
         dials: AFTER_EFFECTS_DIALS,
         places: &[r#"%ProgramFiles%\Adobe\Adobe After Effects *\Support Files\AfterFX.exe"#],
     },
+    App { name: "Figma", table: FIGMA, dials: FIGMA_DIALS, places: &[r#"%LOCALAPPDATA%\Figma\app-*\Figma.exe"#] },
+    App {
+        name: "Cinema 4D",
+        table: CINEMA_4D,
+        dials: CINEMA_4D_DIALS,
+        places: &[r#"%ProgramFiles%\Maxon Cinema 4D *\Cinema 4D.exe"#],
+    },
     App {
         name: "DaVinci Resolve",
         table: RESOLVE,
@@ -508,6 +872,15 @@ pub static APPS: [App; 13] = [
         places: &[
             r#"%LOCALAPPDATA%\Programs\Microsoft VS Code\Code.exe"#,
             r#"%ProgramFiles%\Microsoft VS Code\Code.exe"#,
+        ],
+    },
+    App {
+        name: "Antigravity",
+        table: VS_CODE,
+        dials: VS_CODE_DIALS,
+        places: &[
+            r#"%LOCALAPPDATA%\Programs\Antigravity IDE\Antigravity IDE.exe"#,
+            r#"%LOCALAPPDATA%\Programs\Antigravity\Antigravity.exe"#,
         ],
     },
     App {

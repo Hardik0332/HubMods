@@ -227,6 +227,18 @@ Three limits come from Elgato:
 
 The **App keys** section of the window makes these profiles (`rust/src/profiles.rs`): the user ticks the supported apps found on the PC, and each gets a profile with 24 keys for its standard shortcuts and a row of media keys. The apps, where to find them and their keys are in `rust/src/app_keys.rs`; `cargo run --release --example profiles icons <folder>` draws all keys on one picture. The pictures use Windows' own icon font, which has the needed symbols on Windows 10 and 11. File Explorer gets a copy of the default profile with Explorer keys in the empty places, because Windows also counts the desktop as Explorer. Profiles the user already has are left alone. It works for every layout, each of which has profiles of its own, and needs the connector of Stream Deck 8. A new deck has no default profile, so the keys of an app would stay after leaving it; HubMods then marks the profile that is showing. Learned by trying: a dial takes its turns only after it was placed, and Stream Deck puts page keys of its own on a 5 × 3 deck when a page is added. The connector needs no setting to be turned on: adding keys also worked in the virtual machine, where only Stream Deck had been installed (2026-12-22, version 0.1.6).
 
+**22 apps since 0.9.0** (2026-12-24). New are Firefox, Word, Excel, PowerPoint, Outlook, Zoom, Figma, Cinema 4D and Antigravity. A wrong shortcut is worse than none, so none was taken from memory alone:
+
+| App | Checked against |
+|---|---|
+| Word, Excel, PowerPoint, Outlook | Microsoft's lists of shortcuts. Word's own shortcuts for copying a look are those of Microsoft 365; older versions had others. Outlook is the one of Office, not the new one from the store |
+| Zoom, Firefox | The lists of Zoom and Mozilla |
+| Figma | 245 articles of its help pages, because the whole list is only in the app. Redo (Ctrl+Shift+Z, on a dial) is not in them |
+| Cinema 4D | The file with its default shortcuts in the installed program (2026), with the names of the commands. Scale is T and rotate R |
+| Antigravity | Built on VS Code 1.107, so it has the same table. Not tried |
+
+The tests compare every key name with the list in Stream Deck's own description of a hotkey, and look for every symbol in the icon fonts of Windows 10 and 11. The user has not used the new keys yet. OBS is left out: as far as known it has no shortcuts until the user sets some, and Elgato has a plugin for it.
+
 ## 10. Security
 
 The dock protocol has no password, and anyone who can press a key can run its action. So:
