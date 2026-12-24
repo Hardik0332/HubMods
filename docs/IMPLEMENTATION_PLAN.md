@@ -481,6 +481,7 @@ The window can be tried with the real engine in a browser: `cargo run --release 
 - For how long the Hub has been on is asked once a minute while Settings is open. A device with too much to do would start anew.
 - On the PC: HubMods with all it started, its browser, the processor since the last look, and its folders (`rust/src/usage.rs`). PhoneBox counts on its own. The memory of Linux is not in it, because Windows does not let a program without administrator rights ask for it.
 - The log gets a line about the load of each screen every 10 minutes, for the long run.
+- The first numbers of the real Nest Hub (2nd gen), five seconds after the panel was opened there on 2026-12-24: 61 pictures a second, timers 0 ms late, 13.6 MB, 11 bytes kept. So its browser does tell the memory of the page.
 
 **Still missing, known:** HubMods does not say when there is a new version (needs the website). It opens itself on one Google display at a time. The dim clock is only for the deck: PhoneBox has a night mode of its own, the display has none. The display has no sound. The window is only in English.
 
