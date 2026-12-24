@@ -400,7 +400,7 @@ Known limits: not for games or films, no sound, protected video stays black, and
 
 ### Phase 10: a desk panel, by PhoneBox
 
-**Status, 2026-12-24:** built (0.8.0) and in use on the Nest Hub. Swiping, buttons and the volume work there. 0.8.1 makes swipes smoother and the text larger; not yet tried on the Hub.
+**Status, 2026-12-24:** built (0.8.0) and in use on the Nest Hub. Swiping, buttons and the volume work there. 0.8.1 makes swipes smoother and the text larger, and the user confirmed both on the Hub ("Yes, both good").
 
 [PhoneBox](https://github.com/ersinkoc/phonebox) (MIT) turns a phone into a panel for the desk: clock, weather, music, how busy the PC is, and buttons. The user wanted that on the Hub without having to maintain it, and for people who use neither a Stream Deck nor an extra monitor. So PhoneBox stays a program of its own that the user installs. HubMods only finds it, starts it and shows its page.
 
@@ -435,7 +435,9 @@ The user first tried the panel by hand in a browser on the extra monitor: the te
 | The time line of a song does not move | The player was Apple Music, which tells Windows that it cannot be moved (`canSeek: false`). PhoneBox also wants a finger to rest 0.3 s on a slider before it moves, so that a swipe turns the page | A hint in the window |
 | Locking Windows changes nothing | As it should be: the log shows 2 pictures a second all the time | |
 
-The recorded swipe, played to a stand-in as slow as the Hub (`cargo run --release --example swipe`): 49 pictures a second instead of 30, one after 16 ms instead of 30, and about half the data. Such stand-ins were wrong about the Hub twice before, so only the lines "while scrolling" in the log of the real one count.
+The recorded swipe, played to a stand-in as slow as the Hub (`cargo run --release --example swipe`): 49 pictures a second instead of 30, one after 16 ms instead of 30, and about half the data. Such stand-ins were wrong about the Hub twice before, and this one was too: the real Hub draws **20 to 27 pictures a second** while it is swiped (nine reports of the user's own swipes), one after 27 to 32 ms, 31 to 63 ms there and back, 9 to 33 KB each. Most of that time, 19 to 43 ms, goes into unpacking, although the pictures are small. The panel itself makes 37 to 66 a second. There is no such number from before the change. If swipes should ever get smoother, look first at why small pictures take the Hub so long to unpack.
+
+Also seen on 2026-12-24 with the installed program: HubMods started PhoneBox itself, and the panel was there 1.5 s later. After the PC had slept for 1 h 42 min, the deck was back 7 s and the panel 17 s after it woke up.
 
 **TEST:** what the panel shows while the monitors of the PC are off.
 
