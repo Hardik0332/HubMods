@@ -127,7 +127,13 @@ fn main() {
     let news = events.create_proxy();
     let wishes = news.clone();
     let shown = engine.clone();
-    let tray = Tray::new(move |wish| _ = wishes.send_event(News::Wish(wish)), move || shown.settings().show());
+    let tray = Tray::new(
+        move |wish| _ = wishes.send_event(News::Wish(wish)),
+        move || {
+            let settings = shown.settings();
+            (settings.mode(), settings.show())
+        },
+    );
     let tray = tray.inspect_err(|error| warn!("no icon next to the clock: {error}")).ok();
     let hidden = words.iter().any(|word| word == "--hidden") && tray.is_some();
     let mut context = WebContext::new(Some(place.cache.clone()));
@@ -147,6 +153,10 @@ fn main() {
                 Err(problem) => error!("cannot open the window: {problem}"),
             }
         };
+        let change = |changes: Value| {
+            let api = api.clone();
+            runtime.spawn(async move { api.change(changes.as_object().cloned().unwrap_or_default()).await });
+        };
         match event {
             Event::NewEvents(StartCause::Init) if !hidden => show(&mut open_window),
             Event::UserEvent(News::Answer(number, answer)) => {
@@ -156,11 +166,10 @@ fn main() {
             }
             Event::UserEvent(News::Wish(Wish::Open)) => show(&mut open_window),
             Event::UserEvent(News::Wish(Wish::Show)) => {
-                let (api, show) = (api.clone(), !engine.settings().show());
-                runtime.spawn(async move {
-                    api.change(json!({"show": show}).as_object().cloned().unwrap_or_default()).await
-                });
+                let show = !engine.settings().show();
+                change(json!({"show": show}));
             }
+            Event::UserEvent(News::Wish(Wish::Mode(mode))) => change(json!({"mode": mode.name(), "show": true})),
             Event::UserEvent(News::Wish(Wish::Quit)) => {
                 open_window = None;
                 finish(&engine);
@@ -175,7 +184,7 @@ fn main() {
                         *flow = ControlFlow::Exit;
                     }
                     Some(tray) if !told => {
-                        tray.say("The deck keeps working. Open or quit HubMods from this icon.");
+                        tray.say("Your screen keeps working. Open or quit HubMods from this icon.");
                         told = true;
                     }
                     Some(_) => {}
@@ -236,6 +245,10 @@ fn build(
             return;
         };
         let (api, news) = (api.clone(), news.clone());
+        if name == "quit" {
+            let _ = news.send_event(News::Wish(Wish::Quit)); // only this thread can
+            return;
+        }
         runtime.spawn(async move {
             let answer = api.answer(&name, &words).await;
             let _ = news.send_event(News::Answer(number, answer.to_string()));

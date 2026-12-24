@@ -7,108 +7,96 @@
 </head>
 <body>
 <p id="problem" role="alert" hidden></p>
+<div id="joining"></div>
 
-<div class="tabs" role="tablist" aria-label="Use the screen as">
-  <button id="tab-deck" type="button" role="tab" aria-controls="panel" aria-selected="true">Deck</button>
-  <button id="tab-display" type="button" role="tab" aria-controls="panel" aria-selected="false">Display</button>
-  <button id="tab-panel" type="button" role="tab" aria-controls="panel" aria-selected="false">Panel</button>
+<main id="welcome" hidden>
+  <h1>Welcome to HubMods</h1>
+  <p class="lead">Give your smart display, tablet or phone a job next to your PC.</p>
+
+  <section>
+    <h2><i>1</i> Which screen do you have?</h2>
+    <div id="welcome-hubs" class="choices" role="radiogroup" aria-label="Your screen"></div>
+    <p id="welcome-search" class="hint" role="status"></p>
+    <p class="hint">Echo Show, tablet or phone? Open <code class="address"></code> in its browser, then click <b>Allow</b> here.</p>
+  </section>
+
+  <section>
+    <h2><i>2</i> What should it show?</h2>
+    <div class="cards" role="radiogroup" aria-label="What it shows">
+      <label><input type="radio" name="purpose" value="deck"><svg><use href="#icon-deck"/></svg>
+        <b>Deck</b><span>Stream Deck keys to touch</span><small>Needs the free Stream Deck app</small></label>
+      <label><input type="radio" name="purpose" value="display"><svg><use href="#icon-display"/></svg>
+        <b>Display</b><span>A second screen for Windows</span><small>Needs nothing else</small></label>
+      <label><input type="radio" name="purpose" value="panel"><svg><use href="#icon-panel"/></svg>
+        <b>Panel</b><span>Clock, weather, music and more</span><small>Needs the free app PhoneBox</small></label>
+    </div>
+  </section>
+
+  <label class="check"><input id="welcome-autostart" type="checkbox" checked>Start HubMods with Windows, so that the screen is always ready</label>
+  <div class="tools">
+    <button id="welcome-start" class="primary" type="button">Start</button>
+    <button id="welcome-skip" type="button">Look around first</button>
+  </div>
+  <p id="welcome-missing" class="hint" role="status"></p>
+</main>
+
+<div id="app" hidden>
+<div class="tabs" role="tablist" aria-label="What your screen can show">
+  <button id="tab-deck" type="button" role="tab"><svg><use href="#icon-deck"/></svg>Deck</button>
+  <button id="tab-display" type="button" role="tab"><svg><use href="#icon-display"/></svg>Display</button>
+  <button id="tab-panel" type="button" role="tab"><svg><use href="#icon-panel"/></svg>Panel</button>
+  <button id="tab-settings" type="button" role="tab"><svg><use href="#icon-settings"/></svg>Settings</button>
 </div>
 
-<div class="columns">
-  <section class="stage" aria-label="Deck">
-    <div id="guide" class="guide" hidden>
-      <h2>Set up your deck</h2>
+<div class="columns" data-tab="deck display panel">
+  <section class="stage">
+    <div id="now" class="now">
+      <div><h1 id="now-title"></h1><p id="now-text"></p></div>
+      <button id="now-button" type="button"></button>
+    </div>
+
+    <div id="guide" class="guide" data-tab="deck" hidden>
+      <h2>Three steps to your deck</h2>
       <ol>
         <li id="step-app"><div><b>Stream Deck app</b><p></p></div>
           <button id="get-app" type="button">Get the app</button></li>
-        <li id="step-hub"><div><b>Your screen</b><p></p></div>
-          <button id="step-search" type="button">Find displays</button></li>
-        <li id="step-wsl"><div><b>Linux for Windows (WSL)</b><p></p></div>
+        <li id="step-wsl"><div><b>Linux for Windows</b><p></p></div>
           <button id="install-wsl" type="button">Install</button></li>
-        <li id="step-add"><div><b>Add the deck in Stream Deck</b><p></p></div>
+        <li id="step-add"><div><b>Add the deck in the Stream Deck app</b><p></p></div>
           <button id="step-copy" type="button">Copy the address</button></li>
       </ol>
       <button id="finish" type="button"></button>
     </div>
 
-    <div id="joining"></div>
-
-    <div id="mode" class="note mode"><p id="mode-text"></p><button id="mode-button" type="button"></button></div>
+    <div id="phonebox-guide" class="guide" data-tab="panel" hidden>
+      <h2 id="phonebox-title"></h2>
+      <p id="phonebox-text"></p>
+      <button id="phonebox-button" class="primary" type="button"></button>
+      <p id="phonebox-problem" class="hint" role="status"></p>
+    </div>
 
     <div class="hub">
-      <div class="screen"><iframe id="preview" title="What the screen shows" tabindex="-1"></iframe></div>
+      <div class="screen"><iframe id="preview" title="What the screen shows" tabindex="-1"></iframe>
+        <p id="elsewhere" hidden></p></div>
     </div>
 
-    <div class="showing">
-      <div>
-        <h1 id="hub-name">No screen chosen</h1>
-        <p id="hub-text"></p>
-      </div>
-      <button id="show" type="button" hidden></button>
-    </div>
-
-    <ul class="links" data-tab="deck">
-      <li id="app-link"><b>Stream Deck app</b><span></span></li>
-      <li id="relay-link"><b>Relay</b><span></span></li>
+    <ul class="links">
+      <li id="screen-link"><b></b><span></span><button id="change-screen" type="button" class="quiet">Change</button></li>
+      <li id="app-link" data-tab="deck"><b>Stream Deck app</b><span></span></li>
+      <li id="touch-link" data-tab="display"><b>Touch</b><span>Off. The screen only shows.</span><button id="touch-on" type="button" class="quiet">Turn on</button></li>
     </ul>
 
-    <div id="pair" class="note" hidden>
-      <p>If it does not connect by itself, click the device name at the top left of the Stream Deck app, choose <b>Add Network Device</b>, pick HubMods and click <b>Pair Device</b>. If it is not in the list, turn on <b>Add Manually</b> and enter:</p>
+    <div id="pair" class="note" data-tab="deck" hidden>
+      <p>If it does not connect by itself: in the Stream Deck app, click the device name at the top left, choose <b>Add Network Device</b>, pick HubMods and click <b>Pair Device</b>. If it is not in the list, turn on <b>Add Manually</b> and enter:</p>
       <p><code id="address"></code> <button id="copy" type="button">Copy</button></p>
     </div>
   </section>
 
-  <div class="panel" id="panel">
-    <fieldset data-tab="panel">
-      <legend>PhoneBox</legend>
-      <p id="phonebox-text" class="hint"></p>
-      <button id="phonebox-button" type="button" hidden></button>
-      <p id="phonebox-problem" class="hint" role="status"></p>
-    </fieldset>
-
-    <fieldset data-tab="panel">
-      <legend>Panel</legend>
-      <label class="row">Size<select id="panel-zoom">
-        <option value="100">Small</option>
-        <option value="125">Medium</option>
-        <option value="150">Large</option>
-        <option value="175">Very large</option>
-      </select></label>
-      <label class="row check"><input id="panel-buttons" type="checkbox">Buttons on the screen to switch between panel, deck and display</label>
-      <p class="hint">The panel needs neither the Stream Deck app nor an extra monitor. Touch it to press its buttons, and swipe to turn its pages.</p>
-      <p class="hint">To move a slider, hold your finger on it for a moment first. The time of a song only moves if the music app allows it.</p>
-      <p class="hint">Whoever can touch the screen can press the buttons you put on the panel.</p>
-    </fieldset>
-
-    <fieldset data-tab="display">
-      <legend>Windows screen</legend>
-      <div id="monitors" role="radiogroup" aria-label="Screen to show"></div>
-      <p id="extra-text" class="hint"></p>
-      <button id="add-extra" type="button">Add an extra monitor</button>
-      <div id="extra-tools" class="tools" hidden>
-        <button id="arrange" type="button">Arrange in Windows</button>
-        <button id="remove-extra" type="button">Remove it</button>
-      </div>
-      <p id="extra-problem" class="hint" role="status"></p>
-    </fieldset>
-
-    <fieldset data-tab="display">
-      <legend>Picture and touch</legend>
-      <label class="row">While moving<select id="quality">
-        <option value="85">Best quality</option>
-        <option value="70">Balanced</option>
-        <option value="50">Fastest</option>
-      </select></label>
-      <label class="row check"><input id="touch" type="checkbox">Touches control Windows</label>
-      <label class="row check"><input id="switch-button" type="checkbox">Button on the deck to switch to this</label>
-      <p class="hint">Text and small changes are always sharp. This is for large ones, such as videos: more detail, or more pictures a second.</p>
-      <p class="hint">Everyone who can see the screen sees your desktop. Games, films and sound are not what it is made for.</p>
-    </fieldset>
-
+  <div class="options">
     <fieldset id="layouts" data-tab="deck">
       <legend>Keys</legend>
       <label><input type="radio" name="layout" value="xl"><span class="mini" data-grid="8x4"></span>
-        <b>8 × 4</b><small>Sharpest icons</small></label>
+        <b>8 × 4</b><small>Most keys</small></label>
       <label><input type="radio" name="layout" value="mk2"><span class="mini" data-grid="5x3"></span>
         <b>5 × 3</b><small>Bigger keys</small></label>
       <label><input type="radio" name="layout" value="custom"><span class="mini" id="custom-mini"></span>
@@ -125,24 +113,25 @@
       <p id="layout-hint" class="hint"></p>
     </fieldset>
 
-    <fieldset id="app-keys" data-tab="deck">
-      <legend>App keys</legend>
-      <p class="hint">Give your apps their own keys. The deck shows them when you open the app.</p>
+    <fieldset data-tab="deck">
+      <legend>Keys for your apps</legend>
+      <p class="hint">Open Word, and the deck shows keys for Word.</p>
       <div id="apps" role="group" aria-label="Apps"></div>
       <button id="choose-apps" type="button">Choose apps</button>
       <p id="apps-text" class="hint" role="status"></p>
     </fieldset>
 
-    <fieldset data-tab="deck">
-      <legend>Look</legend>
+    <details data-tab="deck">
+      <summary>Look</summary>
       <label class="row">Gap<input id="gap" type="range" min="0" max="40"><output></output></label>
       <label class="row">Corners<input id="radius" type="range" min="0" max="50"><output></output></label>
       <label class="row">Background<input id="background" type="color"><output></output></label>
-    </fieldset>
+    </details>
 
-    <fieldset data-tab="deck">
-      <legend>Clock</legend>
-      <label class="row">Show<select id="clock-when">
+    <details data-tab="deck">
+      <summary>Dim clock <span id="clock-now"></span></summary>
+      <p class="hint">When nobody touches the deck, it can show a dim clock. The first touch brings the deck back without pressing a key.</p>
+      <label class="row">Show it<select id="clock-when">
         <option value="never">Never</option>
         <option value="night">At night</option>
         <option value="always">Any time</option>
@@ -152,31 +141,112 @@
         <label class="row night">From<input id="clock-from" type="time" required></label>
         <label class="row night">Until<input id="clock-to" type="time" required></label>
       </div>
-      <p class="hint">When nobody touches the deck, the screen shows a dim clock. The first touch brings the deck back without pressing a key.</p>
+    </details>
+
+    <fieldset data-tab="display">
+      <legend>What to show</legend>
+      <div id="monitors" role="radiogroup" aria-label="What to show"></div>
+      <p id="extra-text" class="hint"></p>
+      <div id="extra-tools" class="tools" hidden>
+        <button id="arrange" type="button">Place it in Windows</button>
+        <button id="remove-extra" type="button">Remove it</button>
+      </div>
+      <p id="extra-problem" class="hint" role="status"></p>
     </fieldset>
 
-    <fieldset>
-      <legend>Google displays</legend>
-      <p class="hint">Nest Hub, Nest Hub Max and other displays with Google Cast.</p>
-      <div id="hubs" role="group" aria-label="Displays found"></div>
-      <button id="search" type="button">Find displays</button>
-      <p id="search-text" class="hint" role="status"></p>
+    <fieldset data-tab="display">
+      <legend>Touch and picture</legend>
+      <label class="check"><input id="touch" type="checkbox">Touches control Windows</label>
+      <label class="row">Videos<select id="quality">
+        <option value="85">Best picture</option>
+        <option value="70">Balanced</option>
+        <option value="50">Smoothest</option>
+      </select></label>
+      <p class="hint">Text is always sharp. There is no sound. Everyone who can see the screen sees your desktop.</p>
     </fieldset>
 
-    <fieldset>
-      <legend>Other screens</legend>
-      <p class="hint">On an Echo Show, tablet or phone, open this address in the browser. On an Echo Show, say “Alexa, open Silk” first.</p>
-      <p><code id="screen-address"></code></p>
-      <div id="screens" role="group" aria-label="Allowed screens"></div>
+    <fieldset data-tab="panel" id="panel-content">
+      <legend>What it shows</legend>
+      <p class="hint">PhoneBox draws the panel. Choose its pages and buttons there.</p>
+      <button id="set-up-panel" type="button">Choose what it shows</button>
     </fieldset>
 
-    <fieldset>
-      <legend>HubMods</legend>
-      <label class="row check"><input id="autostart" type="checkbox">Start with Windows</label>
-      <button id="log" type="button">Open the log</button>
+    <fieldset data-tab="panel">
+      <legend>Size</legend>
+      <div id="panel-zoom" class="segments" role="radiogroup" aria-label="Size">
+        <label><input type="radio" name="zoom" value="100">Small</label>
+        <label><input type="radio" name="zoom" value="125">Medium</label>
+        <label><input type="radio" name="zoom" value="150">Large</label>
+        <label><input type="radio" name="zoom" value="175">Huge</label>
+      </div>
+    </fieldset>
+
+    <fieldset data-tab="panel">
+      <legend>How to use it</legend>
+      <ul class="tips">
+        <li>Swipe to turn its pages.</li>
+        <li>To move a slider, hold your finger on it for a moment first.</li>
+        <li>A song only jumps to another time if the music app allows it.</li>
+      </ul>
     </fieldset>
   </div>
 </div>
+
+<div class="settings" data-tab="settings">
+  <section>
+    <h2>Your screens</h2>
+    <h3>Google displays</h3>
+    <p class="hint">Nest Hub, Nest Hub Max and others. HubMods opens itself on the one you choose.</p>
+    <div id="hubs" class="choices" role="radiogroup" aria-label="Displays found"></div>
+    <button id="search" type="button">Find displays</button>
+    <p id="search-text" class="hint" role="status"></p>
+
+    <h3>Echo Show, tablet or phone</h3>
+    <p class="hint">Open this address in its browser. On an Echo Show, say “Alexa, open Silk” first.</p>
+    <p><code class="address"></code></p>
+    <div id="screens" role="group" aria-label="Allowed screens"></div>
+  </section>
+
+  <section>
+    <h2>Buttons on the screen</h2>
+    <p class="hint">Small buttons at its top edge switch over without going to the PC. Tick what you want to reach. The deck is always one of them.</p>
+    <label class="check"><input id="switch-display" type="checkbox">Display</label>
+    <label class="check"><input id="switch-panel" type="checkbox">Panel</label>
+
+    <h2>HubMods</h2>
+    <label class="check"><input id="autostart" type="checkbox">Start with Windows</label>
+    <p class="hint">Closing this window does not stop your screen. HubMods stays next to the clock of Windows.</p>
+    <div class="tools">
+      <button id="quit" type="button">Quit HubMods</button>
+      <button id="log" type="button">Open the log</button>
+    </div>
+    <p class="hint">Version <span id="version"></span></p>
+  </section>
+
+  <section>
+    <h2>If something does not work</h2>
+    <details><summary>My display is not found</summary>
+      <p>It must be on, and on the same network as this PC. A guest network does not work.</p></details>
+    <details><summary>The display is found, but stays as it is</summary>
+      <p>Windows Firewall may keep it out. Allow HubMods there, for private and public networks.</p></details>
+    <details><summary>The deck is empty</summary>
+      <p>The keys come from the Stream Deck app, so it has to be running. It looks for the deck every 30 seconds.</p></details>
+    <details><summary>The deck does not change with my app</summary>
+      <p>Close the window of the Stream Deck app. It does not switch keys while it is open.</p></details>
+    <details><summary>Touching the display does nothing in Windows</summary>
+      <p>Tick “Touches control Windows” in the Display tab.</p></details>
+    <details><summary>The panel says it waits for PhoneBox</summary>
+      <p>PhoneBox is closed. Start it in the Panel tab.</p></details>
+  </section>
+</div>
+</div>
+
+<svg hidden>
+  <symbol id="icon-deck" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="3"/><path d="M7 9h2M11 9h2M15 9h2M7 15h2M11 15h2M15 15h2"/></symbol>
+  <symbol id="icon-display" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="12" rx="2"/><path d="M9 20h6M12 16v4"/></symbol>
+  <symbol id="icon-panel" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="3"/><path d="M8 9v3l2 1.5M14 15v-2M17 15V9"/></symbol>
+  <symbol id="icon-settings" viewBox="0 0 24 24"><path d="M4 7h9M17 7h3M4 17h3M11 17h9"/><circle cx="15" cy="7" r="2"/><circle cx="9" cy="17" r="2"/></symbol>
+</svg>
 <script src="app.js"></script>
 </body>
 </html>

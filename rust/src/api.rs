@@ -91,6 +91,7 @@ impl Api {
             "problem": *self.problem.lock().unwrap_or_else(|broken| broken.into_inner()),
             "autostart": autostart(),
             "stream_deck": self.engine.has_stream_deck(),
+            "version": env!("CARGO_PKG_VERSION"),
         })
     }
 

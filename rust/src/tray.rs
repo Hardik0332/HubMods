@@ -5,6 +5,7 @@
 
 use std::cell::RefCell;
 
+use hubmods::settings::Mode;
 use windows::Win32::Foundation::{HWND, LPARAM, LRESULT, POINT, WPARAM};
 use windows::Win32::System::LibraryLoader::GetModuleHandleW;
 use windows::Win32::UI::Shell::{
@@ -26,8 +27,9 @@ const PROGRAM_ICON: PCWSTR = PCWSTR(1 as _);
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Wish {
     Open,
-    /// Show the deck on the Hub, or stop showing it.
+    /// Show something on the Hub, or stop showing it.
     Show,
+    Mode(Mode),
     Quit,
 }
 
@@ -35,8 +37,8 @@ type Hear = Box<dyn Fn(Wish)>;
 
 struct Shared {
     hear: Hear,
-    /// Whether the deck is to be shown, for the tick in the menu.
-    shows: Box<dyn Fn() -> bool>,
+    /// What is chosen and whether the Hub is to show it, for the marks in the menu.
+    shows: Box<dyn Fn() -> (Mode, bool)>,
     /// What Windows says when its bar starts anew, after a crash of Explorer.
     bar_is_back: u32,
 }
@@ -49,7 +51,7 @@ pub struct Tray(HWND);
 
 impl Tray {
     /// Belongs to the thread that made it, which has to handle Windows' messages.
-    pub fn new(hear: impl Fn(Wish) + 'static, shows: impl Fn() -> bool + 'static) -> Result<Self, Error> {
+    pub fn new(hear: impl Fn(Wish) + 'static, shows: impl Fn() -> (Mode, bool) + 'static) -> Result<Self, Error> {
         unsafe {
             let program = GetModuleHandleW(None)?.into();
             let bar_is_back = RegisterWindowMessageW(w!("TaskbarCreated"));
@@ -146,12 +148,19 @@ fn hear(wish: Wish) {
 }
 
 fn menu(window: HWND) -> Option<Wish> {
-    let shows = SHARED.with_borrow(|shared| shared.as_ref().is_some_and(|shared| (shared.shows)()));
+    let (mode, shows) = SHARED.with_borrow(|shared| shared.as_ref().map(|shared| (shared.shows)()))?;
     unsafe {
         let menu = CreatePopupMenu().ok()?;
         let tick = if shows { MF_CHECKED } else { MF_UNCHECKED };
         let _ = AppendMenuW(menu, MF_STRING, 1, w!("Open HubMods"));
-        let _ = AppendMenuW(menu, MF_STRING | tick, 2, w!("Show the deck"));
+        let _ = AppendMenuW(menu, MF_SEPARATOR, 0, None);
+        for (number, (each, name)) in (4..).zip(Mode::ALL.into_iter().zip([w!("Deck"), w!("Display"), w!("Panel")])) {
+            let _ = AppendMenuW(menu, MF_STRING, number, name);
+            if each == mode {
+                let _ = CheckMenuRadioItem(menu, number as u32, number as u32, number as u32, MF_BYCOMMAND.0);
+            }
+        }
+        let _ = AppendMenuW(menu, MF_STRING | tick, 2, w!("Show it on my screen"));
         let _ = AppendMenuW(menu, MF_SEPARATOR, 0, None);
         let _ = AppendMenuW(menu, MF_STRING, 3, w!("Quit"));
         let _ = SetMenuDefaultItem(menu, 1, 0);
@@ -165,7 +174,7 @@ fn menu(window: HWND) -> Option<Wish> {
             1 => Some(Wish::Open),
             2 => Some(Wish::Show),
             3 => Some(Wish::Quit),
-            _ => None,
+            number => Mode::ALL.get((number as usize).wrapping_sub(4)).copied().map(Wish::Mode),
         }
     }
 }

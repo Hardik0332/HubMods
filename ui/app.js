@@ -2,28 +2,47 @@
 'use strict';
 
 const $ = (id) => document.getElementById(id);
+const make = (tag, content) => Object.assign(document.createElement(tag), { textContent: content });
 const COLUMNS = 8;
 const ROWS = 4;
 const PREVIEW = 'http://127.0.0.1:8765/?view';
+const MODES = ['deck', 'display', 'panel'];
+const TABS = [...MODES, 'settings'];
 
 let api = null;
 let settings = null;
+let status = null; // what the engine says about itself, once a second
+let hasStreamDeck = false;
 let firstLook = true;
 let addingKeys = false;
 let appsFor = ''; // the layout whose apps are listed
-const TABS = ['deck', 'display', 'panel'];
 let tab = 'deck'; // what the window shows; what the screen shows is settings.mode
-let hasStreamDeck = false;
 let changing = 0; // changes on their way; the state that comes back is older than them
 
+const ABOUT = {
+  deck: { name: 'Deck', text: 'Stream Deck keys that you touch.' },
+  display: { name: 'Display', text: 'A second screen for Windows: more room for your windows, or a copy of a screen.' },
+  panel: { name: 'Panel', text: 'Clock, weather, music, how busy your PC is, and buttons of your own.' },
+};
+
 const HUB_TEXT = {
-  none: 'Choose a Google display on the right, or use the browser of another screen.',
+  none: '',
   connecting: 'Connecting…',
-  unreachable: 'Not reachable. HubMods keeps looking for it. Is it on, and on the same network as this PC?',
+  unreachable: 'Not reachable. Is it on, and on the same network as this PC? HubMods keeps looking for it.',
   idle: 'Shows its own clock.',
   opening: 'Opening…',
-  showing: 'Connected.',
+  showing: 'Connected',
   other: 'Shows something else. Yours comes back when that ends.',
+};
+
+// Why something that is chosen is not on the screen yet.
+const WAITS = {
+  connecting: 'Connecting to your screen…',
+  unreachable: 'Your screen does not answer. This comes as soon as it does.',
+  idle: 'Opening on your screen…',
+  opening: 'Opening on your screen…',
+  other: 'Your screen shows something else. This comes when that ends.',
+  closed: 'Open the address in the browser of your screen.',
 };
 
 const CLOCK_AFTER = [1, 2, 5, 10, 15, 30, 60]; // minutes
@@ -65,6 +84,9 @@ function changeSoon(name, value) {
   }, 60);
 }
 
+const changeDisplay = (part) => change({ display: { ...settings.display, ...part } });
+const changePanel = (part) => change({ panel: { ...settings.panel, ...part } });
+
 // ---- drawing
 
 function drawMini(element, columns, rows) {
@@ -100,90 +122,134 @@ function render() {
     $(name).value = settings[name];
     $(name).parentElement.querySelector('output').textContent = settings[name] + unit;
   }
-  $('clock-when').value = settings.clock.when;
-  $('clock-more').hidden = settings.clock.when === 'never';
-  for (const row of document.querySelectorAll('.night')) row.hidden = settings.clock.when !== 'night';
-  $('clock-after').value = settings.clock.after;
-  for (const end of ['from', 'to']) {
+  const { when, after, from, to } = settings.clock;
+  $('clock-when').value = when;
+  $('clock-now').textContent = { never: 'Off', night: `${from} to ${to}`, always: `After ${after} min` }[when];
+  $('clock-more').hidden = when === 'never';
+  for (const row of document.querySelectorAll('.night')) row.hidden = when !== 'night';
+  $('clock-after').value = after;
+  for (const [end, time] of [['from', from], ['to', to]]) {
     // Not while typing: half a time would be replaced under the fingers.
-    if (document.activeElement !== $(`clock-${end}`)) $(`clock-${end}`).value = settings.clock[end];
+    if (document.activeElement !== $(`clock-${end}`)) $(`clock-${end}`).value = time;
   }
-  renderMode();
-  $('guide').hidden = firstLook || settings.setup_done || tab !== 'deck'; // only the deck needs all of it
-  $('hub-name').textContent = settings.hub.name || settings.hub.host || 'No Google display chosen';
-  $('show').hidden = !settings.hub.host;
-  $('show').textContent = settings.show ? 'Stop showing' : `Show the ${settings.mode}`;
-  $('show').classList.toggle('primary', !settings.show);
-  for (const button of $('hubs').children) {
-    const { host, id } = settings.hub;
-    button.setAttribute('aria-pressed', id ? button.dataset.id === id : button.dataset.host === host);
-  }
+
+  const { monitor, touch, quality, button } = settings.display;
+  $('touch').checked = touch;
+  $('touch-link').hidden = touch;
+  $('quality').value = quality;
+  const radios = [...document.getElementsByName('monitor')];
+  const chosen = radios.find((radio) => radio.value === monitor)
+    || (monitor === EXTRA ? null : radios.find((radio) => radio.dataset.main));
+  for (const radio of radios) radio.checked = radio === chosen;
+  for (const radio of document.getElementsByName('zoom')) radio.checked = Number(radio.value) === settings.panel.zoom;
+  $('switch-display').checked = button;
+  $('switch-panel').checked = settings.panel.button;
+  renderNow();
 }
 
-// ---- deck, display or panel
+// ---- tabs, and what the screen shows
 
 function showTab(name) {
   tab = name;
-  for (const each of TABS) $(`tab-${each}`).setAttribute('aria-selected', each === name);
-  for (const part of document.querySelectorAll('[data-tab]')) part.hidden = part.dataset.tab !== name;
+  for (const each of TABS) {
+    $(`tab-${each}`).setAttribute('aria-selected', each === name);
+    $(`tab-${each}`).tabIndex = each === name ? 0 : -1;
+  }
+  for (const part of document.querySelectorAll('[data-tab]')) part.classList.toggle('away', !part.dataset.tab.split(' ').includes(name));
   if (name === 'display') listMonitors();
   if (name === 'panel') lookForPhoneBox();
+  if (name === 'settings' && settings.hub.host && !$('hubs').childElementCount) {
+    $('hubs').replaceChildren(hubButton({ ...settings.hub, model: 'Your display' })); // known without a search
+  }
+  scrollTo(0, 0);
   render();
+  if (status) renderStatus();
 }
 
-// What the screen shows or could show, and the button that changes it. Each tab offers its own.
-function modeNote() {
-  const isExtra = settings.display.monitor === EXTRA;
-  const shown = settings.mode === tab;
-  if (tab === 'deck') return { text: `The screen shows the ${settings.mode} now.`, button: 'Back to the deck', to: 'deck' };
-  // Without the Stream Deck app there is no deck to go back to.
-  const back = hasStreamDeck ? 'Back to the deck' : '';
-  if (tab === 'panel') {
-    if (shown) return { text: 'The screen shows the panel now.', button: back, to: 'deck' };
-    return { text: 'Turn the screen into a desk panel: clock, weather, music, how busy your PC is, and buttons of your own.', button: 'Show the panel', to: 'panel' };
+const screenHere = () => status?.screens.known.find(({ here }) => here);
+const hasScreen = () => Boolean(settings.hub.host) || Boolean(status?.screens.known.length);
+// A browser shows what is chosen as long as it is open. Only a Google display can be told to stop.
+const isShown = (mode) => settings.mode === mode && hasScreen() && (!settings.hub.host || settings.show || Boolean(screenHere()));
+
+// Each tab has one button: it brings this to the screen, or takes it away again.
+function renderNow() {
+  if (tab === 'settings') return;
+  const { name, text } = ABOUT[tab];
+  const shown = isShown(tab);
+  let waits = shown && !screenHere() && status ? WAITS[settings.hub.host ? status.hub : 'closed'] : '';
+  let live = 'On your screen now';
+  if (shown && tab === 'display' && settings.display.monitor === EXTRA) {
+    if (extra === 'ready') live += '. Drag windows onto it.';
+    else waits = 'The extra monitor is missing. Add it again, or choose a copy.';
   }
-  if (!shown) {
-    if (isExtra) return { text: 'Use the screen as an extra monitor.', button: 'Extend my desktop', to: 'display' };
-    return { text: 'Show your Windows desktop on the screen.', button: 'Show my desktop', to: 'display' };
-  }
-  let text = isExtra ? 'The screen is an extra monitor now. Drag windows onto it.' : 'The screen shows your Windows desktop now.';
-  if (isExtra && extra !== 'ready') text = 'The extra monitor is missing. Add it again, or choose another screen.';
-  return { text, button: back, to: 'deck' };
+  $('now').className = `now ${shown ? waits ? 'waits' : 'on' : ''}`;
+  $('now-title').textContent = name;
+  $('now-text').textContent = shown ? waits || live : text;
+  const button = $('now-button');
+  button.textContent = shown ? 'Stop' : hasScreen() ? 'Show on my screen' : 'Choose my screen';
+  button.classList.toggle('primary', !shown);
+  button.hidden = shown && !settings.hub.host;
+  $('elsewhere').hidden = settings.mode === tab;
+  $('elsewhere').textContent = `${isShown(settings.mode) ? 'Your screen shows' : 'Preview of'} the ${settings.mode}`;
 }
 
-function renderMode() {
-  const isExtra = settings.display.monitor === EXTRA;
-  $('mode').hidden = tab === 'deck' && settings.mode === 'deck';
-  const { text, button: label, to } = modeNote();
-  $('mode-text').textContent = text;
-  $('mode-button').textContent = label;
-  $('mode-button').hidden = !label;
-  $('mode-button').dataset.to = to;
-  $('mode-button').classList.toggle('primary', tab !== 'deck' && to !== 'deck');
-  $('panel-buttons').checked = settings.panel.button;
-  $('panel-zoom').value = settings.panel.zoom;
-  const { monitor, touch, quality, button } = settings.display;
-  $('touch').checked = touch;
-  $('switch-button').checked = button;
-  $('quality').value = quality;
-  const radios = [...document.getElementsByName('monitor')];
-  const chosen = radios.find((radio) => radio.value === monitor) || (isExtra ? null : radios[0]); // the main one is first
-  if (chosen) chosen.checked = true;
+function pressNow() {
+  if (!hasScreen()) {
+    showTab('settings');
+    search();
+  } else if (isShown(tab)) {
+    change({ show: false });
+  } else {
+    change({ mode: tab, show: true });
+  }
 }
+
+function setLink(id, kind, text) {
+  $(id).className = kind;
+  $(id).querySelector('span').textContent = text;
+}
+
+function renderStatus() {
+  const { hub, hub_app: running } = status;
+  const browser = screenHere();
+  $('screen-link').querySelector('b').textContent = settings.hub.name || settings.hub.host || (browser || status.screens.known[0])?.name || 'No screen yet';
+  let text = HUB_TEXT[hub];
+  let kind = { showing: 'good', unreachable: 'bad' }[hub] || '';
+  if (hub === 'other' && running) text = `Shows ${running}. The ${settings.mode} comes back when that ends.`;
+  if (status.hub_slow) [kind, text] = ['bad', 'It cannot load the page. Allow HubMods in Windows Firewall, for private and public networks.'];
+  if (!settings.hub.host) [kind, text] = browser ? ['good', 'Connected'] : ['', hasScreen() ? `Not connected. Open ${status.screens.address} in its browser.` : 'Choose the one you have.'];
+  setLink('screen-link', kind, text);
+  $('change-screen').textContent = hasScreen() ? 'Change' : 'Choose';
+
+  if (status.relay_problem) setLink('app-link', 'bad', status.relay_problem);
+  else setLink('app-link', status.app ? 'good' : '', status.app ? 'Connected' : status.address ? 'Not connected yet. It looks for the deck every 30 seconds.' : 'Starting…');
+  $('app-link').classList.toggle('away', tab !== 'deck');
+  $('touch-link').classList.toggle('away', tab !== 'display');
+  $('pair').hidden = status.app || !status.address || !settings.setup_done;
+  $('address').textContent = status.address;
+  for (const code of document.querySelectorAll('.address')) code.textContent = status.screens.address;
+  for (const button of document.querySelectorAll('.found')) button.setAttribute('aria-checked', isChosen(button.dataset));
+  renderScreens(status.screens);
+  if (status.ready && !$('preview').src) $('preview').src = PREVIEW;
+  renderNow();
+}
+
+// ---- the Windows screen to show
 
 const EXTRA = 'virtual';
 const EXTRA_TEXT = {
-  none: 'These show a copy. To extend your desktop onto the screen, add an extra monitor. Windows asks for your permission once.',
-  ready: 'It is there only while a display shows it. After that, its windows move back to your other screens.',
-  other: 'These show a copy. Another program has installed a virtual monitor of the kind HubMods uses, so HubMods cannot add its own.',
+  none: '',
+  ready: 'The extra monitor is there only while your screen shows it. After that, its windows move back.',
+  other: 'Another program has installed a virtual monitor of the kind HubMods uses, so HubMods cannot add its own.',
 };
 let extra = 'none'; // or 'ready', or 'other' for one that another program installed
 
-function monitorRow(device, name, about) {
+function monitorRow(device, name, about, main) {
   const row = document.createElement('label');
   const radio = Object.assign(document.createElement('input'), { type: 'radio', name: 'monitor', value: device });
+  if (main) radio.dataset.main = true;
   radio.addEventListener('change', () => changeDisplay({ monitor: device }));
-  row.append(radio, name, Object.assign(document.createElement('small'), { textContent: about }));
+  row.append(radio, make('b', name), make('small', about));
   return row;
 }
 
@@ -191,13 +257,23 @@ async function listMonitors() {
   const found = await api.monitors();
   extra = found.extra;
   const rows = found.monitors.map(({ device, width, height, main }, index) =>
-    monitorRow(device, `Screen ${index + 1}${main ? ' (main)' : ''}`, `Copy, ${width} × ${height}`));
-  if (extra === 'ready') rows.push(monitorRow(EXTRA, 'Extra monitor', 'Extends your desktop'));
+    monitorRow(device, `Copy of screen ${index + 1}`, `${width} × ${height}${main ? ', your main screen' : ''}`, main));
+  if (extra === 'ready') rows.unshift(monitorRow(EXTRA, 'Extra monitor', 'More room for your windows'));
+  if (extra === 'none') rows.unshift(addRow());
   $('monitors').replaceChildren(...rows);
   $('extra-text').textContent = EXTRA_TEXT[extra];
-  $('add-extra').hidden = extra !== 'none';
   $('extra-tools').hidden = extra !== 'ready';
-  renderMode();
+  render();
+}
+
+function addRow() {
+  const row = document.createElement('div');
+  const button = Object.assign(make('button', 'Add'), { id: 'add-extra', type: 'button' });
+  button.addEventListener('click', async () => {
+    if (await changeExtra(button, () => api.add_screen(), 'Adding…')) changeDisplay({ monitor: EXTRA });
+  });
+  row.append(make('b', 'Extra monitor'), make('small', 'More room for your windows. Needs a small driver, so Windows asks for your permission once.'), button);
+  return row;
 }
 
 async function changeExtra(button, act, busy) {
@@ -214,23 +290,24 @@ async function changeExtra(button, act, busy) {
   return !problem;
 }
 
-// ---- the panel
+// ---- the program that draws the panel
 
 const PHONEBOX = {
   missing: {
+    title: 'One thing is missing',
     text: 'The panel is drawn by PhoneBox, a free program by another maker. Install it once. You can skip everything about phones in it.',
     button: 'Get PhoneBox',
     act: () => api.get_phonebox(),
   },
-  stopped: { text: 'PhoneBox draws the panel. It is installed, but not running.', button: 'Start PhoneBox', act: startPhoneBox },
-  running: { text: 'PhoneBox draws the panel. It is running.', button: 'Choose what it shows', act: () => api.set_up_panel() },
+  stopped: { title: 'PhoneBox is not running', text: 'It draws the panel, so it has to run.', button: 'Start PhoneBox', act: startPhoneBox },
   clash: {
-    text: 'PhoneBox uses the same port on this PC as HubMods. It needs a restart to get one of its own.',
+    title: 'PhoneBox needs a restart',
+    text: 'It uses the same port on this PC as HubMods. After a restart it gets one of its own.',
     button: 'Restart PhoneBox',
     act: startPhoneBox,
   },
 };
-let phonebox = 'missing';
+let phonebox = 'running';
 let starting = false;
 
 async function lookForPhoneBox() {
@@ -242,11 +319,13 @@ async function lookForPhoneBox() {
 
 function drawPhoneBox() {
   if (starting) return;
-  const { text, button } = PHONEBOX[phonebox];
-  $('phonebox-text').textContent = text;
-  $('phonebox-button').textContent = button;
-  $('phonebox-button').hidden = false;
-  $('phonebox-button').classList.toggle('primary', phonebox !== 'running');
+  const about = PHONEBOX[phonebox];
+  $('phonebox-guide').hidden = !about;
+  $('panel-content').hidden = Boolean(about);
+  if (!about) return;
+  $('phonebox-title').textContent = about.title;
+  $('phonebox-text').textContent = about.text;
+  $('phonebox-button').textContent = about.button;
 }
 
 async function startPhoneBox() {
@@ -264,66 +343,115 @@ async function startPhoneBox() {
   }
 }
 
-const changeDisplay = (part) => change({ display: { ...settings.display, ...part } });
-
-function setLink(id, kind, text) {
-  $(id).className = kind;
-  $(id).querySelector('span').textContent = text;
-}
-
-function renderStatus({ status, problem, autostart }) {
-  $('problem').hidden = !problem;
-  $('problem').textContent = problem;
-  $('hub-text').textContent = status.hub === 'other' && status.hub_app
-    ? `Shows ${status.hub_app}. The ${settings.mode} comes back when that ends.`
-    : HUB_TEXT[status.hub];
-  setLink('app-link', status.app ? 'good' : '', status.app ? 'Connected' : 'Not connected yet. It looks for the deck every 30 seconds.');
-  if (status.relay_problem) setLink('relay-link', 'bad', status.relay_problem);
-  else setLink('relay-link', status.address ? 'good' : '', status.address ? `Running at ${status.address}` : 'Starting…');
-  $('pair').hidden = tab !== 'deck' || status.app || !status.address || !settings.setup_done;
-  $('address').textContent = status.address;
-  $('autostart').checked = autostart;
-  renderScreens(status.screens);
-  if (status.ready && !$('preview').src) $('preview').src = PREVIEW;
-}
-
-// ---- other screens
+// ---- screens
 
 let screensDrawn = '';
 
 function renderScreens(screens) {
   // Drawn only when something changed, so that a button is not replaced under the mouse.
-  const now = JSON.stringify(screens);
+  const now = JSON.stringify([screens, settings.mode]);
   if (now === screensDrawn) return;
   screensDrawn = now;
-  $('screen-address').textContent = screens.address;
   const button = (text, act) => {
-    const element = document.createElement('button');
-    element.type = 'button';
-    element.textContent = text;
+    const element = Object.assign(make('button', text), { type: 'button' });
     element.addEventListener('click', act);
     return element;
   };
-  const text = (tag, content) => Object.assign(document.createElement(tag), { textContent: content });
   $('joining').replaceChildren(...screens.waiting.map(({ code, name }) => {
     const row = document.createElement('div');
-    const question = text('p', `${name} wants to be a screen of HubMods. Allow it only if it shows this number: `);
+    const question = make('p', `${name} wants to be a screen of HubMods. Allow it only if it shows this number: `);
     const allow = button('Allow', () => api.allow_screen(code, true));
-    question.append(text('b', code));
+    question.append(make('b', code));
     allow.className = 'primary';
     row.append(question, allow, button('Refuse', () => api.allow_screen(code, false)));
     return row;
   }));
   $('screens').replaceChildren(...screens.known.map(({ id, name, here }) => {
     const row = document.createElement('div');
-    row.append(text('span', name), text('small', here ? `Shows your ${settings.mode}` : 'Not connected'), button('Remove', () => api.forget_screen(id)));
+    row.append(make('b', name), make('small', here ? `Shows your ${settings.mode}` : 'Not connected'), button('Remove', () => api.forget_screen(id)));
     return row;
   }));
 }
 
-// ---- the guide for the first start
+let picked = null; // the display chosen on the welcome page, until "Start"
+const isChosen = ({ host, id }) => {
+  const hub = picked || settings.hub;
+  return hub.id ? id === hub.id : host === hub.host;
+};
 
-const RUNNING = ['showing', 'other'];
+function hubButton({ host, name, id, model }) {
+  const button = Object.assign(document.createElement('button'), { type: 'button', className: 'found' });
+  Object.assign(button.dataset, { host, id });
+  button.setAttribute('role', 'radio');
+  button.append(make('b', name), make('small', model));
+  button.addEventListener('click', () => {
+    if ($('welcome').hidden) {
+      change({ hub: { host, name, id }, show: true });
+    } else {
+      picked = { host, name, id };
+      $('welcome-missing').textContent = '';
+    }
+    for (const each of document.querySelectorAll('.found')) each.setAttribute('aria-checked', isChosen(each.dataset));
+  });
+  button.setAttribute('aria-checked', isChosen({ host, id }));
+  return button;
+}
+
+let searching = false;
+async function search() {
+  if (searching) return;
+  searching = true;
+  const tell = (text) => { $('search-text').textContent = $('welcome-search').textContent = text; };
+  $('search').disabled = true;
+  tell('Looking on your network…');
+  try {
+    const hubs = await api.search();
+    for (const list of ['hubs', 'welcome-hubs']) $(list).replaceChildren(...hubs.map(hubButton));
+    tell(hubs.length ? '' : 'No Google display found. It must be on, and on the same network as this PC.');
+    if (hubs.length === 1 && !$('welcome').hidden) $('welcome-hubs').firstChild.click(); // nothing to choose
+  } catch (error) {
+    tell('The search did not work. Try again.');
+    console.error(error);
+  } finally {
+    $('search').disabled = searching = false;
+  }
+}
+
+// ---- the first start
+
+const chosenPurpose = () => [...document.getElementsByName('purpose')].find((radio) => radio.checked)?.value;
+
+function welcome() {
+  $('welcome').hidden = false;
+  $('app').hidden = true;
+  search();
+  // The display may be turned on only now.
+  const again = setInterval(() => {
+    if ($('welcome').hidden) clearInterval(again);
+    else if (!$('welcome-hubs').childElementCount) search();
+  }, 10000);
+}
+
+function leaveWelcome(name) {
+  $('welcome').hidden = true;
+  $('app').hidden = false;
+  picked = null;
+  showTab(name);
+}
+
+async function startUsing() {
+  const mode = chosenPurpose();
+  const missing = !picked && !hasScreen() ? 'Choose your screen first, or open the address on it.' : mode ? '' : 'Choose what it should show.';
+  $('welcome-missing').textContent = missing;
+  if (missing) return;
+  if ($('welcome-autostart').checked) api.set_autostart(true);
+  const changes = { mode, show: true };
+  if (picked) changes.hub = picked;
+  leaveWelcome(mode);
+  await change(changes);
+}
+
+// ---- the guide of the deck
 
 function setStep(id, done, text, button) {
   const step = $(id);
@@ -332,29 +460,20 @@ function setStep(id, done, text, button) {
   step.querySelector('button').hidden = !button;
 }
 
-function renderGuide({ status, stream_deck: hasApp }) {
-  const other = status.screens.known.find(({ here }) => here);
-  const hubDone = Boolean(other) || (Boolean(settings.hub.host) && (RUNNING.includes(status.hub) || !settings.show));
-  const steps = [hasApp, hubDone, Boolean(status.address), status.app];
-  const ready = steps.every(Boolean);
-  if (firstLook && ready && !settings.setup_done) change({ setup_done: true }); // set up before there was a guide
+function renderGuide() {
+  const ready = hasStreamDeck && Boolean(status.address) && status.app;
+  if (firstLook && ready && hasScreen() && !settings.setup_done) change({ setup_done: true }); // set up before there was a guide
   firstLook = false;
-  render(); // it may be the first time that the guide can be seen
+  $('guide').hidden = settings.setup_done;
   if (settings.setup_done) return;
 
-  setStep('step-app', hasApp, hasApp ? 'Installed' : 'Install the free app from Elgato. You do not need a Stream Deck.', !hasApp);
+  setStep('step-app', hasStreamDeck, hasStreamDeck ? 'Installed' : 'Install the free app from Elgato. You do not need a Stream Deck.', !hasStreamDeck);
 
-  let hub = HUB_TEXT[status.hub];
-  if (!settings.hub.host) hub = `Google display: choose it on the right. Echo Show or tablet: open ${status.screens.address} in its browser. Both must be on the same network as this PC.`;
-  else if (status.hub_slow) hub = 'The display cannot load the deck. Allow HubMods in Windows Firewall, for private and public networks.';
-  if (other && !settings.hub.host) hub = `${other.name}: shows your deck.`;
-  setStep('step-hub', hubDone, settings.hub.host ? `${settings.hub.name}: ${hub}` : hub, !settings.hub.host && !other);
-
-  let wsl = hasApp || settings.mode === 'deck' ? 'Starting…' : 'Finish the first step.';
+  let wsl = hasStreamDeck || settings.mode === 'deck' ? 'Starting…' : 'Finish the first step.';
   if (status.address) wsl = 'Ready';
   else if (status.wsl_missing) {
     wsl = 'Stream Deck only accepts decks outside this PC, so HubMods uses this free part of Windows. '
-      + 'A terminal opens. Choose any name and password when it asks, restart the PC, then open HubMods again.';
+      + 'A black window opens. Choose any name and password when it asks, restart the PC, then open HubMods again.';
   } else if (status.relay_problem) wsl = status.relay_problem;
   setStep('step-wsl', Boolean(status.address), wsl, status.wsl_missing);
 
@@ -363,7 +482,7 @@ function renderGuide({ status, stream_deck: hasApp }) {
   else if (status.address) add = `Click the device name at the top left, choose Add Network Device, pick HubMods and click Pair Device. If it is not in the list, turn on Add Manually and enter ${status.address}`;
   setStep('step-add', status.app, add, !status.app && Boolean(status.address));
 
-  $('finish').textContent = ready ? 'Finish' : 'Hide this guide';
+  $('finish').textContent = ready ? 'Finish' : 'Hide these steps';
   $('finish').classList.toggle('primary', ready);
 }
 
@@ -410,61 +529,48 @@ function connectControls() {
     input.addEventListener('blur', () => { input.value = settings.clock[end]; });
   }
 
-  for (const name of TABS) $(`tab-${name}`).addEventListener('click', () => showTab(name));
-  $('mode-button').addEventListener('click', () => change({ mode: $('mode-button').dataset.to }));
-  $('phonebox-button').addEventListener('click', () => PHONEBOX[phonebox].act());
-  const changePanel = (part) => change({ panel: { ...settings.panel, ...part } });
-  $('panel-buttons').addEventListener('change', () => changePanel({ button: $('panel-buttons').checked }));
-  $('panel-zoom').addEventListener('change', () => changePanel({ zoom: Number($('panel-zoom').value) }));
-  $('add-extra').addEventListener('click', async () => {
-    if (await changeExtra($('add-extra'), () => api.add_screen(), 'Adding…')) changeDisplay({ monitor: EXTRA });
-  });
+  for (const [index, name] of TABS.entries()) {
+    $(`tab-${name}`).addEventListener('click', () => showTab(name));
+    $(`tab-${name}`).addEventListener('keydown', ({ key }) => {
+      const step = { ArrowRight: 1, ArrowLeft: -1 }[key];
+      if (!step) return;
+      const next = TABS[(index + step + TABS.length) % TABS.length];
+      showTab(next);
+      $(`tab-${next}`).focus();
+    });
+  }
+  $('now-button').addEventListener('click', pressNow);
+  $('change-screen').addEventListener('click', () => { showTab('settings'); search(); });
+
   $('remove-extra').addEventListener('click', () => changeExtra($('remove-extra'), () => api.remove_screen(), 'Removing…'));
   $('arrange').addEventListener('click', () => api.arrange_screens());
   $('touch').addEventListener('change', () => changeDisplay({ touch: $('touch').checked }));
-  $('switch-button').addEventListener('change', () => changeDisplay({ button: $('switch-button').checked }));
+  $('touch-on').addEventListener('click', () => changeDisplay({ touch: true }));
   $('quality').addEventListener('change', () => changeDisplay({ quality: Number($('quality').value) }));
 
-  $('show').addEventListener('click', () => change({ show: !settings.show }));
+  $('phonebox-button').addEventListener('click', () => PHONEBOX[phonebox]?.act());
+  $('set-up-panel').addEventListener('click', () => api.set_up_panel());
+  for (const radio of document.getElementsByName('zoom')) radio.addEventListener('change', () => changePanel({ zoom: Number(radio.value) }));
+
+  $('switch-display').addEventListener('change', () => changeDisplay({ button: $('switch-display').checked }));
+  $('switch-panel').addEventListener('change', () => changePanel({ button: $('switch-panel').checked }));
   $('search').addEventListener('click', search);
-  $('choose-apps').addEventListener('click', chooseOrAddApps);
-  for (const id of ['copy', 'step-copy']) $(id).addEventListener('click', () => copyAddress($(id)));
-  $('get-app').addEventListener('click', () => api.get_stream_deck());
-  $('step-search').addEventListener('click', search);
-  $('install-wsl').addEventListener('click', () => api.install_wsl());
-  $('finish').addEventListener('click', () => change({ setup_done: true }));
   $('autostart').addEventListener('change', async () => {
     changing++;
     try { await api.set_autostart($('autostart').checked); } finally { changing--; }
   });
   $('log').addEventListener('click', () => api.open_log());
-  new ResizeObserver(fitPreview).observe($('preview').parentElement);
-}
+  $('quit').addEventListener('click', () => api.quit());
 
-async function search() {
-  $('search').disabled = true;
-  $('search-text').textContent = 'Looking on your network…';
-  try {
-    const hubs = await api.search();
-    $('hubs').replaceChildren(...hubs.map((hub) => {
-      const button = document.createElement('button');
-      const model = document.createElement('small');
-      button.type = 'button';
-      button.dataset.host = hub.host;
-      button.dataset.id = hub.id;
-      model.textContent = hub.model;
-      button.append(hub.name, model);
-      button.addEventListener('click', () => change({ hub: { host: hub.host, name: hub.name, id: hub.id }, show: true }));
-      return button;
-    }));
-    $('search-text').textContent = hubs.length ? '' : 'Nothing found. Check that the display is on the same network as this PC.';
-    render();
-  } catch (error) {
-    $('search-text').textContent = 'The search did not work. Try again.';
-    console.error(error);
-  } finally {
-    $('search').disabled = false;
-  }
+  $('choose-apps').addEventListener('click', chooseOrAddApps);
+  for (const id of ['copy', 'step-copy']) $(id).addEventListener('click', () => copyAddress($(id)));
+  $('get-app').addEventListener('click', () => api.get_stream_deck());
+  $('install-wsl').addEventListener('click', () => api.install_wsl());
+  $('finish').addEventListener('click', () => change({ setup_done: true }));
+  for (const radio of document.getElementsByName('purpose')) radio.addEventListener('change', () => { $('welcome-missing').textContent = ''; });
+  $('welcome-start').addEventListener('click', startUsing);
+  $('welcome-skip').addEventListener('click', () => leaveWelcome('deck'));
+  new ResizeObserver(fitPreview).observe($('preview').parentElement);
 }
 
 // ---- keys for apps
@@ -538,17 +644,24 @@ async function chooseOrAddApps() {
 
 // ---- start
 
+function take(state) {
+  settings = state.settings;
+  status = state.status;
+  hasStreamDeck = state.stream_deck;
+  $('problem').hidden = !state.problem;
+  $('problem').textContent = state.problem;
+  $('autostart').checked = state.autostart;
+  $('version').textContent = state.version;
+  render();
+  renderStatus();
+  renderGuide();
+}
+
 async function poll() {
   try {
     if (tab === 'panel') lookForPhoneBox();
     const state = await api.state();
-    hasStreamDeck = state.stream_deck;
-    if (!changing) {
-      settings = state.settings;
-      render();
-      renderStatus(state);
-      renderGuide(state);
-    }
+    if (!changing) take(state);
   } finally {
     setTimeout(poll, 1000);
   }
@@ -558,11 +671,16 @@ async function start() {
   api = window.pywebview.api;
   const state = await api.state();
   settings = state.settings;
-  hasStreamDeck = state.stream_deck;
   connectControls();
+  take(state);
   showTab(settings.mode);
+  if (hasScreen() || settings.setup_done) {
+    $('app').hidden = false;
+    if (!settings.hub.host) search();
+  } else {
+    welcome();
+  }
   poll();
-  if (!settings.hub.host) search();
 }
 
 if (window.pywebview) start();

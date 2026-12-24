@@ -363,7 +363,7 @@ async fn strangers() -> Setup {
 #[tokio::test]
 async fn a_stranger_sees_only_the_question() {
     let setup = strangers().await;
-    assert!(setup.get("/").await.body.contains("Use this screen as a deck"));
+    assert!(setup.get("/").await.body.contains("Use this screen with HubMods"));
     for path in ["/deck.js", "/index.html", "/ws", "/join.html"] {
         assert_eq!(setup.get(path).await.status, 403, "{path}");
     }

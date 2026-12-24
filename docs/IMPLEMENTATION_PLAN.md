@@ -225,7 +225,7 @@ Three limits come from Elgato:
 
 **Discord needs its real path.** The app list in Stream Deck offers `Discord\Discord.exe`, which only starts the real program in `Discord\app-<version>\Discord.exe`. Tested with Stream Deck 8.0.0: only a link to the real program switches the profile. The folder name contains the version, so a Discord update breaks the link. `rust/src/links.rs` watches which program is in front. When it is a linked app at a new path, it renews the link through Stream Deck's own connector (`streamdeck-mcp.exe`) and shows the profile. This covers every app installed the same way, and also links made from Stream Deck's own list.
 
-The **App keys** section of the window makes these profiles (`rust/src/profiles.rs`): the user ticks the supported apps found on the PC, and each gets a profile with 24 keys for its standard shortcuts and a row of media keys. The apps, where to find them and their keys are in `rust/src/app_keys.rs`; `cargo run --release --example profiles icons <folder>` draws all keys on one picture. The pictures use Windows' own icon font, which has the needed symbols on Windows 10 and 11. File Explorer gets a copy of the default profile with Explorer keys in the empty places, because Windows also counts the desktop as Explorer. Profiles the user already has are left alone. It works for every layout, each of which has profiles of its own, and needs the connector of Stream Deck 8. A new deck has no default profile, so the keys of an app would stay after leaving it; HubMods then marks the profile that is showing. Learned by trying: a dial takes its turns only after it was placed, and Stream Deck puts page keys of its own on a 5 × 3 deck when a page is added. The connector needs no setting to be turned on: adding keys also worked in the virtual machine, where only Stream Deck had been installed (2026-12-22, version 0.1.6).
+**Keys for your apps** in the window makes these profiles (`rust/src/profiles.rs`): the user ticks the supported apps found on the PC, and each gets a profile with 24 keys for its standard shortcuts and a row of media keys. The apps, where to find them and their keys are in `rust/src/app_keys.rs`; `cargo run --release --example profiles icons <folder>` draws all keys on one picture. The pictures use Windows' own icon font, which has the needed symbols on Windows 10 and 11. File Explorer gets a copy of the default profile with Explorer keys in the empty places, because Windows also counts the desktop as Explorer. Profiles the user already has are left alone. It works for every layout, each of which has profiles of its own, and needs the connector of Stream Deck 8. A new deck has no default profile, so the keys of an app would stay after leaving it; HubMods then marks the profile that is showing. Learned by trying: a dial takes its turns only after it was placed, and Stream Deck puts page keys of its own on a 5 × 3 deck when a page is added. The connector needs no setting to be turned on: adding keys also worked in the virtual machine, where only Stream Deck had been installed (2026-12-22, version 0.1.6).
 
 **22 apps since 0.9.0** (2026-12-24). New are Firefox, Word, Excel, PowerPoint, Outlook, Zoom, Figma, Cinema 4D and Antigravity. A wrong shortcut is worse than none, so none was taken from memory alone:
 
@@ -452,6 +452,26 @@ The recorded swipe, played to a stand-in as slow as the Hub (`cargo run --releas
 Also seen on 2026-12-24 with the installed program: HubMods started PhoneBox itself, and the panel was there 1.5 s later. After the PC had slept for 1 h 42 min, the deck was back 7 s and the panel 17 s after it woke up.
 
 **TEST:** what the panel shows while the monitors of the PC are off.
+
+### Phase 11: a simpler window
+
+**Status, 2026-12-24:** built (0.10.0). The user asked to check the whole app, find what is missing and make it simple for everyone.
+
+| What a new user met | Since 0.10.0 |
+|---|---|
+| Four technical steps for a deck, also for who wants something else | Two questions: which screen, and what it should show. The steps for Linux and Stream Deck come only in the Deck tab |
+| The choice of the screen at the end of a long column in every tab. Without one, "Show the panel" did nothing that could be seen | A place of its own under **Settings**. Without a screen, each tab's button says "Choose my screen" |
+| "Show the panel", "Back to the deck", "Stop showing" and "Show the deck" | One button in each tab: "Show on my screen" or "Stop" |
+| Display and Panel showed a picture of the empty deck | It is blurred and says what it is a picture of |
+| "On your screen" although the display did not answer | The line says what it waits for |
+| Touches switched off by accident, without a word (the user, phase 10) | The Display tab says so, with a button to turn them on |
+| Two boxes in two tabs for the buttons on the screen | Both under Settings |
+| No version, no way to quit, no help | Under Settings, with six answers to common problems |
+| The tray menu knew only the deck | It switches between all three |
+
+The window can be tried with the real engine in a browser: `cargo run --release --example window <folder> <port>`. `rust/examples/window.js` clicks every control there and asks the engine whether it arrived: 59 checks. What would change the PC is only printed.
+
+**Still missing, known:** HubMods does not say when there is a new version (needs the website). It opens itself on one Google display at a time. The dim clock is only for the deck: PhoneBox has a night mode of its own, the display has none. The display has no sound. The window is only in English.
 
 ## 13. Risks
 

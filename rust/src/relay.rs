@@ -249,7 +249,7 @@ impl Relay {
             last = line;
         }
         let reason = if last.is_empty() { "no reason given" } else { &last };
-        trouble(format!("The relay in WSL stopped: {reason}"))
+        trouble(format!("The way to the Stream Deck app broke off: {reason}"))
     }
 }
 
