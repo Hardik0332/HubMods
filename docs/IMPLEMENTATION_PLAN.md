@@ -438,6 +438,8 @@ Measured on the development PC on 2026-12-24, with PhoneBox 0.13.0:
 
 The user first tried the panel by hand in a browser on the extra monitor: the text was large enough, but touches did nothing. That was the setting **Touches control Windows**, which was off. The panel does not depend on it.
 
+**The clock, since 0.10.1.** The user asked for a choice between 12 and 24 hours. PhoneBox has it (`display.hour12`), so the Panel tab changes it there, through `/api/settings` like its own settings page: read all, change one, send all with the number of the version that was read. PhoneBox leaves keys and paired phones out of its answer and keeps them when they are missing. Checked with the real one: only that setting changed. The same way "Antigravity 0%" was taken out of the line above the user's own clock, which is a list of AI services in the options of that widget; that is no feature of HubMods.
+
 **What the user said about 0.8.0 on the Nest Hub, and what came of it (0.8.1):**
 
 | Said | Cause | Since 0.8.1 |

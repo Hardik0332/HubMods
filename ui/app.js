@@ -308,20 +308,34 @@ const PHONEBOX = {
   },
 };
 let phonebox = 'running';
+let countsTo12 = null; // null while PhoneBox decides by itself
 let starting = false;
+let savingClock = false;
 
 async function lookForPhoneBox() {
-  const found = await api.panel();
-  if (found !== phonebox && !starting) $('phonebox-problem').textContent = '';
-  phonebox = found;
+  const { state, counts_to_12: hours } = await api.panel();
+  if (state !== phonebox && !starting) $('phonebox-problem').textContent = '';
+  phonebox = state;
+  if (!savingClock) countsTo12 = hours;
   drawPhoneBox();
+}
+
+async function chooseHours(twelve) {
+  [countsTo12, savingClock] = [twelve, true];
+  try {
+    $('clock-problem').textContent = await api.count_to_12(twelve);
+  } finally {
+    savingClock = false;
+    lookForPhoneBox();
+  }
 }
 
 function drawPhoneBox() {
   if (starting) return;
   const about = PHONEBOX[phonebox];
   $('phonebox-guide').hidden = !about;
-  $('panel-content').hidden = Boolean(about);
+  $('panel-content').hidden = $('panel-clock').hidden = Boolean(about); // it can only be asked while it runs
+  for (const radio of document.getElementsByName('hours')) radio.checked = countsTo12 !== null && (radio.value === '12') === countsTo12;
   if (!about) return;
   $('phonebox-title').textContent = about.title;
   $('phonebox-text').textContent = about.text;
@@ -338,8 +352,7 @@ async function startPhoneBox() {
   } finally {
     starting = false;
     $('phonebox-button').disabled = false;
-    phonebox = await api.panel();
-    drawPhoneBox();
+    await lookForPhoneBox();
   }
 }
 
@@ -549,6 +562,7 @@ function connectControls() {
   $('quality').addEventListener('change', () => changeDisplay({ quality: Number($('quality').value) }));
 
   $('phonebox-button').addEventListener('click', () => PHONEBOX[phonebox]?.act());
+  for (const radio of document.getElementsByName('hours')) radio.addEventListener('change', () => chooseHours(radio.value === '12'));
   $('set-up-panel').addEventListener('click', () => api.set_up_panel());
   for (const radio of document.getElementsByName('zoom')) radio.addEventListener('change', () => changePanel({ zoom: Number(radio.value) }));
 

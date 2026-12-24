@@ -22,6 +22,7 @@ pub const DOWNLOAD: &str = "https://github.com/ersinkoc/phonebox/releases/latest
 const OTHER_PORT: u16 = 8770;
 /// Its own programs on this PC answer at once, or not at all.
 const PATIENCE: Duration = Duration::from_millis(300);
+const TRIES: u32 = 3;
 const NO_WINDOW: u32 = 0x0800_0000;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -117,6 +118,33 @@ impl PhoneBox {
             .map_err(|()| "PhoneBox does not answer. Open it from the Start menu to see why.".into())
     }
 
+    /// Whether the clock on the panel counts to 12. None while PhoneBox decides by itself.
+    pub fn counts_to_12(&self) -> Option<bool> {
+        self.saved()["display"]["hour12"].as_bool()
+    }
+
+    /// Changes only that, the way PhoneBox' own settings page saves: with the number of the
+    /// version that was read, so that nothing is lost that somebody else changes meanwhile. Keys
+    /// and paired phones are not in what PhoneBox sends, and it keeps them.
+    pub fn count_to_12(&self, wanted: bool) -> Result<(), String> {
+        let State::Running(port) = self.state() else { return Err("PhoneBox is not running.".into()) };
+        let refused = |why: &str| Err(format!("PhoneBox did not accept it: {why}"));
+        for _ in 0..TRIES {
+            let Ok((200, head, body)) = ask(port, "GET", "", "") else { return refused("no settings") };
+            let Ok(mut settings) = serde_json::from_str::<Value>(&body) else { return refused("unknown settings") };
+            let Some(display) = settings["display"].as_object_mut() else { return refused("unknown settings") };
+            display.insert("hour12".into(), wanted.into());
+            let version = header(&head, "x-config-version").map(|each| format!("X-Config-Version: {each}\r\n"));
+            match ask(port, "PUT", &version.unwrap_or_default(), &settings.to_string()) {
+                Ok((200, ..)) => return Ok(()),
+                Ok((409, ..)) => {} // somebody else was faster
+                Ok((code, ..)) => return refused(&format!("code {code}")),
+                Err(error) => return refused(&error.to_string()),
+            }
+        }
+        refused("its settings change all the time")
+    }
+
     fn wait(&self, wanted: impl Fn(State) -> bool) -> Result<(), ()> {
         let end = Instant::now() + Duration::from_secs(20);
         while Instant::now() < end {
@@ -133,11 +161,14 @@ impl PhoneBox {
         fs::read_to_string(self.data.join("running-port")).ok()?.trim().parse().ok()
     }
 
+    fn saved(&self) -> Value {
+        let settings = fs::read(self.data.join("config.json")).unwrap_or_default();
+        serde_json::from_slice(&settings).unwrap_or_default()
+    }
+
     /// The port it will have when it starts. Without one in its settings it is the same as ours.
     fn saved_port(&self) -> u16 {
-        let settings = fs::read(self.data.join("config.json")).unwrap_or_default();
-        let settings: Value = serde_json::from_slice(&settings).unwrap_or_default();
-        settings["port"].as_u64().and_then(|port| port.try_into().ok()).unwrap_or(WEB_PORT)
+        self.saved()["port"].as_u64().and_then(|port| port.try_into().ok()).unwrap_or(WEB_PORT)
     }
 }
 
@@ -145,6 +176,32 @@ fn run(command: &mut Command) -> Result<(), String> {
     let output = command.stdin(Stdio::null()).creation_flags(NO_WINDOW).output().map_err(|error| error.to_string())?;
     let problem = String::from_utf8_lossy(&output.stderr).trim().to_string();
     if output.status.success() { Ok(()) } else { Err(format!("PhoneBox reported a problem: {problem}")) }
+}
+
+/// Asks for its settings or sends new ones. Returns the code, the head and the body of the answer.
+fn ask(port: u16, how: &str, more: &str, body: &str) -> std::io::Result<(u16, String, String)> {
+    let mut stream = TcpStream::connect_timeout(&SocketAddr::from((Ipv4Addr::LOCALHOST, port)), PATIENCE)?;
+    stream.set_read_timeout(Some(Duration::from_secs(5)))?; // saving takes longer than answering
+    // In version 1.0 the answer comes in one piece.
+    let question = format!(
+        "{how} /api/settings HTTP/1.0\r\nHost: 127.0.0.1:{port}\r\nContent-Type: application/json\r\n\
+         Content-Length: {}\r\n{more}\r\n{body}",
+        body.len()
+    );
+    stream.write_all(question.as_bytes())?;
+    let mut answer = Vec::new();
+    stream.take(4 << 20).read_to_end(&mut answer)?;
+    let answer = String::from_utf8_lossy(&answer);
+    let (head, body) = answer.split_once("\r\n\r\n").unwrap_or((&answer, ""));
+    let code = head.split(' ').nth(1).and_then(|code| code.parse().ok()).unwrap_or(0);
+    Ok((code, head.into(), body.into()))
+}
+
+fn header<'a>(head: &'a str, name: &str) -> Option<&'a str> {
+    head.lines()
+        .filter_map(|line| line.split_once(':'))
+        .find(|(each, _)| each.eq_ignore_ascii_case(name))
+        .map(|(_, value)| value.trim())
 }
 
 /// Whether PhoneBox is what listens there. Its port is only noted, and another program can have it now.

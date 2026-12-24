@@ -171,6 +171,15 @@
       <button id="set-up-panel" type="button">Choose what it shows</button>
     </fieldset>
 
+    <fieldset data-tab="panel" id="panel-clock">
+      <legend>Clock</legend>
+      <div class="segments" role="radiogroup" aria-label="Clock">
+        <label><input type="radio" name="hours" value="24">24-hour</label>
+        <label><input type="radio" name="hours" value="12">12-hour</label>
+      </div>
+      <p id="clock-problem" class="hint" role="status"></p>
+    </fieldset>
+
     <fieldset data-tab="panel">
       <legend>Size</legend>
       <div id="panel-zoom" class="segments" role="radiogroup" aria-label="Size">

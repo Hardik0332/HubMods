@@ -55,6 +55,11 @@
   $('now-button').click(); await check('panel on', (s) => [s.mode, s.show], ['panel', true]);
   for (const z of [100, 150, 175, 125]) { document.querySelector(`[name=zoom][value="${z}"]`).click(); await check(`zoom ${z}`, (s) => s.panel.zoom, z); }
   $('set-up-panel').click();
+  if ($('panel-clock').getClientRects().length) { // only while PhoneBox runs. It is not really changed here
+    const hours = () => document.querySelector('[name=hours]:checked')?.value; const real = hours();
+    is('hours', ['12', '24'].includes(real), true);
+    document.querySelector(`[name=hours][value="${real === '12' ? 24 : 12}"]`).click(); await wait(1500); is('hours as before', hours(), real);
+  }
   $('now-button').click(); await check('panel off', (s) => [s.mode, s.show], ['panel', false]);
   // ---- settings
   $('tab-settings').click(); await wait(200);

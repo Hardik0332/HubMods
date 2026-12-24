@@ -55,7 +55,12 @@ impl Api {
             "monitors" => return blocking(monitors).await,
             "panel" => {
                 let phonebox = self.engine.phonebox.clone();
-                return blocking(move || phonebox.state().name().into()).await;
+                let look = move || json!({"state": phonebox.state().name(), "counts_to_12": phonebox.counts_to_12()});
+                return blocking(look).await;
+            }
+            "count_to_12" => {
+                let (phonebox, wanted) = (self.engine.phonebox.clone(), yes(0));
+                return blocking(move || phonebox.count_to_12(wanted).err().unwrap_or_default().into()).await;
             }
             "start_phonebox" => {
                 let phonebox = self.engine.phonebox.clone();

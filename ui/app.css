@@ -177,7 +177,7 @@ details[open] > :not(summary) { margin-top: 10px; }
 .choices button { grid-template-columns: 1fr; }
 #monitors label:has(:checked), .choices button[aria-checked="true"] { border-color: var(--accent); background: #ffb45414; }
 
-.segments { display: grid; grid-template-columns: repeat(4, 1fr); width: 100%; border: 1px solid var(--line); border-radius: 8px; overflow: hidden; }
+.segments { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; width: 100%; border: 1px solid var(--line); border-radius: 8px; overflow: hidden; }
 .segments label { position: relative; padding: 7px 0; text-align: center; cursor: pointer; background: var(--ground); }
 .segments label + label { border-left: 1px solid var(--line); }
 .segments input { position: absolute; opacity: 0; pointer-events: none; }

@@ -20,10 +20,11 @@ use serde_json::{Value, json};
 
 const PAGE: u16 = 8775;
 /// What is asked for these is only printed, and answered like this.
-const ONLY_PRINTED: [&str; 12] = [
+const ONLY_PRINTED: [&str; 13] = [
     "add_app_keys",
     "add_screen",
     "arrange_screens",
+    "count_to_12",
     "get_phonebox",
     "get_stream_deck",
     "install_wsl",
