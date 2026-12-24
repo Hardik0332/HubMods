@@ -337,3 +337,5 @@ What was wrong, found with the pictures of real pages (`examples/scroll.rs`, wit
 Of two pictures under way, the second now follows after 0.75 of a trip instead of 0.5. On a page full of photos, 5 to 95 % of the gaps were 12 to 27 ms with it, 5 to 33 with 0.5, and 16 to 31 with only one under way.
 
 The log says "while scrolling" how many pictures there were, how evenly, how large, and where the time went.
+
+The user tried 0.7.11 the same day: "Yes, smooth". The only report from that has 23 pictures a second, 47 ms there and back and 29 ms to unpack 23 KB. That is no better than before in numbers, and slower than in the test (20 KB in 6 to 8 ms). It was in the first 20 seconds after the page was loaded, just after the wallpaper had been playing as a video, so the Hub may still have been busy. That is a guess from one report: look at later ones before relying on the numbers of the test.
