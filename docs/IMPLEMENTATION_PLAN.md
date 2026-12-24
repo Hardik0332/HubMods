@@ -473,7 +473,9 @@ Also seen on 2026-12-24 with the installed program: HubMods started PhoneBox its
 
 A trap for the next one who measures: touches made by the debugging port of a browser need the page to answer, so they stop while it is busy. Real ones do not. Scrolling with `Input.synthesizeScrollGesture` and a mouse shows what really happens.
 
-**TEST:** how smooth it is on the real Hub. After swiping for a while, the log says "swiped here: … pictures a second".
+**On the real Hub, 2026-12-25:** it took over after 13.2 s. At rest it draws 58 pictures a second, with 24.5 MB and 18.5 KB kept. While swiped, its page drew only **17 and 23 pictures a second**, one after 31 ms, 5 of 100 later than 108 to 230 ms and the latest after 0.4 s. That is no better than with pictures. These are the pictures of the page. The browser can move the strip in between by itself, which this does not count, so what the user sees decides.
+
+A stand-in without a graphics card, tied to one core of the PC, comes close to that: 9 to 21 a second. There, scripts are only 10 % of the work and the rest is painting. Taking away the glow, all effects, round corners, charts, inner lists, icons or pictures, or giving each page a layer of its own, helped little or not at all (at most 27 a second for all together). Empty pages reach 70 to 94. Not yet known: why their content is so costly while it moves.
 
 **TEST:** what the panel shows while the monitors of the PC are off.
 
