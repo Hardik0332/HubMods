@@ -262,7 +262,7 @@ function receive(message) {
     case 'screen': screen_.setSize(message); break;
     case 'video': screen_.setVideo(message); break;
     case 'clock': showClock(message.text); break;
-    case 'at': panel_.follow(message.x); break;
+    case 'at': panel_.follow(message.x, message.night); break;
     case 'status': statusLine.textContent = message.app ? '' : 'Waiting for the Stream Deck app'; break;
   }
 }

@@ -720,17 +720,21 @@ async fn the_preview_does_as_the_screens_do() {
     hub.send(json!({"t": "panel", "k": "draws"})).await;
     assert_eq!(preview.read().await.0["mode"]["panel"]["at"], 0.0);
     assert_eq!(ask().await, 200);
-    hub.send(json!({"t": "at", "x": 1.5})).await;
+    hub.send(json!({"t": "at", "x": 1.5, "night": false})).await;
     preview.send(json!({"t": "at", "x": 7})).await; // only follows
-    assert_eq!(preview.read().await.0["at"], json!({"t": "at", "x": 1.5}));
+    assert_eq!(preview.read().await.0["at"], json!({"t": "at", "x": 1.5, "night": false}));
     let mut another = setup.socket("/ws?view", &[]).await.unwrap();
-    assert_eq!(another.read().await.0["mode"]["panel"]["at"], 1.5);
+    let offer = another.read().await.0["mode"]["panel"].clone();
+    assert_eq!((&offer["at"], &offer["night"]), (&json!(1.5), &json!(false)));
     // It cannot, so both get pictures.
     hub.send(json!({"t": "panel", "k": "stops"})).await;
     assert_eq!(preview.read().await.0["mode"].get("panel"), None);
     assert_eq!(ask().await, 403);
     hub.send(json!({"t": "panel", "k": "opens"})).await;
     assert_eq!(preview.read().await.0["mode"]["panel"]["at"], 1.5);
+    // Without a screen, the preview decides by itself whether it is night.
+    drop(hub);
+    assert_eq!(preview.read().await.0["mode"]["panel"]["night"], Value::Null);
 }
 
 #[tokio::test]

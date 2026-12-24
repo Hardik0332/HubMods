@@ -20,6 +20,7 @@ const panel_ = (() => {
   let timer = 0;
   let pause = 60; // seconds until it is tried again after it went wrong
   let at = 0; // the page of the panel that a screen is on, for the preview
+  let night = null; // whether it shows the night screen of PhoneBox, if that is known
 
   const tell = (word) => send({ t: 'panel', k: word });
   const showKey = (key) => { document.cookie = `panel=${key}; Path=/; SameSite=Strict`; };
@@ -46,7 +47,7 @@ const panel_ = (() => {
       tell('stops');
     }
     if (!given) return close();
-    if (viewOnly) at = given.at;
+    if (viewOnly) [at, night] = [given.at, given.night];
     if (frame) {
       tell(ready ? 'draws' : 'opens');
       place();
@@ -91,7 +92,10 @@ const panel_ = (() => {
     style.textContent = LAYERS;
     page.document.head.append(style);
     page.addEventListener('contextmenu', (event) => event.preventDefault());
-    if (!viewOnly) watchSwipes(page);
+    if (!viewOnly) {
+      watchSwipes(page);
+      new MutationObserver(tellPlace).observe(page.document.body, { attributeFilter: ['class'] });
+    }
     if (ready) return place();
     const start = () => {
       if (ready || !frame || frame.contentWindow !== page) return;
@@ -159,9 +163,18 @@ const panel_ = (() => {
   // The pages of the panel are side by side, and swiping scrolls to the next one.
   const strip = () => frame.contentWindow.document.getElementById('pager');
 
-  // The preview shows the page that the screen is on. By itself it would go back to the first one.
-  function follow(place = at) {
-    at = place;
+  const sleeps = () => frame.contentWindow.document.body.classList.contains('night');
+
+  // The preview shows the page that the screen is on. By itself it would go back to the first one,
+  // and stay on the night screen, because nobody touches it.
+  function follow(place = at, dark = night) {
+    [at, night] = [place, dark];
+    if (ready && night !== null) {
+      const page = frame.contentWindow;
+      // Counts as a touch and turns no page. The way PhoneBox' own app tells of a key.
+      if (!night && page.onAndroidKey) page.onAndroidKey('');
+      page.document.body.classList.toggle('night', night);
+    }
     const pages = ready && strip();
     if (!pages || Math.abs(pages.scrollLeft - at * pages.clientWidth) < 2) return;
     pages.style.scrollSnapType = 'none'; // or it could not stop in between
@@ -171,7 +184,8 @@ const panel_ = (() => {
   function tellPlace() {
     const pages = frame && ready && strip();
     const now = pages ? Math.round(pages.scrollLeft / pages.clientWidth * 1000) / 1000 : at;
-    if (now !== at) send({ t: 'at', x: at = now });
+    const dark = pages ? sleeps() : night;
+    if (now !== at || dark !== night) send({ t: 'at', x: at = now, night: night = dark });
   }
 
   // Also tells the log how smoothly it is swiped: the time between two pictures while something moves.
@@ -204,7 +218,7 @@ const panel_ = (() => {
   // A page that ends without this has crashed, and the PC counts that.
   window.addEventListener('pagehide', () => { if (frame) tell('leaves'); });
 
-  if (viewOnly) setInterval(follow, 1000);
+  if (viewOnly) setInterval(() => follow(), 1000);
 
   return { set, follow, loads: () => Boolean(frame) && !ready, page: () => (ready ? frame.contentWindow : null) };
 })();

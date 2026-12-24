@@ -177,6 +177,8 @@ struct State {
     trouble: BTreeMap<String, (u32, Instant)>,
     /// Where a screen is among the pages of the panel, for the preview.
     at: f64,
+    /// Whether it shows the night screen there, if a screen said so.
+    night: Option<bool>,
     /// What was asked of PhoneBox and refused. The log hears of each only once.
     refused: BTreeSet<String>,
     images: BTreeMap<u8, Bytes>,
@@ -223,6 +225,7 @@ impl HubPage {
             direct: None,
             trouble: BTreeMap::new(),
             at: 0.0,
+            night: None,
             refused: BTreeSet::new(),
             images: BTreeMap::new(),
             strip: Vec::new(),
@@ -531,7 +534,7 @@ impl State {
         let mut message = json!({"t": "mode", "mode": self.mode.name(), "ways": ways});
         if let Some(direct) = self.direct(page) {
             // With the time, because the clock on the panel is then the one of the screen.
-            message["panel"] = json!({"key": page.key, "zoom": direct.zoom, "minute": minute_of_day(), "at": self.at});
+            message["panel"] = json!({"key": page.key, "zoom": direct.zoom, "minute": minute_of_day(), "at": self.at, "night": self.night});
         }
         text(&message)
     }
@@ -667,8 +670,8 @@ impl State {
             "at" => {
                 let place = message["x"].as_f64().filter(|place| (0.0..1000.0).contains(place));
                 if let Some(place) = place.filter(|_| self.pages[at].ready && !self.pages[at].preview) {
-                    self.at = place;
-                    let message = text(&json!({"t": "at", "x": place}));
+                    (self.at, self.night) = (place, message["night"].as_bool());
+                    let message = text(&json!({"t": "at", "x": place, "night": self.night}));
                     self.pages.iter().filter(|page| page.preview).for_each(|page| _ = page.out.send(message.clone()));
                 }
             }
@@ -1073,6 +1076,7 @@ impl HubPage {
             state.ended(&page.remote, since.elapsed());
         }
         if !page.preview {
+            state.night = state.night.filter(|_| state.pages.iter().any(|each| each.ready && !each.preview));
             state.tell_previews();
         }
         for key in page.held {
