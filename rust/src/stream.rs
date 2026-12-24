@@ -35,9 +35,14 @@ use crate::settings::DisplayChoice;
 use crate::touch::{FINGERS, Kind, Touch};
 
 const UNDER_WAY: usize = 2;
+/// The second one follows after this part of the time that one takes there and back. Sooner, and a
+/// display finishes both nearly together, with a long wait after them: scrolling then stutters.
+const PART_OF_TRIP: f32 = 0.75;
 const SHARP: u8 = FULL_COLOUR;
 /// A change of this share of the screen is small enough to be sent sharp at once.
 const SMALL: f32 = 0.12;
+/// The same while something is scrolled. The display gets many of these, one after another.
+const SMALL_SCROLL: f32 = 0.05;
 /// So much of the screen turns sharp with one picture: when nothing else is to be sent, and
 /// along with something else. More would hold up what comes next.
 const SHARPEN: f32 = 0.3;
@@ -253,15 +258,37 @@ impl Extra for NoExtra {
 // ---- the stream
 
 /// A page that shows the screen.
+/// A picture that is under way.
+struct Sent {
+    at: Instant,
+    /// More than a small change.
+    large: bool,
+    /// Of something that is scrolled.
+    scrolls: bool,
+    bytes: usize,
+    /// How many new pictures of the screen came since the one before.
+    news: u64,
+}
+
+/// How a picture of something scrolled got to the display, in milliseconds.
+struct Scrolled {
+    /// Since the one before was drawn.
+    gap: f64,
+    trip: f64,
+    here: f64,
+    unpack: f64,
+    bytes: usize,
+    news: u64,
+}
+
 struct Viewer {
     number: u64,
     out: UnboundedSender<Message>,
     preview: bool,
     /// Its size in pixels.
     room: Size,
-    /// When each picture was sent that is still under way, whether it was a large one, and whether
-    /// something was scrolled.
-    under_way: VecDeque<(Instant, bool, bool)>,
+    /// The pictures that are still under way.
+    under_way: VecDeque<Sent>,
     last_sent: Option<Instant>,
     /// How long one takes there and back, on average.
     trip: Duration,
@@ -270,9 +297,9 @@ struct Viewer {
     next_at: Option<Instant>,
     /// Since when, then pictures, bytes, all trips and pictures with a move since the last report.
     report: (Instant, u32, usize, Duration, u32),
-    /// When the last picture of something scrolled was drawn, how many followed another at once,
-    /// and how long that took in all.
-    scrolled: (Option<Instant>, u32, Duration),
+    /// When the last picture of something scrolled was drawn, and all since the last report that
+    /// followed another one at once.
+    scrolled: (Option<Instant>, Vec<Scrolled>),
     /// What the page said about video.
     news: News,
     /// Its own number for a finger, and the one Windows knows.
@@ -398,7 +425,7 @@ impl ScreenStream {
                 quality: Moving::of(state.choice.quality).best,
                 next_at: None,
                 report: (Instant::now(), 0, 0, Duration::ZERO, 0),
-                scrolled: (None, 0, Duration::ZERO),
+                scrolled: (None, vec![]),
                 news: News::default(),
                 fingers: BTreeMap::new(),
             });
@@ -417,11 +444,12 @@ impl ScreenStream {
         });
     }
 
-    pub fn drawn(&self, viewer: u64) {
+    /// `here` is how many milliseconds the picture was in the page, and how many it took to unpack.
+    pub fn drawn(&self, viewer: u64, here: [f64; 2]) {
         self.tell(|state| {
             let moving = Moving::of(state.choice.quality);
             if let Some(viewer) = state.viewer(viewer) {
-                viewer.arrived(Instant::now(), moving);
+                viewer.arrived(Instant::now(), moving, here);
             }
         });
     }
@@ -461,33 +489,57 @@ fn about(size: Size) -> Message {
     Message::text(json!({"t": "screen", "w": size.0, "h": size.1}).to_string())
 }
 
+/// Where the time went while something was scrolled, for the log.
+fn tell(scrolled: &[Scrolled]) -> String {
+    let at = |part: f64, of: fn(&Scrolled) -> f64| {
+        let mut all: Vec<f64> = scrolled.iter().map(of).collect();
+        all.sort_by(f64::total_cmp);
+        all[((all.len() - 1) as f64 * part) as usize]
+    };
+    let seconds = scrolled.iter().map(|each| each.gap).sum::<f64>() / 1000.0;
+    let news = scrolled.iter().map(|each| each.news).sum::<u64>() as f64;
+    format!(
+        "{:.0} pictures a second of {:.0} on the screen, one after {:.0} ms (most {:.0} to {:.0}), {:.0} ms there and \
+         back, {:.0} of them in the page, {:.0} to unpack, {:.0} KB each",
+        scrolled.len() as f64 / seconds,
+        news / seconds,
+        at(0.5, |each| each.gap),
+        at(0.05, |each| each.gap),
+        at(0.95, |each| each.gap),
+        at(0.5, |each| each.trip),
+        at(0.5, |each| each.here),
+        at(0.5, |each| each.unpack),
+        at(0.5, |each| each.bytes as f64 / 1024.0),
+    )
+}
+
 impl Viewer {
     /// A picture has been drawn.
-    fn arrived(&mut self, now: Instant, moving: Moving) {
-        let Some((sent, large, scrolls)) = self.under_way.pop_front() else { return };
-        let trip = now - sent;
+    fn arrived(&mut self, now: Instant, moving: Moving, [here, unpack]: [f64; 2]) {
+        let Some(sent) = self.under_way.pop_front() else { return };
+        let trip = now - sent.at;
         self.trip = if self.trip.is_zero() { trip } else { (self.trip * 3 + trip) / 4 };
-        if large && trip > moving.slow {
+        if sent.large && trip > moving.slow {
             self.quality *= 0.95;
-        } else if large && trip < moving.slow * 2 / 3 {
+        } else if sent.large && trip < moving.slow * 2 / 3 {
             self.quality += 1.0;
         }
         self.quality = self.quality.clamp(moving.least, moving.best); // the choice may be new
-        if let Some(took) = self.scrolled.0.map(|last| now - last).filter(|took| scrolls && *took < STILL_SCROLLS) {
-            self.scrolled.1 += 1;
-            self.scrolled.2 += took;
+        if let Some(gap) = self.scrolled.0.map(|last| now - last).filter(|gap| sent.scrolls && *gap < STILL_SCROLLS) {
+            let ms = |time: Duration| time.as_secs_f64() * 1000.0;
+            let (gap, trip) = (ms(gap), ms(trip));
+            self.scrolled.1.push(Scrolled { gap, trip, here, unpack, bytes: sent.bytes, news: sent.news });
         }
-        self.scrolled.0 = scrolls.then_some(now);
+        self.scrolled.0 = sent.scrolls.then_some(now);
         self.report.1 += 1;
         self.report.3 += trip;
         let (since, pictures, bytes, trips, moves) = self.report;
         let took = now - since;
         if took >= REPORT {
-            let (_, scrolled, scrolling) = self.scrolled;
-            if !self.preview && scrolled > 10 {
-                info!("{:.0} pictures a second while scrolling", scrolled as f32 / scrolling.as_secs_f32());
+            let scrolled = std::mem::take(&mut self.scrolled.1);
+            if !self.preview && scrolled.len() > 10 {
+                info!("while scrolling: {}", tell(&scrolled));
             }
-            (self.scrolled.1, self.scrolled.2) = (0, Duration::ZERO);
             if !self.preview && pictures > 20 {
                 info!(
                     "{:.0} pictures a second, {} ms there and back, {} KB each, {} % with a move, large ones in quality {:.0}",
@@ -502,10 +554,10 @@ impl Viewer {
         }
     }
 
-    /// Whether it can take another picture. The second one follows half a trip after the first,
-    /// so that it does not wait there and grow old.
+    /// Whether it can take another picture. The second one follows a little before the first is
+    /// done, so that it does not wait there and grow old.
     fn is_ready(&self, now: Instant) -> bool {
-        let gap = if self.under_way.is_empty() { CLOSEST } else { CLOSEST.max(self.trip / 2) };
+        let gap = if self.under_way.is_empty() { CLOSEST } else { CLOSEST.max(self.trip.mul_f32(PART_OF_TRIP)) };
         self.under_way.len() < UNDER_WAY && self.last_sent.is_none_or(|sent| now >= sent + gap)
     }
 }
@@ -625,7 +677,7 @@ impl Seen {
         now: Instant,
         rests: impl Fn(usize) -> bool,
     ) -> Frame {
-        let (size, mut moves) = (source.size, Vec::new());
+        let (size, mut moves, mut moved) = (source.size, Vec::new(), None);
         let hidden = self.film.as_ref().filter(|_| plays).map(|film| film.area);
         let covered = hidden.map(|area| Region::of(size, area));
         let mut changed = if self.pixels.is_empty() {
@@ -641,10 +693,10 @@ impl Seen {
         }
         if changed.share() > SMALL / 2.0
             && !self.pixels.is_empty()
-            && let Some((ways, left)) = self.find_moves(source, &changed, hidden)
+            && let Some((ways, left, after)) = self.find_moves(source, &changed, hidden)
         {
             ways.iter().for_each(|way| self.rough.follow(way));
-            (moves, changed) = (ways, left);
+            (moves, changed, moved) = (ways, left, Some(after));
         }
         if self.version != source.version {
             // Of what is filmed, any change counts. Of the rest, only what did not just move.
@@ -654,24 +706,34 @@ impl Seen {
                 _ => changed.has(tile),
             });
         }
-        if let Some(area) = self.uncovered.take() {
-            changed.add(&Region::of(size, area));
+        // Where a video was, all is sent.
+        let uncovered = self.uncovered.take().map(|area| Region::of(size, area));
+        uncovered.iter().for_each(|area| changed.remove(area));
+        // Tiles are only for finding changes. Of a page that is scrolled slowly, a few rows are new.
+        let before = moved.as_ref().unwrap_or(&self.pixels);
+        let mut areas = changed.areas();
+        if !before.is_empty() {
+            areas = areas.into_iter().filter_map(|area| area.trimmed(before, &source.pixels, size.0)).collect();
         }
-        let large = changed.share() > SMALL;
+        if let Some(area) = uncovered {
+            areas.extend(area.areas());
+            changed.add(&area);
+        }
+        let share = areas.iter().map(|area| area.pixels()).sum::<u32>() as f32 / (size.0 * size.1).max(1) as f32;
+        let just_moved = self.moved.back().is_some_and(|(at, _)| now - *at < STILL_SCROLLS);
+        let large = share > if moves.is_empty() { SMALL } else { SMALL_SCROLL };
+        let scrolls = !moves.is_empty() || large && just_moved;
         if large {
             self.rough.add(&changed);
-        } else {
-            self.rough.remove(&changed);
         }
-        let just_moved = self.moved.back().is_some_and(|(at, _)| now - *at < STILL_SCROLLS);
-        let scrolls = !moves.is_empty() || large && just_moved;
         let quality = match large {
             true if scrolls => quality.min(SCROLLED),
             true => quality,
             false => SHARP,
         };
         let along = if changed.is_empty() { SHARPEN } else { SHARPEN_ALONG };
-        let sharp = self.rough.take(along, rests);
+        // What is scrolled does not rest, and what is empty needs nothing.
+        let sharp = if scrolls { Region::none(size) } else { self.rough.take(along, rests) };
         if self.version != source.version {
             // Under the video the page still has what was there before.
             let kept = hidden.filter(|_| !self.pixels.is_empty()).map(|area| (area, part_of(&self.pixels, size, area)));
@@ -682,8 +744,8 @@ impl Seen {
             }
             self.version = source.version;
         }
-        let parts = |region: Region, quality| region.areas().into_iter().map(move |area| (area, quality));
-        Frame { moves, parts: parts(changed, quality).chain(parts(sharp, SHARP)).collect(), large, scrolls }
+        let parts = |areas: Vec<Area>, quality| areas.into_iter().map(move |area| (area, quality));
+        Frame { moves, parts: parts(areas, quality).chain(parts(sharp.areas(), SHARP)).collect(), large, scrolls }
     }
 
     fn stop(&mut self, size: Size) {
@@ -734,7 +796,12 @@ impl Seen {
 
     /// Parts that only moved, and what is still different after that, if it saves enough.
     /// Nothing goes in or out of `hidden`, which the page does not keep up to date.
-    fn find_moves(&self, source: &Source, changed: &Region, hidden: Option<Area>) -> Option<(Vec<Move>, Region)> {
+    fn find_moves(
+        &self,
+        source: &Source,
+        changed: &Region,
+        hidden: Option<Area>,
+    ) -> Option<(Vec<Move>, Region, Vec<u8>)> {
         let (old, new, size) = (&self.pixels, &source.pixels, source.size);
         let try_it = |ways: Vec<Move>| {
             let hides = |area: Area| hidden.is_some_and(|hidden| area.within(hidden).is_some());
@@ -745,7 +812,7 @@ impl Seen {
             ways.iter().for_each(|way| way.apply(&mut moved, size));
             let mut left = Region::difference(&moved, new, size);
             hidden.iter().for_each(|hidden| left.remove(&Region::of(size, *hidden)));
-            (left.share() < changed.share() * WORTH_MOVING).then_some((ways, left))
+            (left.share() < changed.share() * WORTH_MOVING).then_some((ways, left, moved))
         };
         let places: Vec<[i32; 4]> = source.places.iter().map(|(_, place)| *place).collect();
         let dragged = (places.len() > 1).then(|| moves::dragged(old, new, size, &places)).flatten();
@@ -1078,6 +1145,7 @@ impl<W: Windows, E: Extra> Worker<W, E> {
                 continue;
             }
             let plays = page.news.plays && seen.film.is_some();
+            let news = source.version - seen.version;
             let frame = seen
                 .next(source, page.quality, plays, now, |tile| !page.slow && source.rests(tile, now, self.pace.rest));
             seen.at = now;
@@ -1090,7 +1158,8 @@ impl<W: Windows, E: Extra> Worker<W, E> {
             if !frame.moves.is_empty() || !frame.parts.is_empty() {
                 let message = pack(&source.pixels, source.size, &frame.moves, &frame.parts);
                 if let Some(viewer) = self.stream.state().viewer(page.number) {
-                    viewer.under_way.push_back((now, frame.large, frame.scrolls));
+                    let Frame { large, scrolls, .. } = frame;
+                    viewer.under_way.push_back(Sent { at: now, large, scrolls, bytes: message.len(), news });
                     viewer.last_sent = Some(now);
                     viewer.next_at = page.slow.then(|| now + self.pace.preview);
                     viewer.report.2 += message.len();
@@ -1161,7 +1230,7 @@ mod tests {
             quality: moving.best,
             next_at: None,
             report: (now, 0, 0, Duration::ZERO, 0),
-            scrolled: (None, 0, Duration::ZERO),
+            scrolled: (None, vec![]),
             news: News::default(),
             fingers: BTreeMap::new(),
         }
@@ -1171,8 +1240,9 @@ mod tests {
     fn after(viewer: &mut Viewer, choice: u8, trip: u64) -> f32 {
         let start = Instant::now();
         for _ in 0..60 {
-            viewer.under_way.push_back((start, true, false));
-            viewer.arrived(start + Duration::from_millis(trip), Moving::of(choice));
+            let (large, scrolls) = (true, false);
+            viewer.under_way.push_back(Sent { at: start, large, scrolls, bytes: 0, news: 1 });
+            viewer.arrived(start + Duration::from_millis(trip), Moving::of(choice), [0.0; 2]);
         }
         viewer.quality
     }

@@ -10,6 +10,7 @@ use crate::picture::Area;
 
 /// Columns are looked at in strips of this width, because a page rarely scrolls all across.
 const STRIP: u32 = 64;
+const NARROWEST: u32 = 8;
 /// So many rows have to agree on the way they moved.
 const VOTES: usize = 12;
 /// So many rows in between may be different, such as a line that is marked.
@@ -113,26 +114,28 @@ fn sign(row: &[u8]) -> Option<u64> {
 /// How a page was scrolled up or down within `changed`, if it was. Several boxes, which leave out
 /// what stands still in it, such as a fixed header. They have to be moved in this order.
 pub fn scrolled(before: &[u8], now: &[u8], size: Size, changed: Area) -> Vec<Move> {
-    let signs = |pixels: &[u8], left: u32| -> Vec<Option<u64>> {
-        let row = |row: u32| ((row * size.0 + left) * 4) as usize;
-        (changed.top..changed.bottom).map(|at| sign(&pixels[row(at)..][..STRIP as usize * 4])).collect()
+    let signs = |pixels: &[u8], left: u32, right: u32| -> Vec<Option<u64>> {
+        let row = |row: u32| ((row * size.0 + left) * 4) as usize..((row * size.0 + right) * 4) as usize;
+        (changed.top..changed.bottom).map(|at| sign(&pixels[row(at)])).collect()
     };
-    let strips: Vec<_> = (changed.left.div_ceil(STRIP) * STRIP..changed.right)
+    // The first and the last strip may be narrower.
+    let strips: Vec<_> = (changed.left / STRIP * STRIP..changed.right)
         .step_by(STRIP as usize)
-        .filter(|left| left + STRIP <= changed.right)
-        .map(|left| (left, signs(before, left), signs(now, left)))
+        .map(|left| (left.max(changed.left), (left + STRIP).min(changed.right)))
+        .filter(|(left, right)| right - left >= NARROWEST)
+        .map(|(left, right)| (left, right, signs(before, left, right), signs(now, left, right)))
         .collect();
     // Each strip says how far it moved, if it can tell.
     let mut votes: HashMap<i32, usize> = HashMap::new();
-    for way in strips.iter().filter_map(|(_, before, now)| way(before, now)) {
+    for way in strips.iter().filter_map(|(_, _, before, now)| way(before, now)) {
         *votes.entry(way).or_default() += 1;
     }
     let Some((&down, _)) = votes.iter().max_by_key(|(way, count)| (**count, -way.abs())) else { return vec![] };
 
     let mut boxes: Vec<[i32; 4]> = Vec::new();
-    for (left, before, now) in &strips {
+    for (left, right, before, now) in &strips {
         for (top, bottom) in moved_rows(before, now, down) {
-            let (left, right) = (*left as i32, (left + STRIP) as i32);
+            let (left, right) = (*left as i32, *right as i32);
             let (top, bottom) = (changed.top as i32 + top, changed.top as i32 + bottom);
             match boxes.iter_mut().find(|each| each[2] == left && (each[1], each[3]) == (top, bottom)) {
                 Some(beside) => beside[2] = right,
@@ -152,26 +155,37 @@ pub fn scrolled(before: &[u8], now: &[u8], size: Size, changed: Area) -> Vec<Mov
 
 /// The rows of a strip that hold what was `down` rows further up before.
 fn moved_rows(before: &[Option<u64>], now: &[Option<u64>], down: i32) -> Vec<(i32, i32)> {
-    let mut found: Vec<(i32, i32)> = Vec::new();
+    let old = |row: usize| row.checked_add_signed(-down as isize).and_then(|old| before.get(old));
+    // Empty rows tell nothing, but they belong to what is around them.
+    let empty = |row: usize| now[row].is_none() && old(row) == Some(&None);
+    let mut found: Vec<(usize, usize)> = Vec::new();
     let mut open: Option<(usize, usize)> = None; // the first and the last row that fit
+    let mut wrong = 0; // rows since then that do not
     for row in 0..now.len() {
-        let old = row.checked_add_signed(-down as isize).and_then(|old| before.get(old));
-        let fits = now[row].is_some() && old == Some(&now[row]);
+        let fits = now[row].is_some() && old(row) == Some(&now[row]);
         // Something that is where it was before does not belong to the page.
         let stands = !fits && now[row].is_some() && now[row] == before[row];
-        open = match open {
-            _ if fits && open.is_none() => Some((row, row)),
-            Some((first, _)) if fits => Some((first, row)),
-            Some((first, last)) if stands || row - last > GAP => {
-                found.push((first as i32, last as i32 + 1));
-                None
+        if fits {
+            open = Some((open.map_or(row, |(first, _)| first), row));
+            wrong = 0;
+        } else if !empty(row) {
+            wrong += 1;
+            if stands || wrong > GAP {
+                found.extend(open.take());
             }
-            other => other,
-        };
+        }
     }
-    found.extend(open.map(|(first, last)| (first as i32, last as i32 + 1)));
-    found.retain(|(first, end)| end - first >= VOTES as i32);
-    found
+    found.extend(open);
+    let mut done: Vec<(i32, i32)> = Vec::new();
+    for (first, last) in found {
+        let above = done.last().map_or(0, |(_, end)| *end as usize);
+        let first = (above..first).rev().take_while(|row| empty(*row)).last().unwrap_or(first);
+        let last = (last + 1..now.len()).take_while(|row| empty(*row)).last().unwrap_or(last);
+        if last + 1 - first >= VOTES {
+            done.push((first as i32, last as i32 + 1));
+        }
+    }
+    done
 }
 
 /// How far most rows moved down, from their signs.
@@ -333,5 +347,32 @@ mod tests {
         }
         assert_eq!(Move::inside([0, 0, 10, 10], 0, 0, SIZE), None);
         assert_eq!(Move::inside([0, 0, 10, 10], -20, 0, SIZE), None);
+    }
+
+    #[test]
+    fn a_text_with_margins_and_short_lines_is_one_box() {
+        // Lines of different lengths, with empty rows between them, that begin 40 pixels from the left.
+        let page = page();
+        let paint = |from: u32| {
+            let mut pixels = vec![250; (SIZE.0 * SIZE.1 * 4) as usize];
+            for y in 0..SIZE.1 {
+                let (line, row) = ((y + from) / 27, (y + from) % 27);
+                let end = 300 + u32::from(page[line as usize]);
+                for x in (40..end).filter(|_| (5..18).contains(&row)) {
+                    if page[(((y + from) * 700 + x) % page.len() as u32) as usize] > 128 {
+                        pixels[((y * SIZE.0 + x) * 4) as usize..][..4].fill(30);
+                    }
+                }
+            }
+            pixels
+        };
+        let (before, now) = (paint(500), paint(520));
+        let ways = scrolled(&before, &now, SIZE, bounds(&before, &now));
+        assert_eq!(ways.iter().map(|way| way.down).collect::<Vec<_>>(), [-20]);
+        let mut moved = before.clone();
+        ways[0].apply(&mut moved, SIZE);
+        // Only the rows that came in are left.
+        let left = Area::whole(SIZE).trimmed(&moved, &now, SIZE.0).unwrap();
+        assert!(left.top >= SIZE.1 - 20, "{left:?}");
     }
 }

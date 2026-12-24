@@ -312,4 +312,28 @@ So a gap of one tile between a video that fills half the screen or more and the 
 | the same with two canvases | 37 |
 | sliding the whole canvas with CSS | 36 |
 
-So cutting new lines into four pieces does not help this display, and `desynchronized` looks best for scrolling. 0.7.9 and later measure again, without a video.
+So cutting new lines into four pieces does not help this display. **Without a video (0.7.10) all of these ways reach 60 a second,** 128 lines unpack in 5.3 ms and a whole picture in 14.1. So `desynchronized` is no gain by itself, and the display was not the limit. The measurement is out again since 0.7.11.
+
+### Smooth scrolling, since 0.7.11
+
+Measured on the real Nest Hub on 2026-12-24, with the user's permission: a window on the extra monitor scrolled a page of text by itself, at 500 to 4,000 pixels a second.
+
+| | 0.7.10 | 0.7.11 |
+|---|---|---|
+| pictures a second | 23 to 24 | 47 to 57 |
+| from one to the next, 5 to 95 % | 4 to 98 ms | 9 to 31 ms |
+| there and back | 46 to 60 ms | 12 to 22 ms |
+| of that, to unpack | 25 to 37 ms | 4 to 10 ms |
+| size of each | 53 to 54 KB | 8 to 25 KB |
+
+What was wrong, found with the pictures of real pages (`examples/scroll.rs`, with `AREAS=1` for the places):
+
+- Whole tiles of 32 pixels were sent, also for a few new rows. Now each part is cut to what is different (`Area::trimmed`).
+- Columns of 64 pixels began at fixed places, so a strip at the left edge of the text was not recognised as moved, and was sent in full height each time. The first and last column may be narrower now.
+- Empty rows counted as not moved. So boxes began too late, and short lines made many boxes. Now empty rows belong to what is around them.
+- While scrolling, resting tiles were sent once more to make them sharp, mostly empty ones. Now that waits.
+- A slow step counts as small up to 5 % of the screen, and is sharp at once. Above that it has quality 72 until it rests.
+
+Of two pictures under way, the second now follows after 0.75 of a trip instead of 0.5. On a page full of photos, 5 to 95 % of the gaps were 12 to 27 ms with it, 5 to 33 with 0.5, and 16 to 31 with only one under way.
+
+The log says "while scrolling" how many pictures there were, how evenly, how large, and where the time went.

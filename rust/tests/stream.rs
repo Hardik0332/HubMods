@@ -260,7 +260,7 @@ impl Setup {
     }
 
     fn drawn(&self) {
-        self.stream.drawn(self.viewer);
+        self.stream.drawn(self.viewer, [0.0; 2]);
     }
 
     fn asked(&self) -> Vec<Option<(Size, Place)>> {
@@ -310,7 +310,7 @@ fn first_all_then_only_what_changed() {
     // Small changes are sharp at once, and far ones do not take along what is between them.
     setup.world.get().painted = vec![([100, 50, 140, 70], 200), ([900, 400, 910, 410], 90)];
     setup.until("the change", |setup| setup.pictures().len() > count);
-    assert_eq!(setup.pictures()[count], [([96, 32, 64, 64], true), ([896, 384, 32, 32], true)]);
+    assert_eq!(setup.pictures()[count], [([100, 50, 40, 20], true), ([900, 400, 10, 10], true)]);
 }
 
 #[test]
@@ -418,7 +418,7 @@ fn the_preview_is_slow_only_while_it_shows_itself() {
             while let Ok(message) = sent.try_recv() {
                 if matches!(message, Message::Binary(_)) {
                     count += 1;
-                    setup.stream.drawn(preview);
+                    setup.stream.drawn(preview, [0.0; 2]);
                 }
             }
         }

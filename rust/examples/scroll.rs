@@ -29,8 +29,13 @@ fn main() {
         let compared = start.elapsed();
         if changed.share() > 0.06 {
             large += 1;
-            let bytes = |region: &Region| {
-                let parts: Vec<_> = region.areas().into_iter().map(|area| (area, quality)).collect();
+            let bytes = |region: &Region, before: &[u8]| {
+                let parts: Vec<_> = region
+                    .areas()
+                    .into_iter()
+                    .filter_map(|area| area.trimmed(before, &new, size.0))
+                    .map(|area| (area, quality))
+                    .collect();
                 pack(&new, size, &[], &parts).len()
             };
             let around = changed.areas().into_iter().reduce(Area::join).unwrap();
@@ -41,11 +46,18 @@ fn main() {
             ways.iter().for_each(|way| way.apply(&mut moved, size));
             let left = Region::difference(&moved, &new, size);
             let tried = start.elapsed() - found_ways;
+            if std::env::var("AREAS").is_ok() {
+                let areas = left.areas().into_iter().filter_map(|area| area.trimmed(&moved, &new, size.0));
+                for area in areas {
+                    println!("    {},{} to {},{}", area.left, area.top, area.right, area.bottom);
+                }
+                ways.iter().for_each(|way| println!("    moves {:?} by {}", way.area, way.down));
+            }
             let worth = !ways.is_empty() && left.share() < changed.share() * 0.7;
             found += u32::from(worth);
-            without += bytes(&changed);
+            without += bytes(&changed, &old);
             let start = std::time::Instant::now();
-            with += bytes(if worth { &left } else { &changed });
+            with += if worth { bytes(&left, &moved) } else { bytes(&changed, &old) };
             for (sum, each) in took.iter_mut().zip([compared, found_ways, tried, start.elapsed()]) {
                 *sum += each;
             }

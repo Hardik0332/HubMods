@@ -11,12 +11,9 @@ use crate::region::TILE;
 /// From this quality on, the colours of neighbours are not mixed, so coloured text stays sharp.
 /// It takes a display half as long again, and in a video nobody sees it: those come mixed.
 pub const FULL_COLOUR: u8 = 93;
-/// Larger parts are cut into strips, which a display can unpack at the same time.
+/// Larger parts are cut into strips, which a display can unpack at the same time. Smaller ones do
+/// not get faster by it: the Nest Hub said so itself.
 const STRIP: u32 = 160_000;
-/// Most displays have so many.
-const CORES: u32 = 4;
-/// Less is unpacked faster than handed to another core.
-const SMALLEST_STRIP: u32 = 32_000;
 /// Below this many pixels a thread of its own takes longer than the work.
 const WORTH_A_THREAD: u32 = 40_000;
 
@@ -55,13 +52,31 @@ impl Area {
         (both.left < both.right && both.top < both.bottom).then_some(both)
     }
 
-    fn pixels(self) -> u32 {
+    /// The smallest part of it that holds all that is different in two pictures. None if nothing is.
+    pub fn trimmed(self, old: &[u8], new: &[u8], width: u32) -> Option<Self> {
+        let mut found: Option<Self> = None;
+        for top in self.top..self.bottom {
+            let row = ((top * width + self.left) * 4) as usize..((top * width + self.right) * 4) as usize;
+            let (old, new) = (&old[row.clone()], &new[row]);
+            if old == new {
+                continue;
+            }
+            let mut pairs = old.as_chunks::<4>().0.iter().zip(new.as_chunks::<4>().0);
+            let first = pairs.position(|(old, new)| old != new).unwrap_or(0) as u32;
+            let last = first + pairs.rposition(|(old, new)| old != new).map_or(0, |at| at as u32 + 1);
+            let part = Self { left: self.left + first, top, right: self.left + last + 1, bottom: top + 1 };
+            found = Some(found.map_or(part, |all| all.join(part)));
+        }
+        found
+    }
+
+    pub fn pixels(self) -> u32 {
         (self.right - self.left) * (self.bottom - self.top)
     }
 
-    /// In strips of about so many pixels, from the top.
-    fn strips(self, most: u32) -> impl Iterator<Item = Self> {
-        let height = most.div_ceil((self.right - self.left).max(1)).next_multiple_of(TILE).max(TILE);
+    /// In strips that are not too large, from the top.
+    fn strips(self) -> impl Iterator<Item = Self> {
+        let height = STRIP.div_ceil((self.right - self.left).max(1)).next_multiple_of(TILE);
         (self.top..self.bottom).step_by(height as usize).map(move |top| Self {
             top,
             bottom: (top + height).min(self.bottom),
@@ -74,11 +89,7 @@ impl Area {
 /// it goes, for each part its place and length, and at last all parts as JPEG. `pixels` is the whole picture, blue first, four bytes for each pixel. Each part comes
 /// with its quality.
 pub fn pack(pixels: &[u8], size: Size, moves: &[Move], parts: &[(Area, u8)]) -> Vec<u8> {
-    // Also a few new lines of a scrolled page are cut, so that all cores of the display unpack.
-    let all: u32 = parts.iter().map(|(area, _)| area.pixels()).sum();
-    let most = (all / CORES).clamp(SMALLEST_STRIP, STRIP);
-    let parts: Vec<_> =
-        parts.iter().flat_map(|(area, quality)| area.strips(most).map(|strip| (strip, *quality))).collect();
+    let parts: Vec<_> = parts.iter().flat_map(|(area, quality)| area.strips().map(|strip| (strip, *quality))).collect();
     let packed: Vec<Vec<u8>> = thread::scope(|scope| {
         let work: Vec<_> = parts
             .iter()
@@ -163,5 +174,21 @@ mod tests {
             at += length;
         }
         assert_eq!(at, message.len());
+    }
+
+    #[test]
+    fn trimmed_to_what_is_different() {
+        let old = vec![9; (SIZE.0 * SIZE.1 * 4) as usize];
+        let area = Area { left: 32, top: 64, right: 96, bottom: 128 };
+        let paint = |places: &[(u32, u32)]| {
+            let mut new = old.clone();
+            places.iter().for_each(|(x, y)| new[((y * SIZE.0 + x) * 4) as usize] = 200);
+            area.trimmed(&old, &new, SIZE.0)
+        };
+        assert_eq!(paint(&[]), None);
+        assert_eq!(paint(&[(31, 70), (96, 70), (40, 63), (40, 128)]), None); // all just outside
+        assert_eq!(paint(&[(50, 70)]), Some(Area { left: 50, top: 70, right: 51, bottom: 71 }));
+        assert_eq!(paint(&[(60, 80), (40, 100), (70, 80)]), Some(Area { left: 40, top: 80, right: 71, bottom: 101 }));
+        assert_eq!(paint(&[(32, 64), (95, 127)]), Some(area));
     }
 }

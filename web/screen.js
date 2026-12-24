@@ -26,9 +26,8 @@ const screen_ = (() => {
     if (!described) {
       described = true;
       if (!viewOnly) describe();
-      quiet = examineOnce();
     }
-    if (canPlay) Promise.resolve(quiet).then(() => tell('can'));
+    if (canPlay) tell('can');
   }
 
   function setSize({ w, h }) {
@@ -60,7 +59,9 @@ const screen_ = (() => {
       parts.push(createImageBitmap(jpeg).then((picture) => ({ picture, x, y }), () => null));
       start += length;
     }
-    queue = queue.then(() => Promise.all(parts)).then((all) => {
+    let unpacked = began;
+    const ready = Promise.all(parts).then((all) => { unpacked = performance.now(); return all; });
+    queue = queue.then(() => ready).then((all) => {
       for (const [x, y, width, height, toX, toY] of moves) pen.drawImage(canvas, x, y, width, height, toX, toY, width, height);
       for (const part of all) {
         if (!part) continue;
@@ -68,7 +69,10 @@ const screen_ = (() => {
         if (part.picture.close) part.picture.close();
       }
       count(performance.now() - began, data.byteLength);
-    }).catch(() => {}).then(() => quiet).then(() => send({ t: 'drawn' }));
+    }).catch(() => {}).then(() => {
+      // How long it was here, and how much of that it took to unpack, for the log.
+      send({ t: 'drawn', here: Math.round(performance.now() - began), unpack: Math.round(unpacked - began) });
+    });
   }
 
   // ---- a part of the screen as real video
@@ -311,102 +315,6 @@ const screen_ = (() => {
     const video = window.MediaSource && MediaSource.isTypeSupported('video/mp4; codecs="avc1.42E01F"');
     window.note(`can do: ${navigator.hardwareConcurrency} cores, ${innerWidth}x${innerHeight}@${devicePixelRatio}, `
       + `video ${Boolean(video)}, decoder ${'VideoDecoder' in window}, peer ${'RTCPeerConnection' in window}, ${navigator.userAgent}`);
-  }
-
-  // Finds out what this device is slow at, for the log. Only once on each device, because it
-  // takes some seconds. The PC sends nothing meanwhile: it waits for "drawn".
-  const EXAMINED = '1'; // another number, and it is done again
-  let quiet = null;
-  function examineOnce() {
-    try {
-      if (viewOnly || localStorage.getItem('examined') === EXAMINED) return null;
-      localStorage.setItem('examined', EXAMINED); // first, or a failure would come each time
-    } catch {
-      return null;
-    }
-    const wait = (time) => new Promise((go) => { setTimeout(go, time); });
-    const work = wait(1500).then(examine).catch((error) => window.note(`examines nothing: ${error}`));
-    return Promise.race([work, wait(20000)]);
-  }
-
-  async function examine() {
-    const [width, height, part] = [1024, 600, 128];
-    const page = new OffscreenCanvas(width, height);
-    const ink = page.getContext('2d');
-    ink.fillStyle = '#fff';
-    ink.fillRect(0, 0, width, height);
-    ink.fillStyle = '#111';
-    ink.font = '13px sans-serif';
-    for (let y = 12; y < height; y += 17) ink.fillText('The quick brown fox jumps over the lazy dog and runs along the stream. '.repeat(3).slice(y % 60), 4, y);
-    const pack = async (top, rows) => {
-      const piece = new OffscreenCanvas(width, rows);
-      piece.getContext('2d').drawImage(page, 0, -top);
-      return piece.convertToBlob({ type: 'image/jpeg', quality: 0.9 });
-    };
-    const unpack = async (rows, pieces) => {
-      const list = await Promise.all([...Array(pieces).keys()].map((each) => pack(each * rows / pieces, rows / pieces)));
-      const times = [];
-      for (let turn = 0; turn < 7; turn += 1) {
-        const began = performance.now();
-        (await Promise.all(list.map((each) => createImageBitmap(each)))).forEach((picture) => picture.close());
-        times.push(performance.now() - began);
-      }
-      return Math.round(middle(times) * 10) / 10;
-    };
-    const found = { 'unpack 128 rows': await unpack(128, 1), 'in 4': await unpack(128, 4), 'unpack 600 rows in 4': await unpack(600, 4) };
-    window.note(`unpacks in ms: ${JSON.stringify(found)}`);
-    const drawn = {};
-    const lines = await createImageBitmap(await pack(0, part));
-    // How often it can show something new when this is done for each picture. On a canvas of its
-    // own that nobody can see, but that the browser has to show.
-    const show = async (options, act) => {
-      const trial = document.createElement('canvas');
-      [trial.width, trial.height] = [width, height];
-      trial.style.cssText = 'position:fixed;left:0;top:0;opacity:.01;pointer-events:none';
-      const tool = trial.getContext('2d', { alpha: false, ...options });
-      tool.drawImage(page, 0, 0);
-      document.body.append(trial);
-      // A browser that shows nothing at the moment must not stop this.
-      const next = () => new Promise((go) => { requestAnimationFrame(go); setTimeout(go, 100); });
-      for (let turn = 0; turn < 5; turn += 1) await next();
-      const began = performance.now();
-      let own = 0;
-      for (let turn = 0; turn < 30; turn += 1) {
-        const from = performance.now();
-        act(tool, trial);
-        own += performance.now() - from;
-        await next();
-      }
-      const took = performance.now() - began;
-      trial.remove();
-      return `${Math.round(30000 / took)}/s (${(own / 30).toFixed(1)} ms)`;
-    };
-    const draw = (tool) => tool.drawImage(lines, 0, height - part);
-    const move = (tool, trial) => {
-      tool.drawImage(trial, 0, part, width, height - part, 0, 0, width, height - part);
-      draw(tool);
-    };
-    drawn.nothing = await show({}, () => {});
-    drawn['128 rows'] = await show({}, draw);
-    drawn.move = await show({}, move);
-    drawn['move, processor'] = await show({ willReadFrequently: true }, move);
-    drawn['move, at once'] = await show({ desynchronized: true }, move);
-    // From one canvas to another, and back with the next picture.
-    const other = document.createElement('canvas');
-    [other.width, other.height] = [width, height];
-    const second = other.getContext('2d', { alpha: false });
-    drawn['move, two'] = await show({}, (tool, trial) => {
-      second.drawImage(trial, 0, part, width, height - part, 0, 0, width, height - part);
-      second.drawImage(lines, 0, height - part);
-      tool.drawImage(other, 0, 0);
-    });
-    // The whole canvas slides, and nothing is drawn.
-    let slid = 0;
-    drawn.slide = await show({}, (tool, trial) => {
-      slid += 1;
-      trial.style.transform = `translateY(${-(slid % 5) * 20}px)`;
-    });
-    window.note(`draws: ${JSON.stringify(drawn)}`);
   }
 
   // Tells the log how fast this device is.
