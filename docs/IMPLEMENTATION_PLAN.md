@@ -455,7 +455,7 @@ Also seen on 2026-12-24 with the installed program: HubMods started PhoneBox its
 
 ### Phase 11: a simpler window
 
-**Status, 2026-12-24:** built (0.10.0). The user asked to check the whole app, find what is missing and make it simple for everyone.
+**Status, 2026-12-24:** built (0.10.0), installed, and the user finds it "much better". Switching from the new window has only been tried with a stand-in for the display so far. The user asked to check the whole app, find what is missing and make it simple for everyone.
 
 | What a new user met | Since 0.10.0 |
 |---|---|
