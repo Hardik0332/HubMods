@@ -237,7 +237,7 @@ The **App keys** section of the window makes these profiles (`rust/src/profiles.
 | Cinema 4D | The file with its default shortcuts in the installed program (2026), with the names of the commands. Scale is T and rotate R |
 | Antigravity | Built on VS Code 1.107, so it has the same table. Not tried |
 
-The tests compare every key name with the list in Stream Deck's own description of a hotkey, and look for every symbol in the icon fonts of Windows 10 and 11. The user has not used the new keys yet. OBS is left out: as far as known it has no shortcuts until the user sets some, and Elgato has a plugin for it.
+The tests compare every key name with the list in Stream Deck's own description of a hotkey, and look for every symbol in the icon fonts of Windows 10 and 11. On 2026-12-24 the user added all nine new ones of their PC at once (Edge, which was known before, and all but Firefox), which took 9 seconds, and said "Yes, they work". The log has 9 key presses from then, so that was a sample, not every app. OBS is left out: as far as known it has no shortcuts until the user sets some, and Elgato has a plugin for it.
 
 ## 10. Security
 
