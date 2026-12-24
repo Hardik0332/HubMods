@@ -416,7 +416,7 @@ Known limits: not for games or films, no sound, protected video stays black, and
 
 [PhoneBox](https://github.com/ersinkoc/phonebox) (MIT) turns a phone into a panel for the desk: clock, weather, music, how busy the PC is, and buttons. The user wanted that on the Hub without having to maintain it, and for people who use neither a Stream Deck nor an extra monitor. So PhoneBox stays a program of its own that the user installs. HubMods only finds it, starts it and shows its page.
 
-Why not simply open that page on the Hub: PhoneBox serves its panel to the network only with a certificate it made itself, which the Hub refuses, and forbids showing it in another page. Its port for the PC trusts everybody who reaches it, so it must not be passed on to the network. HubMods passes on pictures and touches instead.
+Why not simply open that page on the Hub: PhoneBox serves its panel to the network only with a certificate it made itself, which the Hub refuses, and forbids showing it in another page. Its port for the PC trusts everybody who reaches it, so it must not be passed on to the network as it is. Up to 0.11.0, HubMods passed on pictures and touches instead. Since 0.12.0 it passes on the page itself, but only a part, and only to the screen that shows it (see below). The pictures are still there for the first seconds, and for screens that cannot draw the panel.
 
 - `rust/src/panel.rs` opens the page in a browser without a window (WebView2, drawn into a visual that belongs to nothing). Windows hands over its pictures on the graphics card. They go the same way as those of a Windows screen (`stream.rs`). Touches reach the page as fingers, not as the mouse.
 - It has the size of the display. A larger one than the Nest Hub gets the same layout, only sharper.
@@ -453,6 +453,28 @@ The recorded swipe, played to a stand-in as slow as the Hub (`cargo run --releas
 
 Also seen on 2026-12-24 with the installed program: HubMods started PhoneBox itself, and the panel was there 1.5 s later. After the PC had slept for 1 h 42 min, the deck was back 7 s and the panel 17 s after it woke up.
 
+**The screen draws the panel itself, since 0.12.0.** On 2026-12-24 the user still found the panel "a little bit laggy". In 15 reports of their swipes the Hub showed 16 to 31 pictures a second, one after 26 to 61 ms, and most of that time went into unpacking. Pictures cannot do much better there. But the browser of the Hub is Chrome 152, and the page of PhoneBox is light: with a processor slowed down 8 times it is 5 % busy at rest. Its pages are a strip that the browser scrolls, which goes on smoothly even while the page itself is busy (tried with a page that was blocked for half a second).
+
+- `web/panel.js` loads the page unseen behind the pictures and takes over when it is ready. A deck that is shown in between only sends the page to sleep, so coming back takes 10 ms. `rust/src/gateway.rs` asks PhoneBox and passes on the answers, `page.rs` decides who may ask, and `stream.rs` makes no pictures for such a screen, so the hidden browser ends after 20 seconds.
+- **Who may ask:** a page of ours, from its own address, with a key made for this one connection. The key is in a cookie that other sites cannot use. Whatever changes something has to name our site as its origin. All that ends when the page is gone, or when the screen neither shows the panel nor has a button for it.
+- **What it gets:** the files of the panel, and the questions that PhoneBox itself allows a browser on another device (its list in version 0.13.0). So no settings, terminal, mouse, keyboard, clipboard or sound of the PC. If the panel asks for anything else, the log says so once. A new kind of widget may need a new entry in that list. Until then, the switch **My screen draws the panel itself** in the Panel tab brings the pictures back.
+- **What can go wrong:** the page does not load, the browser is too old (container queries, 2022), keeps no cookies or has a wrong clock: pictures, and the log says why. If a page ends three times in a row within a minute after it began, its browser has probably crashed, and it gets pictures for an hour.
+- The preview in the window draws the panel as well and follows the screen, also in the middle of a swipe. It is inside our own window and so cannot keep a cookie. There the word of the browser counts that one of our pages asks, and only on this PC.
+- HubMods now answers only if it is asked for by its address or a name from home. A page from the internet could otherwise lead a browser on this PC to it under its own name. And no other site can show our pages inside its own.
+
+| At rest, with the panel on a stand-in for the Hub | As pictures | Drawn there |
+|---|---|---|
+| Memory of HubMods on the PC, with its hidden browser | 430 MB | 18 MB |
+| Processor of the PC, of one core | 5.8 % | 0.2 % |
+| Sent to the screen | 9.6 KB a second | 1.6 KB a second |
+| Memory on the screen, as far as a page can see | 3.5 MB | 25 MB |
+| Kept on the screen | nothing | 18 KB |
+| Until it can be seen | 0.4 s | the same, and 1 s until it is drawn there (8 s with a processor slowed down 8 times) |
+
+A trap for the next one who measures: touches made by the debugging port of a browser need the page to answer, so they stop while it is busy. Real ones do not. Scrolling with `Input.synthesizeScrollGesture` and a mouse shows what really happens.
+
+**TEST:** how smooth it is on the real Hub. After swiping for a while, the log says "swiped here: … pictures a second".
+
 **TEST:** what the panel shows while the monitors of the PC are off.
 
 ### Phase 11: a simpler window
@@ -477,7 +499,7 @@ The window can be tried with the real engine in a browser: `cargo run --release 
 
 - A page cannot see the memory or storage of the whole device, and the Hub does not tell them over the network either (asked on 2026-12-24: it says its version, its network and for how long it has been on). So the card shows the part of our page, and whether the device keeps up: `web/load.js` counts for one second in every 15 how many pictures it draws and how late its timers are. Relaxed is at least 50 pictures and at most 15 ms late.
 - The memory is what the browser says about scripts, which it rounds and renews only now and then, and four bytes for each pixel of our pictures. Whether it grows over hours counts more than the number itself.
-- HubMods keeps one short value on a screen (`reserve`, for videos). All files are sent with `no-store`.
+- HubMods keeps one short value on a screen (`reserve`, for videos), and the panel its settings. All files are sent with `no-store`.
 - For how long the Hub has been on is asked once a minute while Settings is open. A device with too much to do would start anew.
 - On the PC: HubMods with all it started, its browser, the processor since the last look, and its folders (`rust/src/usage.rs`). PhoneBox counts on its own. The memory of Linux is not in it, because Windows does not let a program without administrator rights ask for it.
 - The log gets a line about the load of each screen every 10 minutes, for the long run.
@@ -495,7 +517,7 @@ The window can be tried with the real engine in a browser: `cargo run --release 
 | WSL IP changes after restart | High | Phase 6 |
 | Setting up WSL puts off some users | High | Wizard; also document the app 7.6.0 and second-device routes |
 | Windows warns about the installer because it is unsigned | High | Explain it on the website, or buy a signing certificate |
-| PhoneBox changes its page, its port file or its licence, or ends | Medium | The panel only needs `panel/` on the noted port. The deck and the display do not need PhoneBox at all |
+| PhoneBox changes its page, its port file or its licence, or ends | Medium | The panel only needs `panel/` and `agent/api/` on the noted port, and as pictures only the first. The deck and the display do not need PhoneBox at all |
 | Elgato or Google objects to the project | Low | No logos or brand names in the project name, "unofficial" note, no Elgato code or files included |
 
 The Hub's own features (clock, photos, weather) stay hidden while the deck is showing. "Hey Google" should still work.

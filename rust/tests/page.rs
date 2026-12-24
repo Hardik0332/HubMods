@@ -10,19 +10,20 @@ use hubmods::display::{Monitor, Size};
 use hubmods::dock::Stroke;
 use hubmods::grab::Grab;
 use hubmods::models::Model;
-use hubmods::page::{Action, HubPage, Load};
+use hubmods::page::{Action, Direct, HubPage, Load};
+use hubmods::phonebox::PhoneBox;
 use hubmods::screens::Screens;
 use hubmods::settings::{DisplayChoice, Mode};
 use hubmods::stream::{NoExtra, Pace, Pictures, ScreenStream, Windows};
 use hubmods::touch::Kind;
 use serde_json::{Map, Value, json};
 use tokio::io::{AsyncReadExt, AsyncWriteExt};
-use tokio::net::TcpStream;
+use tokio::net::{TcpListener, TcpSocket, TcpStream};
 use tokio::sync::mpsc::{UnboundedReceiver, unbounded_channel};
 use tokio::time::{sleep, timeout};
 use tokio_tungstenite::tungstenite::client::IntoClientRequest;
 use tokio_tungstenite::tungstenite::{Error, Message};
-use tokio_tungstenite::{MaybeTlsStream, WebSocketStream, connect_async};
+use tokio_tungstenite::{MaybeTlsStream, WebSocketStream, client_async, connect_async};
 use tokio_util::sync::{CancellationToken, DropGuard};
 
 const SILK: &str = "Mozilla/5.0 (Linux; Android 9; AEOCH) AppleWebKit/537.36 (KHTML, like Gecko) Silk/120.4.1 like Chrome/120 Safari/537.36";
@@ -65,8 +66,12 @@ impl Setup {
 
     async fn ask(&self, method: &str, path: &str, headers: &[(&str, &str)], body: &str) -> Reply {
         let mut stream = TcpStream::connect(self.address).await.unwrap();
-        let mut text = format!("{method} {path} HTTP/1.1\r\nHost: {}\r\nConnection: close\r\n", self.address);
-        for (name, value) in headers {
+        let host = headers
+            .iter()
+            .find(|(name, _)| *name == "Host")
+            .map_or(self.address.to_string(), |(_, host)| (*host).into());
+        let mut text = format!("{method} {path} HTTP/1.1\r\nHost: {host}\r\nConnection: close\r\n");
+        for (name, value) in headers.iter().filter(|(name, _)| *name != "Host") {
             text += &format!("{name}: {value}\r\n");
         }
         text += &format!("Content-Length: {}\r\n\r\n{body}", body.len());
@@ -77,6 +82,24 @@ impl Setup {
         let (head, body) = answer.split_once("\r\n\r\n").unwrap();
         let status = head.split(' ').nth(1).unwrap().parse().unwrap();
         Reply { status, head: head.to_ascii_lowercase(), body: body.into() }
+    }
+
+    /// A connection from another device, which is 127.0.0.2.
+    async fn other(&self) -> TcpStream {
+        let socket = TcpSocket::new_v4().unwrap();
+        socket.bind("127.0.0.2:0".parse().unwrap()).unwrap();
+        socket.connect(self.address).await.unwrap()
+    }
+
+    /// The code of the answer that it gets.
+    async fn ask_as_other(&self, path: &str, header: &str) -> u16 {
+        let mut stream = self.other().await;
+        let question =
+            format!("GET {path} HTTP/1.1\r\nHost: {}\r\nConnection: close\r\n{header}\r\n\r\n", self.address);
+        stream.write_all(question.as_bytes()).await.unwrap();
+        let mut answer = vec![];
+        timeout(Duration::from_secs(5), stream.read_to_end(&mut answer)).await.unwrap().unwrap();
+        String::from_utf8_lossy(&answer).split(' ').nth(1).unwrap().parse().unwrap()
     }
 
     async fn get(&self, path: &str) -> Reply {
@@ -529,4 +552,198 @@ async fn switching_between_deck_and_display() {
     sleep(Duration::from_millis(50)).await;
     thread.join().unwrap();
     assert_eq!(touches.iter().collect::<Vec<_>>(), [(0, Kind::Down, (1000, 500)), (0, Kind::Up, (1999, 999))]);
+}
+
+// ---- screens that draw the panel themselves
+
+/// Plays PhoneBox, which answers with what it was asked. In its folder it says where it is.
+async fn phonebox() -> (tempfile::TempDir, Direct) {
+    let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let folder = tempfile::tempdir().unwrap();
+    std::fs::write(folder.path().join("running-port"), listener.local_addr().unwrap().port().to_string()).unwrap();
+    tokio::spawn(async move {
+        while let Ok((mut stream, _)) = listener.accept().await {
+            tokio::spawn(async move {
+                let mut asked = vec![];
+                while !asked.ends_with(b"\r\n\r\n") && !asked.ends_with(b"END") {
+                    assert!(stream.read_buf(&mut asked).await.unwrap() > 0);
+                }
+                let asked = String::from_utf8(asked).unwrap();
+                let kind = if asked.contains(" /panel/") { "text/javascript" } else { "text/plain" };
+                let head =
+                    "HTTP/1.1 200 OK\r\nSet-Cookie: its=own\r\nX-Config-Version: 7\r\nX-Frame-Options: SAMEORIGIN";
+                let answer = format!("{head}\r\nContent-Type: {kind}\r\n\r\n{asked}{}", "x".repeat(5000));
+                stream.write_all(answer.as_bytes()).await.unwrap();
+            });
+        }
+    });
+    let direct = Direct { phonebox: PhoneBox::at(folder.path().into(), "none".into()), zoom: 150 };
+    (folder, direct)
+}
+
+/// The Hub at 127.0.0.1, which shows the panel.
+async fn with_panel() -> (Setup, tempfile::TempDir, Direct) {
+    let (setup, (folder, direct)) = (Setup::xl().await, phonebox().await);
+    setup.page.set_this_pc("10.0.0.1");
+    setup.page.set_hub("127.0.0.1");
+    setup.page.set_direct(Some(direct.clone()));
+    setup.page.set_mode(Mode::Panel, vec![]);
+    (setup, folder, direct)
+}
+
+#[tokio::test]
+async fn a_screen_that_draws_the_panel_itself_gets_it_from_us() {
+    let (setup, _folder, _) = with_panel().await;
+    let mut hub = setup.browser().await;
+    let offer = hub.read().await.0["mode"]["panel"].clone();
+    assert_eq!((&offer["zoom"], offer["minute"].as_u64().unwrap() < 1440), (&json!(150), true));
+    let cookie = format!("other=1; panel={}", offer["key"].as_str().unwrap());
+    let own = format!("http://{}", setup.address);
+
+    let headers = [("Cookie", &*cookie), ("X-PhoneBox-Panel", "1"), ("Authorization", "Bearer x"), ("Origin", &own)];
+    let answer = setup.ask("GET", "/agent/api/state?ev=3", &headers, "").await;
+    assert_eq!(answer.status, 200, "{}", answer.head);
+    let asked = answer.body.to_ascii_lowercase();
+    assert!(asked.contains("get /agent/api/state?ev=3 http/1.0") && asked.contains("x-phonebox-panel: 1"), "{asked}");
+    // Neither our key nor anything else that is not for it goes to PhoneBox, and its cookies stay there.
+    assert!(!["panel=", "authorization", "origin"].iter().any(|each| asked.contains(each)), "{asked}");
+    assert!(answer.head.contains("x-config-version: 7") && answer.head.contains("x-frame-options: sameorigin"));
+    assert!(!answer.head.contains("set-cookie"));
+    let answer = setup.ask("POST", "/agent/api/run/2", &headers, "a bodyEND").await;
+    assert!(answer.status == 200 && answer.body.contains("a bodyEND"), "{}", answer.body);
+    // Its files are packed, if the browser can unpack them.
+    let file = setup.ask("GET", "/panel/main.js", &[("Cookie", &cookie), ("Accept-Encoding", "gzip")], "").await;
+    assert!(file.head.contains("content-encoding: gzip") && file.body.len() < 1000, "{}", file.head);
+    let file = setup.ask("GET", "/panel/main.js", &[("Cookie", &cookie)], "").await;
+    assert!(!file.head.contains("content-encoding") && file.body.len() > 5000);
+
+    let refused = async |method: &str, path: &str, headers: &[(&str, &str)]| {
+        assert_eq!(setup.ask(method, path, headers, "").await.status, 403, "{method} {path} {headers:?}");
+    };
+    let state = "/agent/api/state";
+    refused("GET", state, &[]).await;
+    refused("GET", "/panel/", &[]).await;
+    refused("GET", state, &[("Cookie", "panel=")]).await;
+    refused("GET", state, &[("Cookie", "panel=guessed")]).await;
+    // The browser's word counts only on this PC, and only for the preview.
+    refused("GET", state, &[("Sec-Fetch-Site", "same-origin")]).await;
+    // What screens do not get, and other sites.
+    refused("GET", "/agent/api/settings", &headers).await;
+    refused("GET", "/agent/api/state/..%2fsettings", &headers).await;
+    refused("POST", "/agent/api/run/2", &[("Cookie", &cookie)]).await;
+    refused("POST", "/agent/api/run/2", &[("Cookie", &cookie), ("Origin", "null")]).await;
+    refused("GET", state, &[("Cookie", &cookie), ("Origin", "http://evil.example")]).await;
+
+    // Nor does it open the door to another device.
+    setup.page.set_this_pc("127.0.0.2"); // one that may ask for our own page
+    assert_eq!(setup.ask_as_other("/deck.js", &format!("Cookie: {cookie}")).await, 200);
+    assert_eq!(setup.ask_as_other(state, &format!("Cookie: {cookie}")).await, 403);
+
+    // It lasts as long as the screen shows the panel or can switch to it.
+    setup.page.set_mode(Mode::Deck, vec![Mode::Panel]);
+    assert_eq!(hub.read().await.0["mode"]["panel"]["key"], offer["key"]);
+    assert_eq!(setup.ask("GET", state, &headers, "").await.status, 200);
+    setup.page.set_mode(Mode::Deck, vec![Mode::Display]);
+    assert_eq!(hub.read().await.0["mode"].get("panel"), None);
+    refused("GET", state, &headers).await;
+    // And only as long as the page is connected.
+    setup.page.set_mode(Mode::Panel, vec![]);
+    assert_eq!(setup.ask("GET", state, &headers, "").await.status, 200);
+    drop(hub);
+    sleep(Duration::from_millis(100)).await;
+    refused("GET", state, &headers).await;
+}
+
+#[tokio::test]
+async fn without_phonebox_a_screen_hears_that_it_is_not_there() {
+    let (setup, folder, _) = with_panel().await;
+    let mut hub = setup.browser().await;
+    let cookie = format!("panel={}", hub.read().await.0["mode"]["panel"]["key"].as_str().unwrap());
+    let ask = async || setup.ask("GET", "/panel/", &[("Cookie", &cookie)], "").await.status;
+    assert_eq!(ask().await, 200);
+    let gone = TcpListener::bind("127.0.0.1:0").await.unwrap().local_addr().unwrap().port();
+    // The last one is ours: PhoneBox would like to have it, too.
+    for (port, status) in [(gone.to_string(), 502), (String::new(), 503), ("8765".into(), 503)] {
+        std::fs::write(folder.path().join("running-port"), port).unwrap();
+        assert_eq!(ask().await, status);
+    }
+}
+
+#[tokio::test]
+async fn a_browser_that_dies_over_the_panel_gets_pictures() {
+    let (setup, _folder, direct) = with_panel().await;
+    // Opens a page that is open for so long already. Returns whether it may draw the panel itself.
+    let visit = async |up: u32, word: Option<&str>| {
+        let mut hub = setup.socket(&format!("/ws?up={up}"), &[]).await.unwrap();
+        let offered = hub.read().await.0["mode"].get("panel").is_some();
+        if let Some(word) = word {
+            hub.send(json!({"t": "panel", "k": word})).await;
+        }
+        sleep(Duration::from_millis(50)).await;
+        drop(hub);
+        sleep(Duration::from_millis(50)).await;
+        offered
+    };
+    assert!(visit(0, Some("opens")).await && visit(0, Some("draws")).await);
+    // The same page came back, so it had only lost the network. This time it says that it ends.
+    assert!(visit(45, Some("leaves")).await);
+    assert!(visit(0, Some("opens")).await && visit(0, Some("draws")).await);
+    assert!(!visit(0, None).await);
+    // Until the user changes something.
+    setup.page.set_direct(Some(direct));
+    assert!(visit(0, None).await);
+    setup.page.set_direct(None);
+    assert!(!visit(0, None).await);
+}
+
+#[tokio::test]
+async fn the_preview_does_as_the_screens_do() {
+    let (setup, _folder, _) = with_panel().await;
+    setup.page.set_this_pc("127.0.0.1");
+    let ask = async || setup.ask("GET", "/panel/", &[("Sec-Fetch-Site", "same-origin")], "").await.status;
+    let mut preview = setup.socket("/ws?view", &[]).await.unwrap();
+    assert!(preview.read().await.0["mode"].get("panel").is_some());
+    assert_eq!(ask().await, 200);
+    assert_eq!(setup.ask("GET", "/panel/", &[("Sec-Fetch-Site", "cross-site")], "").await.status, 403);
+    // Elsewhere the browser's word is not enough, even with a preview there.
+    setup.page.set_hub("127.0.0.2");
+    let request = format!("ws://{}/ws?view", setup.address).into_client_request().unwrap();
+    let mut elsewhere = client_async(request, setup.other().await).await.unwrap().0;
+    assert!(elsewhere.next().await.unwrap().is_ok());
+    assert_eq!(setup.ask_as_other("/panel/", "Sec-Fetch-Site: same-origin").await, 403);
+    setup.page.set_hub("127.0.0.1");
+    drop(elsewhere);
+    // The Hub begins, which changes nothing for the preview.
+    let mut hub = setup.browser().await;
+    hub.send(json!({"t": "panel", "k": "opens"})).await;
+    hub.send(json!({"t": "at", "x": 1})).await; // does not count yet
+    hub.send(json!({"t": "panel", "k": "draws"})).await;
+    assert_eq!(preview.read().await.0["mode"]["panel"]["at"], 0.0);
+    assert_eq!(ask().await, 200);
+    hub.send(json!({"t": "at", "x": 1.5})).await;
+    preview.send(json!({"t": "at", "x": 7})).await; // only follows
+    assert_eq!(preview.read().await.0["at"], json!({"t": "at", "x": 1.5}));
+    let mut another = setup.socket("/ws?view", &[]).await.unwrap();
+    assert_eq!(another.read().await.0["mode"]["panel"]["at"], 1.5);
+    // It cannot, so both get pictures.
+    hub.send(json!({"t": "panel", "k": "stops"})).await;
+    assert_eq!(preview.read().await.0["mode"].get("panel"), None);
+    assert_eq!(ask().await, 403);
+    hub.send(json!({"t": "panel", "k": "opens"})).await;
+    assert_eq!(preview.read().await.0["mode"]["panel"]["at"], 1.5);
+}
+
+#[tokio::test]
+async fn only_our_own_address_counts() {
+    let setup = Setup::xl().await;
+    let ask = async |host: &str| setup.ask("GET", "/", &[("Host", host)], "").await.status;
+    for host in ["192.168.0.5:8765", "192.168.0.5", "localhost:8765", "my-pc:8765", "my-pc.local", "[::1]:8765"] {
+        assert_eq!(ask(host).await, 200, "{host}");
+    }
+    // Names that a site on the internet can lead to this PC.
+    for host in ["evil.example:8765", "evil.example", "192.168.0.5.evil.example:8765", "127.0.0.1.nip.io"] {
+        assert_eq!(ask(host).await, 403, "{host}");
+    }
+    let answer = setup.get("/").await;
+    assert!(answer.head.contains("frame-ancestors 'self' http://hubmods.localhost"), "{}", answer.head);
 }

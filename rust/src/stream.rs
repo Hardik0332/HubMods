@@ -341,6 +341,8 @@ struct Viewer {
     number: u64,
     out: UnboundedSender<Message>,
     preview: bool,
+    /// It draws the panel itself, so it needs no pictures of that.
+    draws_panel: bool,
     /// Its size in pixels.
     room: Size,
     /// The pictures that are still under way.
@@ -461,8 +463,9 @@ impl ScreenStream {
         });
     }
 
-    /// Returns the number of the new viewer.
-    pub fn join(&self, out: UnboundedSender<Message>, preview: bool) -> u64 {
+    /// Returns the number of the new viewer. `draws_panel` is whether it can do without pictures
+    /// of the panel from the beginning.
+    pub fn join(&self, out: UnboundedSender<Message>, preview: bool, draws_panel: bool) -> u64 {
         let mut number = 0;
         self.tell(|state| {
             state.numbers += 1;
@@ -474,6 +477,7 @@ impl ScreenStream {
                 number,
                 out,
                 preview,
+                draws_panel,
                 room: NO_ROOM,
                 under_way: VecDeque::new(),
                 last_sent: None,
@@ -522,6 +526,16 @@ impl ScreenStream {
                 "over" => viewer.news = News { can: viewer.news.can, ..News::default() },
                 "cannot" => viewer.news = News::default(),
                 _ => {}
+            }
+        });
+    }
+
+    /// Whether a page can do without pictures of the panel.
+    pub fn draws_panel(&self, viewer: u64, draws: bool) {
+        self.tell(|state| {
+            if let Some(viewer) = state.viewer(viewer).filter(|viewer| viewer.draws_panel != draws) {
+                viewer.draws_panel = draws;
+                state.rearrange = true;
             }
         });
     }
@@ -962,8 +976,14 @@ impl State {
         (width.min(LARGEST.0), height.min(LARGEST.1))
     }
 
+    /// The pages that need pictures of what is shown now.
+    fn needy(&self) -> impl Iterator<Item = &Viewer> {
+        let panel = self.choice.monitor == PANEL;
+        self.viewers.iter().filter(move |each| !(panel && each.draws_panel))
+    }
+
     fn watched(&self) -> bool {
-        self.viewers.iter().any(|each| !each.preview)
+        self.needy().any(|each| !each.preview)
     }
 }
 
@@ -1049,21 +1069,27 @@ impl<W: Windows, E: Extra> Worker<W, E> {
         let (mut look_again, mut moved, mut next_look, mut try_again) = (start, start, start, start);
         let _fine = FineClock::start();
         let mut seen: Option<Instant> = None; // when a display last showed it. The preview does not count
+        let mut last_wanted = String::new();
         let mut problem = String::new();
         let (mut mirrored, mut look_for_window) = (false, start);
         loop {
             let now = Instant::now();
             let (wanted, room, anybody, rearrange) = {
                 let mut state = stream.state();
+                if state.choice.monitor != last_wanted {
+                    last_wanted.clone_from(&state.choice.monitor);
+                    seen = None; // that was something else
+                }
                 if state.watched() {
                     seen = Some(now);
                 }
                 let rearrange = std::mem::take(&mut state.rearrange);
-                (state.choice.monitor.clone(), state.room(), !state.viewers.is_empty(), rearrange)
+                (state.choice.monitor.clone(), state.room(), state.needy().next().is_some(), rearrange)
             };
             let watched = seen.is_some_and(|seen| now.duration_since(seen) < self.pace.away);
             // Neither the extra monitor nor the browser of the panel stays when nobody looks.
-            let to_put_away = self.extra_on.is_some() || shown.as_ref().is_some_and(|(_, each)| each.device == PANEL);
+            let shows_panel = shown.as_ref().map(|(_, each)| each.device == PANEL);
+            let to_put_away = self.extra_on.is_some() || shows_panel.is_some_and(|panel| panel || wanted == PANEL);
             if !anybody && !to_put_away {
                 next_look = now + self.pace.calm;
             } else {
@@ -1229,7 +1255,7 @@ impl<W: Windows, E: Extra> Worker<W, E> {
         }
         let (pages, moving): (Vec<_>, _) = {
             let state = self.stream.state();
-            self.seen.retain(|number, _| state.viewers.iter().any(|viewer| viewer.number == *number));
+            self.seen.retain(|number, _| state.needy().any(|viewer| viewer.number == *number));
             let page = |viewer: &Viewer| {
                 let slow = mirrored && viewer.preview;
                 let waits = slow && viewer.next_at.is_some_and(|next| now < next);
@@ -1242,7 +1268,7 @@ impl<W: Windows, E: Extra> Worker<W, E> {
                     out: viewer.out.clone(),
                 }
             };
-            (state.viewers.iter().map(page).collect(), Moving::of(state.choice.quality))
+            (state.needy().map(page).collect(), Moving::of(state.choice.quality))
         };
         for page in pages {
             let seen = self.seen.entry(page.number).or_insert_with(|| {
@@ -1344,6 +1370,7 @@ mod tests {
             number: 1,
             out: tokio::sync::mpsc::unbounded_channel().0,
             preview: false,
+            draws_panel: false,
             room: NO_ROOM,
             under_way: VecDeque::new(),
             last_sent: None,

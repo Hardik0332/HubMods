@@ -262,12 +262,14 @@ function receive(message) {
     case 'screen': screen_.setSize(message); break;
     case 'video': screen_.setVideo(message); break;
     case 'clock': showClock(message.text); break;
+    case 'at': panel_.follow(message.x); break;
     case 'status': statusLine.textContent = message.app ? '' : 'Waiting for the Stream Deck app'; break;
   }
 }
 
 function connect() {
-  socket = new WebSocket(`ws://${location.host}/ws${viewOnly ? '?view' : ''}`);
+  const up = Math.round((Date.now() - startedAt) / 1000);
+  socket = new WebSocket(`ws://${location.host}/ws?${viewOnly ? 'view' : `up=${up}`}`);
   socket.binaryType = 'arraybuffer';
   socket.onopen = () => { lostAt = null; beat(); };
   socket.onmessage = ({ data }) => {

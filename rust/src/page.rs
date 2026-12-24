@@ -12,7 +12,7 @@ use axum::extract::{ConnectInfo, DefaultBodyLimit, Extension, Request, State as 
 use axum::http::{HeaderMap, HeaderValue, Method, StatusCode, header};
 use axum::middleware::{self, Next};
 use axum::response::{IntoResponse, Response};
-use axum::routing::{get, post};
+use axum::routing::{any, get, post};
 use axum::serve::ListenerExt;
 use futures_util::{SinkExt, StreamExt};
 use log::{info, warn};
@@ -22,15 +22,29 @@ use tokio::sync::mpsc::{UnboundedSender, unbounded_channel};
 use tokio::time::interval;
 use tokio_util::sync::CancellationToken;
 
+use crate::clock::minute_of_day;
 use crate::dock::{Part, Stroke};
+use crate::gateway;
 use crate::models::Model;
+use crate::phonebox::PhoneBox;
 use crate::screens::{Answer, Known, Screens};
-use crate::secrets::{fingerprint, hex};
+use crate::secrets::{fingerprint, hex, token};
 use crate::settings::Mode;
 use crate::stream::ScreenStream;
 use crate::touch::Kind;
 
 const COOKIE: &str = "hubmods";
+/// Holds the key of a page that draws the panel itself.
+const PANEL_COOKIE: &str = "panel";
+/// A page that ends sooner after it began with that may have ended because of it.
+const EARLY: Duration = Duration::from_secs(60);
+/// After so many times in a row, the screen only gets pictures of the panel, for so long.
+const TOO_OFTEN: u32 = 3;
+const ONLY_PICTURES: Duration = Duration::from_secs(3600);
+/// A page that is open for longer, in seconds, was only cut off for a moment.
+const NEW_PAGE: u64 = 30;
+/// Only our own window may show our pages inside it. Another site could lead clicks to them.
+const FRAMED_BY: &str = "frame-ancestors 'self' http://hubmods.localhost http://127.0.0.1:*";
 const YEARS_10: u32 = 10 * 365 * 24 * 3600;
 const STRIP_PARTS: usize = 60;
 /// Of an hour, at one every 15 seconds.
@@ -56,6 +70,7 @@ const FILES: &[(&str, &str, &[u8])] = files! {
     "join.html": "text/html; charset=utf-8",
     "keepalive.png": "image/png",
     "load.js": "text/javascript; charset=utf-8",
+    "panel.js": "text/javascript; charset=utf-8",
     "receiver.js": "text/javascript; charset=utf-8",
     "screen.js": "text/javascript; charset=utf-8",
     "silence.wav": "audio/wav",
@@ -99,6 +114,21 @@ struct Page {
     loads: VecDeque<Load>,
     /// When the log last heard about them.
     told: Option<Instant>,
+    /// Opens the panel to it, as long as it is connected.
+    key: String,
+    /// Since when it draws the panel itself, or tries to.
+    draws: Option<Instant>,
+    /// Whether it does, and whether it said that it cannot.
+    ready: bool,
+    cannot: bool,
+}
+
+/// What screens need that draw the panel themselves.
+#[derive(Clone)]
+pub struct Direct {
+    pub phonebox: PhoneBox,
+    /// How large all on it is, in percent.
+    pub zoom: u8,
 }
 
 /// How much a page asks of its screen, as far as the page can see that.
@@ -141,6 +171,14 @@ struct State {
     mode: Mode,
     /// What it has buttons for.
     ways: Vec<Mode>,
+    /// None if screens are to get pictures of the panel.
+    direct: Option<Direct>,
+    /// By address: how often in a row a page ended early that drew the panel itself, and when last.
+    trouble: BTreeMap<String, (u32, Instant)>,
+    /// Where a screen is among the pages of the panel, for the preview.
+    at: f64,
+    /// What was asked of PhoneBox and refused. The log hears of each only once.
+    refused: BTreeSet<String>,
     images: BTreeMap<u8, Bytes>,
     /// Parts of the touch strip, oldest first.
     strip: Vec<(Part, Bytes)>,
@@ -182,6 +220,10 @@ impl HubPage {
             stream: None,
             mode: Mode::Deck,
             ways: vec![],
+            direct: None,
+            trouble: BTreeMap::new(),
+            at: 0.0,
+            refused: BTreeSet::new(),
             images: BTreeMap::new(),
             strip: Vec::new(),
             points: BTreeMap::new(),
@@ -210,6 +252,9 @@ impl HubPage {
         let router = Router::new()
             .route("/ws", get(socket))
             .route("/join", post(join))
+            .route("/panel/", any(panel))
+            .route("/panel/{*file}", any(panel))
+            .route("/agent/api/{*question}", any(panel))
             .fallback(file)
             .layer(DefaultBodyLimit::max(LONGEST_MESSAGE))
             .layer(middleware::from_fn_with_state(self.clone(), guard))
@@ -328,7 +373,16 @@ impl HubPage {
             state.let_go();
         }
         (state.mode, state.ways) = (mode, ways);
-        state.send(&state.mode_message());
+        for page in &state.pages {
+            let _ = page.out.send(state.mode_message(page));
+        }
+    }
+
+    /// Whether screens may draw the panel themselves. They hear of it with the next mode.
+    pub fn set_direct(&self, direct: Option<Direct>) {
+        let mut state = self.state();
+        state.trouble.clear();
+        state.direct = direct;
     }
 
     pub fn set_look(&self, look: Map<String, Value>) {
@@ -472,9 +526,35 @@ impl State {
         }))
     }
 
-    fn mode_message(&self) -> Message {
+    fn mode_message(&self, page: &Page) -> Message {
         let ways: Vec<_> = self.ways.iter().map(|mode| mode.name()).collect();
-        text(&json!({"t": "mode", "mode": self.mode.name(), "ways": ways}))
+        let mut message = json!({"t": "mode", "mode": self.mode.name(), "ways": ways});
+        if let Some(direct) = self.direct(page) {
+            // With the time, because the clock on the panel is then the one of the screen.
+            message["panel"] = json!({"key": page.key, "zoom": direct.zoom, "minute": minute_of_day(), "at": self.at});
+        }
+        text(&message)
+    }
+
+    /// Whether this page may draw the panel itself, which it needs if it shows the panel or has a
+    /// button for it. The preview does as the screens do.
+    fn direct(&self, page: &Page) -> Option<&Direct> {
+        let panel = self.mode == Mode::Panel || self.ways.contains(&Mode::Panel);
+        let works = if page.preview {
+            self.pages.iter().all(|each| each.preview || !each.cannot && self.direct(each).is_some())
+        } else {
+            self.trouble
+                .get(&page.remote)
+                .is_none_or(|(times, last)| *times < TOO_OFTEN || last.elapsed() > ONLY_PICTURES)
+        };
+        self.direct.as_ref().filter(|_| panel && works)
+    }
+
+    /// After something changed for the screens.
+    fn tell_previews(&self) {
+        for page in self.pages.iter().filter(|page| page.preview) {
+            let _ = page.out.send(self.mode_message(page));
+        }
     }
 
     fn look_message(&self) -> Message {
@@ -566,6 +646,32 @@ impl State {
                 }
             }
             "wake" => _ = self.wake(),
+            // It "opens" the panel to draw it itself, "draws" it, or "stops" because it cannot. A
+            // page that "leaves" was closed and did not crash.
+            "panel" => {
+                let word = message["k"].as_str().unwrap_or("");
+                let tries = ["opens", "draws"].contains(&word) && self.direct(&self.pages[at]).is_some();
+                let page = &mut self.pages[at];
+                page.ready = tries && word == "draws";
+                page.draws = if tries { page.draws.or(Some(Instant::now())) } else { None };
+                let changed = std::mem::replace(&mut page.cannot, word == "stops") != page.cannot;
+                let (preview, draws) = (page.preview, page.ready || tries && page.preview);
+                if let (Some(stream), Some(viewer)) = (&self.stream, page.viewer) {
+                    stream.draws_panel(viewer, draws);
+                }
+                if changed && !preview {
+                    self.tell_previews();
+                }
+            }
+            // How far it was swiped, in pages.
+            "at" => {
+                let place = message["x"].as_f64().filter(|place| (0.0..1000.0).contains(place));
+                if let Some(place) = place.filter(|_| self.pages[at].ready && !self.pages[at].preview) {
+                    self.at = place;
+                    let message = text(&json!({"t": "at", "x": place}));
+                    self.pages.iter().filter(|page| page.preview).for_each(|page| _ = page.out.send(message.clone()));
+                }
+            }
             "beat" => {
                 let (hidden, page) = (message["visible"] == "hidden", &mut self.pages[at]);
                 if hidden != page.hidden_since.is_some() {
@@ -637,6 +743,26 @@ impl State {
         }
     }
 
+    /// The page there is gone, after it drew the panel itself for so long.
+    fn ended(&mut self, remote: &str, after: Duration) {
+        if after > EARLY {
+            self.trouble.remove(remote);
+            return;
+        }
+        let (times, last) = self.trouble.entry(remote.into()).or_insert((0, Instant::now()));
+        (*times, *last) = (if last.elapsed() > ONLY_PICTURES { 1 } else { *times + 1 }, Instant::now());
+        if *times == TOO_OFTEN {
+            warn!("the page on {remote} ends each time it draws the panel itself, so it gets pictures from now on");
+        }
+    }
+
+    /// The page there is still the same, so it was only the network.
+    fn only_cut_off(&mut self, remote: &str) {
+        if let Some((times, _)) = self.trouble.get_mut(remote) {
+            *times = times.saturating_sub(1);
+        }
+    }
+
     /// Unless a finger on another page still holds it.
     fn release(&self, key: u8) {
         if !self.pages.iter().any(|page| page.held.contains(&key)) {
@@ -658,6 +784,16 @@ fn remote(address: &SocketAddr) -> String {
     }
 }
 
+/// Whether this PC is asked under its address, or a name that only a home network has. A page from
+/// the internet can make its own name stand for this PC, and would then count as one of ours.
+fn meant(headers: &HeaderMap) -> bool {
+    let Some(host) = headers.get(header::HOST) else { return true };
+    let host = host.to_str().unwrap_or("?.").to_ascii_lowercase();
+    let name = host.rsplit_once(':').filter(|(_, port)| port.parse::<u16>().is_ok()).map_or(&*host, |(name, _)| name);
+    let address = name.trim_start_matches('[').trim_end_matches(']').parse::<IpAddr>().is_ok();
+    address || !name.contains('.') || name.ends_with(".local") || name.ends_with(".lan")
+}
+
 async fn guard(
     From(page): From<HubPage>,
     ConnectInfo(address): ConnectInfo<SocketAddr>,
@@ -665,7 +801,12 @@ async fn guard(
     next: Next,
 ) -> Response {
     let remote = remote(&address);
-    let screen = cookie(request.headers()).and_then(|secret| page.state().screens.find(secret).map(String::from));
+    if !meant(request.headers()) {
+        warn!("refused {remote}, which asked for {:?}", request.headers().get(header::HOST));
+        return StatusCode::FORBIDDEN.into_response();
+    }
+    let secret = cookie(request.headers(), COOKIE);
+    let screen = secret.and_then(|secret| page.state().screens.find(secret).map(String::from));
     let trusted = {
         let state = page.state();
         remote == state.this_pc || remote == state.hub_host || screen.is_some()
@@ -680,13 +821,15 @@ async fn guard(
         warn!("refused a request from {remote}");
         StatusCode::FORBIDDEN.into_response()
     };
-    response.headers_mut().insert(header::CACHE_CONTROL, HeaderValue::from_static("no-store"));
+    let headers = response.headers_mut();
+    headers.insert(header::CACHE_CONTROL, HeaderValue::from_static("no-store"));
+    headers.insert(header::CONTENT_SECURITY_POLICY, HeaderValue::from_static(FRAMED_BY));
     response
 }
 
-fn cookie(headers: &HeaderMap) -> Option<&str> {
+fn cookie<'a>(headers: &'a HeaderMap, name: &str) -> Option<&'a str> {
     let all = headers.get_all(header::COOKIE).iter().filter_map(|value| value.to_str().ok());
-    all.flat_map(|value| value.split(';')).find_map(|each| each.trim().strip_prefix(COOKIE)?.strip_prefix('='))
+    all.flat_map(|value| value.split(';')).find_map(|each| each.trim().strip_prefix(name)?.strip_prefix('='))
 }
 
 /// A page of another site, open in a browser that may use the deck, could also connect here.
@@ -699,6 +842,41 @@ fn from_elsewhere(headers: &HeaderMap) -> bool {
         warn!("refused a connection from the page {}", String::from_utf8_lossy(origin.as_bytes()));
     }
     elsewhere
+}
+
+/// The page of PhoneBox and what it asks for, for a screen that draws the panel itself. The key it
+/// needs is only given to a page of ours, for as long as that is connected. The preview cannot keep
+/// one, because it is inside our window. It is on this PC, where the browser says who asks.
+async fn panel(From(page): From<HubPage>, ConnectInfo(address): ConnectInfo<SocketAddr>, request: Request) -> Response {
+    let (headers, method, path) = (request.headers(), request.method(), request.uri().path());
+    // Browsers name the site with everything that changes something.
+    let unnamed = !gateway::reads(method) && !headers.contains_key(header::ORIGIN);
+    if from_elsewhere(headers) || unnamed {
+        return StatusCode::FORBIDDEN.into_response();
+    }
+    let port = {
+        let (remote, key) = (remote(&address), cookie(headers, PANEL_COOKIE));
+        let same = headers.get("sec-fetch-site").is_some_and(|site| site == "same-origin");
+        let mut state = page.state();
+        let here = same && remote == state.this_pc;
+        let mut asks =
+            state.pages.iter().filter(|each| each.remote == remote && (key == Some(&each.key) || here && each.preview));
+        let Some(direct) = asks.find_map(|each| state.direct(each)) else {
+            return StatusCode::FORBIDDEN.into_response();
+        };
+        let port = direct.phonebox.port();
+        if !gateway::allowed(method, path) {
+            if state.refused.len() < 100 && state.refused.insert(path.into()) {
+                warn!("the panel on {remote} asked for {path}, which screens do not get");
+            }
+            return StatusCode::FORBIDDEN.into_response();
+        }
+        port
+    };
+    match port {
+        Some(port) => gateway::pass(port, request).await,
+        None => StatusCode::SERVICE_UNAVAILABLE.into_response(),
+    }
 }
 
 async fn file(method: Method, request: Request) -> Response {
@@ -772,20 +950,25 @@ async fn socket(
     }
     let query = request.uri().query().unwrap_or("");
     let preview = query.split('&').any(|each| each == "view" || each.starts_with("view="));
+    let up = query.split('&').find_map(|each| each.strip_prefix("up=")?.parse().ok()).unwrap_or(0);
     let remote = remote(&address);
     upgrade
         .max_message_size(LONGEST_MESSAGE)
         .max_frame_size(LONGEST_MESSAGE)
-        .on_upgrade(move |socket| async move { page.talk(socket, remote, screen, preview).await })
+        .on_upgrade(move |socket| async move { page.talk(socket, remote, screen, preview, up).await })
 }
 
 impl HubPage {
-    async fn talk(self, socket: WebSocket, remote: String, screen: Option<String>, preview: bool) {
+    /// `up` is for how many seconds the page is open.
+    async fn talk(self, socket: WebSocket, remote: String, screen: Option<String>, preview: bool, up: u64) {
         info!("page connected from {remote}");
         let opened = Instant::now();
         let (mut sink, mut messages) = socket.split();
         let (out, mut waiting) = unbounded_channel::<Message>();
         let end = CancellationToken::new();
+        if up > NEW_PAGE {
+            self.state().only_cut_off(&remote);
+        }
         let number = self.open(remote.clone(), screen, preview, out.clone(), end.clone());
         let sending = tokio::spawn(async move {
             while let Some(message) = waiting.recv().await {
@@ -835,28 +1018,13 @@ impl HubPage {
         end: CancellationToken,
     ) -> u64 {
         let mut state = self.state();
-        let mut messages = vec![
-            text(&json!({"t": "build", "id": self.0.build})),
-            state.look_message(),
-            state.layout(),
-            state.points_message(),
-            text(&json!({"t": "brightness", "v": state.brightness})),
-            text(&json!({"t": "status", "app": state.app})),
-            state.clock_message(),
-            state.mode_message(),
-        ];
-        messages.extend(state.pictures());
-        for message in messages {
-            let _ = out.send(message);
-        }
         state.numbers += 1;
         let number = state.numbers;
-        let viewer = state.stream.as_ref().map(|stream| stream.join(out.clone(), preview));
-        state.pages.push(Page {
+        let mut page = Page {
             number,
             remote,
             screen,
-            viewer,
+            viewer: None,
             preview,
             out,
             end,
@@ -865,7 +1033,32 @@ impl HubPage {
             hidden_since: None,
             loads: VecDeque::new(),
             told: None,
-        });
+            key: token::<32>(),
+            draws: None,
+            ready: false,
+            cannot: false,
+        };
+        // The preview is on this PC and draws at once, so nobody has to make pictures meanwhile.
+        let draws = preview && state.mode == Mode::Panel && state.direct(&page).is_some();
+        page.viewer = state.stream.as_ref().map(|stream| stream.join(page.out.clone(), preview, draws));
+        let mut messages = vec![
+            text(&json!({"t": "build", "id": self.0.build})),
+            state.look_message(),
+            state.layout(),
+            state.points_message(),
+            text(&json!({"t": "brightness", "v": state.brightness})),
+            text(&json!({"t": "status", "app": state.app})),
+            state.clock_message(),
+            state.mode_message(&page),
+        ];
+        messages.extend(state.pictures());
+        for message in messages {
+            let _ = page.out.send(message);
+        }
+        state.pages.push(page);
+        if !preview {
+            state.tell_previews();
+        }
         number
     }
 
@@ -875,6 +1068,12 @@ impl HubPage {
         let page = state.pages.remove(at);
         if let (Some(stream), Some(viewer)) = (&state.stream, page.viewer) {
             stream.leave(viewer);
+        }
+        if let Some(since) = page.draws.filter(|_| !page.preview) {
+            state.ended(&page.remote, since.elapsed());
+        }
+        if !page.preview {
+            state.tell_previews();
         }
         for key in page.held {
             state.release(key);

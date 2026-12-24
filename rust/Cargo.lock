@@ -1086,11 +1086,12 @@ checksum = "62d75c6c4b2ce8385bdbe2bd2355b3df6a50f75d42b18d460d05c6e094c025b3"
 
 [[package]]
 name = "hubmods"
-version = "0.11.0"
+version = "0.12.0"
 dependencies = [
  "ab_glyph",
  "axum",
  "base64 0.22.1",
+ "flate2",
  "futures-util",
  "getrandom 0.3.4",
  "jpeg-decoder",

@@ -156,6 +156,11 @@ impl PhoneBox {
         Err(())
     }
 
+    /// Where its pages are, if that is not here.
+    pub fn port(&self) -> Option<u16> {
+        self.noted_port().filter(|port| *port != WEB_PORT)
+    }
+
     /// The port it had when it last started.
     fn noted_port(&self) -> Option<u16> {
         fs::read_to_string(self.data.join("running-port")).ok()?.trim().parse().ok()

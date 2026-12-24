@@ -1,6 +1,6 @@
 [package]
 name = "hubmods"
-version = "0.11.0"
+version = "0.12.0"
 edition = "2024"
 publish = false
 description = "Turns a smart display into a touch Stream Deck, a second screen or a desk panel"
@@ -17,6 +17,7 @@ harness = false # it also plays PhoneBox
 ab_glyph = "0.2"
 axum = { version = "0.8", default-features = false, features = ["http1", "tokio", "ws"] }
 base64 = "0.22"
+flate2 = "1"
 futures-util = "0.3"
 getrandom = "0.3"
 jpeg-encoder = { version = "0.7", features = ["simd"] }
@@ -31,7 +32,7 @@ tao = { version = "0.38", default-features = false, features = ["rwh_06"] }
 tempfile = "3"
 tokio = { version = "1", features = ["io-util", "macros", "net", "process", "rt-multi-thread", "sync", "time"] }
 tokio-native-tls = "0.3"
-tokio-util = "0.7"
+tokio-util = { version = "0.7", features = ["io"] }
 webview2-com = "0.39"
 windows-numerics = "0.3"
 windows-registry = "0.6"

@@ -205,7 +205,7 @@ impl Setup {
             hurry(),
         );
         let (out, sent) = unbounded_channel();
-        let viewer = stream.join(out.clone(), false);
+        let viewer = stream.join(out.clone(), false, false);
         stream.set_room(viewer, (1000, 600));
         Self { world, stream, thread: Some(thread), places, out, sent, seen: vec![], viewer }
     }
@@ -432,7 +432,7 @@ fn the_preview_is_slow_only_while_it_shows_itself() {
     for here in [false, true] {
         let setup = Setup::new("", |world| world.window_here = here);
         let (out, mut sent) = unbounded_channel();
-        let preview = setup.stream.join(out, true);
+        let preview = setup.stream.join(out, true, false);
         setup.stream.turn(true);
         let mut count = 0;
         for step in 0..60 {
@@ -455,7 +455,7 @@ fn touches() {
     let mut setup = Setup::new("B", |_| {});
     setup.stream.turn(true);
     setup.first_picture();
-    let (stream, me, other) = (setup.stream.clone(), setup.viewer, setup.stream.join(setup.out.clone(), false));
+    let (stream, me, other) = (setup.stream.clone(), setup.viewer, setup.stream.join(setup.out.clone(), false, false));
     stream.finger(me, 0, Kind::Down, (0.5, 0.5));
     stream.finger(other, 0, Kind::Down, (1.0, 1.0)); // another device, so another finger for Windows
     stream.finger(me, 0, Kind::Move, (0.0, 0.0));
@@ -497,10 +497,46 @@ fn the_panel_is_as_large_as_the_display_and_there_only_while_somebody_looks() {
     setup.until("the end", |setup| setup.world.get().open == 0);
     // The preview in the window is enough for it.
     let (out, mut sent) = unbounded_channel();
-    setup.stream.join(out, true);
+    setup.stream.join(out, true, false);
     setup.until("a picture", |_| {
         std::iter::from_fn(|| sent.try_recv().ok()).any(|each| matches!(each, Message::Binary(_)))
     });
+}
+
+#[test]
+fn a_page_that_draws_the_panel_itself_gets_no_pictures_of_it() {
+    let mut setup = Setup::new(PANEL, |_| {});
+    setup.stream.turn(true);
+    setup.first_picture();
+    setup.drawn();
+    setup.stream.draws_panel(setup.viewer, true);
+    setup.until("the end of the browser", |setup| setup.world.get().open == 0);
+    let sent = setup.pictures().len();
+    setup.world.get().painted = vec![([100, 50, 140, 70], 200)];
+    sleep(Duration::from_millis(100));
+    assert_eq!((setup.pictures().len(), setup.world.get().opened.len()), (sent, 1));
+    // A preview that needs pictures gets them all the same, and only it.
+    let (out, mut preview) = unbounded_channel();
+    let number = setup.stream.join(out, true, false);
+    setup.until("a picture for the preview", |_| {
+        std::iter::from_fn(|| preview.try_recv().ok()).any(|each| matches!(each, Message::Binary(_)))
+    });
+    assert_eq!(setup.pictures().len(), sent);
+    setup.stream.leave(number);
+    // Of a Windows screen it needs pictures like everyone.
+    setup.stream.choose(choice("A"));
+    setup.until("the screen", |setup| setup.pictures().len() > sent);
+    setup.drawn();
+    // Back on the panel, no browser is opened for it, until it gives up.
+    setup.world.get().opened.clear();
+    setup.stream.choose(choice(PANEL));
+    setup.until("no more screen", |setup| setup.world.get().open == 0);
+    sleep(Duration::from_millis(50));
+    assert_eq!(setup.world.get().opened, []);
+    let sent = setup.pictures().len();
+    setup.stream.draws_panel(setup.viewer, false);
+    setup.until("pictures again", |setup| setup.pictures().len() > sent);
+    assert_eq!(setup.world.get().opened, [(PANEL.into(), (1000, 600))]);
 }
 
 #[test]
@@ -530,11 +566,11 @@ fn the_extra_monitor_is_there_only_while_a_display_shows_it() {
     let mut setup = Setup::new(EXTRA, |_| {});
     setup.stream.leave(setup.viewer);
     let (preview, _kept) = unbounded_channel();
-    setup.stream.join(preview, true);
+    setup.stream.join(preview, true, false);
     setup.stream.turn(true);
     sleep(Duration::from_millis(50));
     assert_eq!(setup.asked(), []); // the preview in the window is not enough
-    setup.viewer = setup.stream.join(setup.out.clone(), false);
+    setup.viewer = setup.stream.join(setup.out.clone(), false, false);
     setup.first_picture();
     assert_eq!(setup.asked(), [Some(((1024, 600), (2000, 0)))]);
     assert_eq!(*setup.places.lock().unwrap(), [(2000, 0)]);
@@ -548,7 +584,7 @@ fn the_extra_monitor_is_there_only_while_a_display_shows_it() {
     sleep(Duration::from_millis(50));
     assert!(setup.on()); // a page may load again
     setup.until("being put away", |setup| !setup.on());
-    setup.viewer = setup.stream.join(setup.out.clone(), false);
+    setup.viewer = setup.stream.join(setup.out.clone(), false, false);
     setup.stream.set_room(setup.viewer, (1280, 800));
     setup.until("coming back", |setup| setup.on());
     assert_eq!(setup.asked().iter().rev().flatten().next().unwrap().1, (0, 1000)); // where the user had put it

@@ -144,6 +144,7 @@ function render() {
   for (const radio of document.getElementsByName('zoom')) radio.checked = Number(radio.value) === settings.panel.zoom;
   $('switch-display').checked = button;
   $('switch-panel').checked = settings.panel.button;
+  $('direct').checked = settings.panel.direct;
   renderNow();
 }
 
@@ -637,6 +638,7 @@ function connectControls() {
   for (const radio of document.getElementsByName('hours')) radio.addEventListener('change', () => chooseHours(radio.value === '12'));
   $('set-up-panel').addEventListener('click', () => api.set_up_panel());
   for (const radio of document.getElementsByName('zoom')) radio.addEventListener('change', () => changePanel({ zoom: Number(radio.value) }));
+  $('direct').addEventListener('change', () => changePanel({ direct: $('direct').checked }));
 
   $('switch-display').addEventListener('change', () => changeDisplay({ button: $('switch-display').checked }));
   $('switch-panel').addEventListener('change', () => changePanel({ button: $('switch-panel').checked }));

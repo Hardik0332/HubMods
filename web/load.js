@@ -7,7 +7,6 @@
   if (viewOnly) return;
   const EVERY = 15000;
   const BEAT = 50; // milliseconds between timers
-  const OURS = ['reserve']; // see screen.js
   let since = performance.now();
 
   // Looks for one second.
@@ -38,17 +37,27 @@
   function pictures() {
     const size = (element) => (element.naturalWidth || element.videoWidth || element.width || 0)
       * (element.naturalHeight || element.videoHeight || element.height || 0) * 4;
-    return [...document.querySelectorAll('img, canvas, video')].reduce((sum, element) => sum + size(element), 0);
+    const pages = [document, panel_.page()?.document].filter(Boolean);
+    return pages.flatMap((page) => [...page.querySelectorAll('img, canvas, video')]).reduce((sum, element) => sum + size(element), 0);
   }
 
-  // Only what is ours: add-ons of a browser keep things here too.
+  // The panel keeps its settings here, too.
   function stored() {
     try {
-      return OURS.reduce((sum, name) => sum + (localStorage.getItem(name) === null ? 0 : name.length + localStorage.getItem(name).length), 0);
+      return Object.entries(localStorage).reduce((sum, [name, value]) => sum + name.length + value.length, 0);
     } catch { return 0; /* this browser keeps nothing */ }
   }
 
+  // Bytes that the panel got by itself.
+  function fetched() {
+    const times = panel_.page()?.performance;
+    const bytes = times ? times.getEntriesByType('resource').reduce((sum, each) => sum + each.transferSize, 0) : 0;
+    times?.clearResourceTimings();
+    return bytes;
+  }
+
   async function report() {
+    if (panel_.loads()) return; // that is over soon, and says nothing about later
     const { frames, late } = await pace();
     const now = performance.now();
     const took = now - since;
@@ -56,7 +65,7 @@
     send({
       t: 'load', frames, late, stored: stored(), pictures: pictures(),
       heap: performance.memory ? performance.memory.usedJSHeapSize : null,
-      speed: Math.round(received * 1000 / took), // bytes a second
+      speed: Math.round((received + fetched()) * 1000 / took), // bytes a second
       up: Math.round(now / 1000),
     });
     received = 0;

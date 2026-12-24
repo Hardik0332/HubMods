@@ -53,6 +53,7 @@
   // ---- panel
   $('tab-panel').click(); await wait(400);
   $('now-button').click(); await check('panel on', (s) => [s.mode, s.show], ['panel', true]);
+  for (const on of [false, true]) { $('direct').click(); await check(`draws itself ${on}`, (s) => [s.panel.direct, s.panel.zoom], [on, 125]); }
   for (const z of [100, 150, 175, 125]) { document.querySelector(`[name=zoom][value="${z}"]`).click(); await check(`zoom ${z}`, (s) => s.panel.zoom, z); }
   $('set-up-panel').click();
   if ($('panel-clock').getClientRects().length) { // only while PhoneBox runs. It is not really changed here

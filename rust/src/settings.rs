@@ -34,9 +34,9 @@ fn defaults() -> Map<String, Value> {
         // touches go back, the quality of the pictures in percent, and whether the deck has a
         // button to switch over.
         "display": {"monitor": "", "touch": true, "quality": 70, "button": false},
-        // Whether the screens have buttons to switch to the panel and away, and how large all on it
-        // is, in percent.
-        "panel": {"button": false, "zoom": 125},
+        // Whether the screens have buttons to switch to the panel and away, how large all on it is,
+        // in percent, and whether screens draw it themselves instead of getting pictures of it.
+        "panel": {"button": false, "zoom": 125, "direct": true},
         "button_offered": false, // whether the display's button was turned on once, or the user decided about it
         "place": null, // where the extra monitor is on the desktop: [left, top], once Windows has placed it
         "screens": [], // allowed browsers: {id, name, key}, where key is the fingerprint of a secret
@@ -149,9 +149,8 @@ fn check(name: &str, value: &Value) -> bool {
                 monitor.is_string() && touch.is_boolean() && whole(quality, 30, 95) && button.is_boolean()
             })
         }
-        "panel" => {
-            parts(value, ["button", "zoom"]).is_some_and(|[button, zoom]| button.is_boolean() && whole(zoom, 100, 200))
-        }
+        "panel" => parts(value, ["button", "zoom", "direct"])
+            .is_some_and(|[button, zoom, direct]| button.is_boolean() && whole(zoom, 100, 200) && direct.is_boolean()),
         "place" => {
             value.is_null()
                 || list.is_some_and(|list| list.len() == 2 && list.iter().all(|each| whole(each, -100_000, 100_000)))
@@ -179,6 +178,7 @@ fn checked(name: &str, mut value: Value) -> Result<Value, String> {
         && let Some(panel) = value.as_object_mut()
     {
         panel.entry("zoom").or_insert_with(|| 125.into()); // 0.8.0 had none
+        panel.entry("direct").or_insert_with(|| true.into()); // nor had 0.11.0 this
     }
     if check(name, &value) { Ok(value) } else { Err(format!("{name} cannot be {value}")) }
 }
@@ -275,6 +275,11 @@ impl Settings {
     /// How large all on the panel is, in percent.
     pub fn zoom(&self) -> u8 {
         self.values["panel"]["zoom"].as_u64().and_then(|zoom| zoom.try_into().ok()).unwrap_or(100)
+    }
+
+    /// Whether screens draw the panel themselves, if they can.
+    pub fn direct(&self) -> bool {
+        self.values["panel"]["direct"] == true
     }
 
     /// What pictures are sent of: the chosen Windows screen, or the panel, where touches always count.
@@ -403,6 +408,7 @@ mod tests {
             json!({"panel": {}}),
             json!({"panel": {"button": true, "zoom": 90}}),
             json!({"panel": {"button": true, "zoom": "125"}}),
+            json!({"panel": {"button": true, "zoom": 125, "direct": "yes"}}),
             json!({"unknown": 1}),
             json!({"gap": 5, "radius": 99}),
             night("when", "noon".into()),
@@ -489,6 +495,10 @@ mod tests {
         assert_eq!(ways(json!({"mode": "panel"})), (Mode::Panel, vec![Mode::Deck, Mode::Display]));
         settings.update(changes(json!({"panel": {"button": true, "zoom": 150}}))).unwrap();
         assert_eq!((settings.zoom(), Settings::load(folder.path()).zoom()), (150, 150));
+        // Screens draw it themselves, also after an update, until the user does not want that.
+        assert!(settings.direct() && Settings::load(folder.path()).direct());
+        settings.update(changes(json!({"panel": {"button": true, "zoom": 150, "direct": false}}))).unwrap();
+        assert!(!settings.direct());
         // Its touches count, whatever was chosen for the display.
         let display = json!({"monitor": "B", "touch": false, "quality": 85, "button": false});
         settings.update(changes(json!({"display": display}))).unwrap();

@@ -20,7 +20,7 @@ use crate::elgato::Connector;
 use crate::extra;
 use crate::keeper::{self, HomeNetwork, Keeper};
 use crate::links;
-use crate::page::{Action, HubPage};
+use crate::page::{Action, Direct, HubPage};
 use crate::panel::Zoom;
 use crate::phonebox::{self, PhoneBox};
 use crate::profiles::AppProfiles;
@@ -207,14 +207,16 @@ impl Engine {
     }
 
     fn show_mode(&self) {
-        let (mode, ways, choice) = {
+        let (mode, ways, choice, direct) = {
             let settings = self.settings();
-            (settings.mode(), settings.ways(), settings.pictures())
+            let direct = Direct { phonebox: self.phonebox.clone(), zoom: settings.zoom() };
+            (settings.mode(), settings.ways(), settings.pictures(), settings.direct().then_some(direct))
         };
         // Not on the way to the deck, or the desktop would flash up in place of the panel.
         if mode != Mode::Deck {
             self.stream.choose(choice);
         }
+        self.page.set_direct(direct);
         self.page.set_mode(mode, ways);
         self.stream.turn(mode != Mode::Deck);
         if mode != Mode::Deck {

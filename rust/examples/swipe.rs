@@ -88,7 +88,7 @@ fn play(device: &'static str, film: &Film) {
     let player = Player(device, film.clone());
     let (stream, thread) = ScreenStream::start(choice, None, || (player, NoExtra), |_| {}, Pace::default());
     let (out, mut sent) = tokio::sync::mpsc::unbounded_channel();
-    let viewer = stream.join(out, false);
+    let viewer = stream.join(out, false, false);
     stream.set_room(viewer, SIZE);
     stream.turn(true);
     let mut pixels = vec![0; (SIZE.0 * SIZE.1 * 3) as usize];

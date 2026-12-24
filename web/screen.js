@@ -28,6 +28,7 @@ const screen_ = (() => {
       return button;
     }));
     counted = { pictures: 0, unpack: 0, bytes: 0, since: 0 };
+    panel_.set(message.panel, mode === 'panel');
     if (mode === 'deck') return endVideo();
     room();
     if (!described) {
@@ -385,7 +386,7 @@ const screen_ = (() => {
     window.addEventListener('resize', () => { if (mode !== 'deck') room(); });
   }
 
-  return { setMode, setSize, setVideo, draw, film };
+  return { setMode, setSize, setVideo, endVideo, draw, film };
 })();
 
 connect(); // only now can every message be handled

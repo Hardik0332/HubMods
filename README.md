@@ -28,7 +28,7 @@ Closing the window keeps your screen running. Open or quit HubMods from its tray
 
 - **Keys, icons and profiles** are set in the Stream Deck app. HubMods sets the grid and the look.
 - **Display** shows a Windows screen instead of the deck, and passes touches back to Windows: a copy of one of your screens, or an extra monitor that extends your desktop. The extra monitor needs a driver, which HubMods adds and removes with your permission. It is not made for games, films or sound.
-- **Panel** shows the panel of PhoneBox instead of the deck. It needs neither the Stream Deck app, WSL nor an extra monitor. What is on it is chosen in PhoneBox, where it is the device `hub`.
+- **Panel** shows the panel of PhoneBox instead of the deck. It needs neither the Stream Deck app, WSL nor an extra monitor. What is on it is chosen in PhoneBox, where it is the device `hub`. The screen draws it itself if its browser can, which makes swiping smooth. Otherwise it gets pictures.
 - **Each layout** is a separate device in the Stream Deck app, with its own profiles. **Custom** shows the top-left part of the 8 × 4 deck.
 - **Keys that follow the app you use** are Stream Deck's Smart Profiles. They pause while the Stream Deck window is open. **Keys for your apps** in the **Deck** tab makes them for 22 apps, such as browsers, Microsoft Office, Zoom, Figma, Adobe's apps and code editors.
 - **Security:** anyone who can press a key, or a button on the panel, can run its action. HubMods accepts only your Hub and this PC.

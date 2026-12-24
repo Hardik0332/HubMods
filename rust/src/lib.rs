@@ -15,6 +15,7 @@ pub mod engine;
 pub mod extra;
 pub mod film;
 pub mod find;
+pub mod gateway;
 pub mod grab;
 pub mod keeper;
 pub mod key_icons;
