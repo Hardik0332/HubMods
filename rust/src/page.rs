@@ -1,6 +1,6 @@
 //! Serves the page on the Hub and carries images and touches over a WebSocket.
 
-use std::collections::{BTreeMap, BTreeSet};
+use std::collections::{BTreeMap, BTreeSet, VecDeque};
 use std::net::{IpAddr, Ipv4Addr, SocketAddr};
 use std::sync::{Arc, Mutex, MutexGuard};
 use std::time::{Duration, Instant};
@@ -33,6 +33,10 @@ use crate::touch::Kind;
 const COOKIE: &str = "hubmods";
 const YEARS_10: u32 = 10 * 365 * 24 * 3600;
 const STRIP_PARTS: usize = 60;
+/// Of an hour, at one every 15 seconds.
+const LOADS: usize = 240;
+/// How often the log hears about the load.
+const TELL_LOAD: Duration = Duration::from_secs(600);
 const LONGEST_MESSAGE: usize = 4096;
 /// A page that says nothing for longer is asked whether it is still there.
 const QUIET: Duration = Duration::from_secs(10);
@@ -51,6 +55,7 @@ const FILES: &[(&str, &str, &[u8])] = files! {
     "index.html": "text/html; charset=utf-8",
     "join.html": "text/html; charset=utf-8",
     "keepalive.png": "image/png",
+    "load.js": "text/javascript; charset=utf-8",
     "receiver.js": "text/javascript; charset=utf-8",
     "screen.js": "text/javascript; charset=utf-8",
     "silence.wav": "audio/wav",
@@ -91,6 +96,37 @@ struct Page {
     held: BTreeSet<u8>,
     held_dials: BTreeSet<u8>,
     hidden_since: Option<Instant>,
+    loads: VecDeque<Load>,
+    /// When the log last heard about them.
+    told: Option<Instant>,
+}
+
+/// How much a page asks of its screen, as far as the page can see that.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Load {
+    /// Pictures a second, or none while something covers the page.
+    pub frames: Option<f64>,
+    /// How late timers are, in milliseconds.
+    pub late: f64,
+    /// Bytes: of the page, if its browser says so, with its unpacked pictures, and what it keeps.
+    pub memory: Option<f64>,
+    pub stored: f64,
+    /// Bytes a second from this PC.
+    pub speed: f64,
+    /// Seconds since the page was opened.
+    pub up: f64,
+}
+
+/// What a screen said about its load.
+#[derive(Clone, Debug)]
+pub struct Loads {
+    /// The id of an allowed browser, or none for the Google display.
+    pub screen: Option<String>,
+    pub now: Load,
+    /// The fewest pictures and the latest timers of the last hour, and the memory at its beginning.
+    pub fewest: Option<f64>,
+    pub latest: f64,
+    pub before: Option<f64>,
 }
 
 struct State {
@@ -216,6 +252,23 @@ impl HubPage {
         let hub = state.pages.iter().filter(|page| page.remote == state.hub_host);
         let since: Option<Vec<Instant>> = hub.map(|page| page.hidden_since).collect();
         since.unwrap_or_default().into_iter().max().map_or(Duration::ZERO, |since| since.elapsed())
+    }
+
+    /// How hard the screens work that are open now. Nothing of the preview and of this PC.
+    pub fn loads(&self) -> Vec<Loads> {
+        let state = self.state();
+        let real = state.pages.iter().filter(|page| page.screen.is_some() || page.remote == state.hub_host);
+        real.filter_map(|page| {
+            let loads = &page.loads;
+            Some(Loads {
+                screen: page.screen.clone().filter(|_| page.remote != state.hub_host),
+                now: *loads.back()?,
+                fewest: loads.iter().filter_map(|each| each.frames).reduce(f64::min),
+                latest: loads.iter().map(|each| each.late).fold(0.0, f64::max),
+                before: loads.iter().find_map(|each| each.memory),
+            })
+        })
+        .collect()
     }
 
     /// The allowed browsers that show the deck now.
@@ -520,6 +573,31 @@ impl State {
                     page.hidden_since = hidden.then(Instant::now);
                 }
             }
+            "load" => {
+                let number = |name: &str| message[name].as_f64().filter(|each| (0.0..1e12).contains(each));
+                let (Some(late), Some(stored), Some(speed), Some(up)) =
+                    (number("late"), number("stored"), number("speed"), number("up"))
+                else {
+                    return;
+                };
+                let memory = number("heap").map(|heap| heap + number("pictures").unwrap_or(0.0));
+                let page = &mut self.pages[at];
+                if page.loads.len() == LOADS {
+                    page.loads.pop_front();
+                }
+                page.loads.push_back(Load { frames: number("frames"), late, memory, stored, speed, up });
+                if page.told.is_none_or(|told| told.elapsed() >= TELL_LOAD) {
+                    page.told = Some(Instant::now());
+                    info!(
+                        "page on {}: load: {} pictures a second drawn, timers {late:.0} ms late, {} memory, {stored:.0} \
+                         bytes kept, {:.0} KB a second",
+                        page.remote,
+                        number("frames").map_or("no".into(), |frames| format!("{frames:.0}")),
+                        memory.map_or("unknown".into(), |memory| format!("{:.1} MB", memory / 1e6)),
+                        speed / 1e3,
+                    );
+                }
+            }
             "note" => {
                 let note = message["text"].as_str().map_or_else(|| message["text"].to_string(), String::from);
                 info!("page on {}: {}", self.pages[at].remote, note.chars().take(300).collect::<String>());
@@ -785,6 +863,8 @@ impl HubPage {
             held: BTreeSet::new(),
             held_dials: BTreeSet::new(),
             hidden_since: None,
+            loads: VecDeque::new(),
+            told: None,
         });
         number
     }

@@ -473,6 +473,15 @@ Also seen on 2026-12-24 with the installed program: HubMods started PhoneBox its
 
 The window can be tried with the real engine in a browser: `cargo run --release --example window <folder> <port>`. `rust/examples/window.js` clicks every control there and asks the engine whether it arrived: 59 checks. What would change the PC is only printed.
 
+**What HubMods uses, since 0.11.0.** The user wanted to see whether HubMods takes memory and storage of the Hub or puts pressure on it. Under Settings there is a card for each screen that is open and one for the PC.
+
+- A page cannot see the memory or storage of the whole device, and the Hub does not tell them over the network either (asked on 2026-12-24: it says its version, its network and for how long it has been on). So the card shows the part of our page, and whether the device keeps up: `web/load.js` counts for one second in every 15 how many pictures it draws and how late its timers are. Relaxed is at least 50 pictures and at most 15 ms late.
+- The memory is what the browser says about scripts, which it rounds and renews only now and then, and four bytes for each pixel of our pictures. Whether it grows over hours counts more than the number itself.
+- HubMods keeps one short value on a screen (`reserve`, for videos). All files are sent with `no-store`.
+- For how long the Hub has been on is asked once a minute while Settings is open. A device with too much to do would start anew.
+- On the PC: HubMods with all it started, its browser, the processor since the last look, and its folders (`rust/src/usage.rs`). PhoneBox counts on its own. The memory of Linux is not in it, because Windows does not let a program without administrator rights ask for it.
+- The log gets a line about the load of each screen every 10 minutes, for the long run.
+
 **Still missing, known:** HubMods does not say when there is a new version (needs the website). It opens itself on one Google display at a time. The dim clock is only for the deck: PhoneBox has a night mode of its own, the display has none. The display has no sound. The window is only in English.
 
 ## 13. Risks

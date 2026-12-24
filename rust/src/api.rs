@@ -2,7 +2,7 @@
 
 use std::path::PathBuf;
 use std::sync::{Arc, Mutex};
-use std::time::Instant;
+use std::time::{Duration, Instant};
 
 use log::{info, warn};
 use serde_json::{Map, Value, json};
@@ -16,7 +16,8 @@ use crate::phonebox::DOWNLOAD;
 use crate::profiles::ProfileError;
 use crate::settings::WEB_PORT;
 use crate::stream::EXTRA;
-use crate::{display, extra, find, keeper};
+use crate::usage::Meter;
+use crate::{cast, display, extra, find, keeper};
 
 const RUN: &str = r"Software\Microsoft\Windows\CurrentVersion\Run";
 const NAME: &str = "HubMods";
@@ -28,9 +29,20 @@ pub struct Api {
     /// Why nothing works, for the user.
     pub problem: Mutex<String>,
     pub log_file: PathBuf,
+    pub meter: Arc<Meter>,
+    /// When the Hub was asked last, which one, and for how many seconds it had been on.
+    pub uptime: Mutex<Option<(Instant, String, Option<f64>)>>,
 }
 
+/// The Hub is asked again after so long.
+const ASK_AGAIN: Duration = Duration::from_secs(60);
+
 impl Api {
+    pub fn new(engine: Arc<Engine>, log_file: PathBuf, folders: Vec<PathBuf>) -> Self {
+        let meter = Arc::new(Meter::new(folders));
+        Self { engine, problem: Mutex::default(), log_file, meter, uptime: Mutex::default() }
+    }
+
     /// Answers a question of the page. Null if there is nothing to say.
     pub async fn answer(&self, name: &str, words: &[Value]) -> Value {
         let text = |at: usize| words.get(at).and_then(Value::as_str).unwrap_or("");
@@ -42,6 +54,7 @@ impl Api {
                 return self.change(words.first().and_then(Value::as_object).cloned().unwrap_or_default()).await;
             }
             "search" => return search().await,
+            "usage" => return self.usage().await,
             "app_keys" => return self.app_keys().await,
             "add_app_keys" => {
                 return self
@@ -126,6 +139,56 @@ impl Api {
                 "known": known,
             },
         })
+    }
+
+    /// What HubMods uses, here and on the screens.
+    async fn usage(&self) -> Value {
+        let hub = self.engine.settings().hub();
+        let known = self.engine.page.known_screens();
+        let name = |id: &Option<String>| match id {
+            Some(id) => known.iter().find(|each| each.id == *id).map_or("", |each| &each.name),
+            None => &hub.name,
+        };
+        let screens: Vec<_> = self
+            .engine
+            .page
+            .loads()
+            .iter()
+            .map(|each| {
+                let now = each.now;
+                json!({
+                    "name": name(&each.screen), "hub": each.screen.is_none(), "frames": now.frames, "late": now.late,
+                    "memory": now.memory, "stored": now.stored, "speed": now.speed, "up": now.up,
+                    "fewest": each.fewest, "latest": each.latest, "before": each.before,
+                })
+            })
+            .collect();
+        let meter = self.meter.clone();
+        let look = move || {
+            let pc = meter.look();
+            json!({
+                "own": pc.own, "browser": pc.browser, "phonebox": pc.phonebox, "processor": pc.processor,
+                "storage": pc.storage,
+            })
+        };
+        json!({"pc": blocking(look).await, "screens": screens, "uptime": self.uptime_of(&hub.host).await})
+    }
+
+    async fn uptime_of(&self, host: &str) -> Option<f64> {
+        let last = || self.uptime.lock().unwrap_or_else(|broken| broken.into_inner());
+        if host.is_empty() {
+            return None;
+        }
+        let known = last().clone().filter(|(when, whose, _)| when.elapsed() < ASK_AGAIN && whose == host);
+        let (when, _, seconds) = match known {
+            Some(known) => known,
+            None => {
+                let fresh = (Instant::now(), host.to_string(), cast::uptime(host).await);
+                *last() = Some(fresh.clone());
+                fresh
+            }
+        };
+        seconds.map(|seconds| seconds + when.elapsed().as_secs_f64())
     }
 
     /// What went wrong, or an empty text.

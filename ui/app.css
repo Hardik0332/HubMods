@@ -291,6 +291,22 @@ h3 { font-size: 14px; font-weight: 600; }
 .settings summary { font-size: 14px; font-weight: 500; padding: 5px 0; }
 .settings details p { margin-top: 0; color: var(--quiet); user-select: text; }
 
+.wide { grid-column: 1 / -1; }
+.settings section.wide { justify-items: stretch; }
+#usage { display: grid; grid-template-columns: repeat(auto-fit, minmax(330px, 1fr)); gap: 14px; }
+#usage > div { padding: 16px 18px; border: 1px solid var(--line); border-radius: 12px; background: var(--raised); display: grid; gap: 12px; align-content: start; }
+#usage h3 { margin: 0; font-size: 15px; }
+#usage p { display: flex; align-items: center; gap: 8px; color: var(--quiet); }
+#usage p::before { content: ""; flex: none; width: 8px; height: 8px; border-radius: 50%; background: var(--quiet); }
+#usage p.good { color: var(--good); }
+#usage p.busy { color: var(--wait); }
+#usage p.bad { color: var(--bad); }
+#usage p.good::before, #usage p.busy::before, #usage p.bad::before { background: currentColor; }
+#usage dl { display: grid; grid-template-columns: auto 1fr; gap: 6px 18px; margin: 0; }
+#usage dt { color: var(--quiet); }
+#usage dd { margin: 0; text-align: right; font-variant-numeric: tabular-nums; }
+#usage dd small { color: var(--quiet); }
+
 /* ---- the first start */
 
 #welcome { width: 100%; max-width: 760px; margin: 0 auto; padding: 40px 28px; display: grid; gap: 28px; }

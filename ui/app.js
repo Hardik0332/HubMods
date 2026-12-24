@@ -158,6 +158,7 @@ function showTab(name) {
   for (const part of document.querySelectorAll('[data-tab]')) part.classList.toggle('away', !part.dataset.tab.split(' ').includes(name));
   if (name === 'display') listMonitors();
   if (name === 'panel') lookForPhoneBox();
+  if (name === 'settings') showUsage();
   if (name === 'settings' && settings.hub.host && !$('hubs').childElementCount) {
     $('hubs').replaceChildren(hubButton({ ...settings.hub, model: 'Your display' })); // known without a search
   }
@@ -430,6 +431,77 @@ async function search() {
   }
 }
 
+// ---- what HubMods uses
+
+const amount = (bytes) => {
+  if (bytes < 1000) return `${Math.round(bytes)} bytes`;
+  const [size, unit] = bytes < 1e6 ? [bytes / 1e3, 'KB'] : bytes < 1e9 ? [bytes / 1e6, 'MB'] : [bytes / 1e9, 'GB'];
+  return `${size < 10 ? size.toFixed(1) : Math.round(size)} ${unit}`;
+};
+const lasting = (seconds) => {
+  const [days, hours, minutes] = [Math.floor(seconds / 86400), Math.floor(seconds / 3600) % 24, Math.floor(seconds / 60) % 60];
+  if (days) return `${days} d ${hours} h`;
+  return hours ? `${hours} h ${minutes} min` : minutes ? `${minutes} min` : 'less than a minute';
+};
+
+// Whether a screen keeps up: it should draw nearly 60 pictures a second, and its timers should be in time.
+function strain({ frames, late }) {
+  if (frames === null) return ['', 'Shows something else right now'];
+  if (frames >= 50 && late <= 15) return ['good', 'Relaxed. It has no trouble with HubMods.'];
+  if (frames >= 25 && late <= 60) return ['busy', 'Busy right now. That is normal while something moves.'];
+  return ['bad', 'At its limit right now. If it stays so, restart the screen, or choose Smoothest in the Display tab.'];
+}
+
+function usageCard(name, [kind, verdict], rows) {
+  const card = document.createElement('div');
+  const list = document.createElement('dl');
+  for (const [what, value, more] of rows) {
+    const field = make('dd', value);
+    if (more) field.append(' ', make('small', more));
+    list.append(make('dt', what), field);
+  }
+  card.append(make('h3', name), Object.assign(make('p', verdict), { className: kind }), list);
+  return card;
+}
+
+function screenCard({ name, hub, frames, late, memory, stored, speed, up, fewest, before }, uptime) {
+  const rows = [
+    memory === null ? ['Memory', 'Not told by this screen'] : ['Memory', amount(memory), up > 900 && before ? `at first ${amount(before)}` : ''],
+    ['Storage', amount(stored), stored < 1000 ? 'next to nothing' : ''],
+    ['Pictures it can draw', frames === null ? '–' : `${frames} a second`, up > 900 && fewest !== null ? `fewest ${fewest} in the last hour` : frames !== null && frames <= 62 ? 'of 60' : ''],
+    ['Reacts after', `${Math.max(1, late)} ms`],
+    ['Gets from this PC', `${amount(speed)} a second`],
+    ['HubMods open for', lasting(up)],
+  ];
+  if (hub && uptime) rows.push(['On without a restart for', lasting(uptime)]);
+  return usageCard(name || 'Your screen', strain({ frames, late }), rows);
+}
+
+function pcCard({ own, browser, phonebox: box, processor, storage }) {
+  const busy = processor !== null && processor > 10;
+  const rows = [
+    ['Memory', amount(own + browser), browser ? `${amount(browser)} of it for this window and the panel` : ''],
+    ['Processor', processor === null ? '…' : processor < 0.1 ? 'less than 0.1 %' : `${processor.toFixed(1)} %`],
+    ['Storage', amount(storage)],
+  ];
+  if (box) rows.push(['PhoneBox, besides', amount(box), 'memory']);
+  return usageCard('This PC', busy ? ['busy', 'Working hard right now'] : ['good', 'Relaxed'], rows);
+}
+
+let looking = false;
+async function showUsage() {
+  if (looking) return;
+  looking = true;
+  try {
+    const { pc, screens, uptime } = await api.usage();
+    const cards = screens.map((screen) => screenCard(screen, uptime));
+    if (!cards.length) cards.push(usageCard('Your screen', ['', hasScreen() ? 'Tells it a few seconds after HubMods opened there.' : 'No screen yet'], []));
+    $('usage').replaceChildren(...cards, pcCard(pc));
+  } finally {
+    looking = false;
+  }
+}
+
 // ---- the first start
 
 const chosenPurpose = () => [...document.getElementsByName('purpose')].find((radio) => radio.checked)?.value;
@@ -671,9 +743,11 @@ function take(state) {
   renderGuide();
 }
 
+let polls = 0;
 async function poll() {
   try {
     if (tab === 'panel') lookForPhoneBox();
+    if (tab === 'settings' && !(++polls % 3)) showUsage();
     const state = await api.state();
     if (!changing) take(state);
   } finally {

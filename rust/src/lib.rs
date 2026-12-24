@@ -35,4 +35,5 @@ pub mod secrets;
 pub mod settings;
 pub mod stream;
 pub mod touch;
+pub mod usage;
 pub mod video;

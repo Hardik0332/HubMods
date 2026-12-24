@@ -10,7 +10,7 @@ use hubmods::display::{Monitor, Size};
 use hubmods::dock::Stroke;
 use hubmods::grab::Grab;
 use hubmods::models::Model;
-use hubmods::page::{Action, HubPage};
+use hubmods::page::{Action, HubPage, Load};
 use hubmods::screens::Screens;
 use hubmods::settings::{DisplayChoice, Mode};
 use hubmods::stream::{NoExtra, Pace, Pictures, ScreenStream, Windows};
@@ -321,6 +321,25 @@ async fn hidden_counts_only_on_the_hub() {
     browser.send(json!({"t": "beat", "visible": "visible"})).await;
     browser.read().await;
     assert_eq!(setup.page.hidden_for(), Duration::ZERO);
+}
+
+#[tokio::test]
+async fn screens_say_how_hard_they_work() {
+    let setup = Setup::xl().await;
+    let mut browser = setup.browser().await;
+    let load = |frames: Value, late: u32, heap: Value| json!({"t": "load", "frames": frames, "late": late, "heap": heap, "pictures": 1000, "stored": 11, "speed": 5, "up": 30});
+    browser.send(load(json!(60), 2, json!(7000))).await;
+    browser.send(json!({"t": "load", "frames": 60, "late": "much"})).await; // nonsense
+    browser.send(load(json!(31), 40, json!(9000))).await;
+    browser.send(load(json!(null), 3, json!(-1))).await; // covered, and it does not say its memory
+    browser.read().await;
+    assert!(setup.page.loads().is_empty()); // this PC is no screen
+    setup.page.set_hub("127.0.0.1");
+    let loads = setup.page.loads();
+    let [loads] = &loads[..] else { panic!("{loads:?}") };
+    let now = Load { frames: None, late: 3.0, memory: None, stored: 11.0, speed: 5.0, up: 30.0 };
+    assert_eq!((loads.now, &loads.screen), (now, &None));
+    assert_eq!((loads.fewest, loads.latest, loads.before), (Some(31.0), 40.0, Some(8000.0)));
 }
 
 #[tokio::test]

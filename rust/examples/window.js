@@ -68,6 +68,8 @@
   $('switch-display').click(); await check('button display off', (s) => s.display.button, false);
   $('autostart').click(); $('log').click(); $('quit').click(); await wait(200);
   is('version', /^\d+\.\d+\.\d+$/.test(see('version')), true);
+  await wait(3500); is('usage', [...document.querySelectorAll('#usage > div')].map((card) => card.querySelector('h3').textContent).includes('This PC'), true);
+  is('memory here', /^\d+(\.\d)? [MG]B/.test([...document.querySelectorAll('#usage dd')].at(-($('usage').innerText.includes('PhoneBox') ? 4 : 3)).textContent), true);
   is('address', /^\d+\.\d+\.\d+\.\d+:\d+$/.test(document.querySelector('.settings .address').textContent), true);
   $('search').click(); await wait(5500);
   is('found', [...$('hubs').children].length >= 1 || see('search-text').length > 5, true);

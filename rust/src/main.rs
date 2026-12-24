@@ -5,7 +5,7 @@ mod tray;
 
 use std::borrow::Cow;
 use std::path::PathBuf;
-use std::sync::{Arc, Mutex};
+use std::sync::Arc;
 
 use hubmods::api::{Api, open};
 use hubmods::engine::Engine;
@@ -75,6 +75,17 @@ impl Place {
     }
 }
 
+impl Place {
+    /// All that belongs to HubMods.
+    fn folders(&self) -> Vec<PathBuf> {
+        let program = std::env::current_exe().ok().and_then(|own| Some(own.parent()?.to_path_buf()));
+        // Only where the installer put it. Elsewhere other things are next to it.
+        let installed = program.filter(|folder| folder.join("unins000.exe").exists());
+        let cache = self.cache.parent().filter(|cache| *cache != self.data).map(PathBuf::from);
+        [Some(self.data.clone()), cache, installed].into_iter().flatten().collect()
+    }
+}
+
 struct Open {
     window: Window,
     _view: WebView,
@@ -119,7 +130,7 @@ fn main() {
             return;
         }
     };
-    let api = Arc::new(Api { engine: engine.clone(), problem: Mutex::default(), log_file });
+    let api = Arc::new(Api::new(engine.clone(), log_file, place.folders()));
     let port = if place.test { WEB_PORT + 10 } else { WEB_PORT };
     runtime.spawn(run(api.clone(), port));
 

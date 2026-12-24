@@ -15,6 +15,7 @@ let keys = new Map(); // by the deck's key number
 let socket = null;
 let build = null;
 let lostAt = Date.now();
+let received = 0; // bytes, for load.js
 
 function send(message) {
   if (socket && socket.readyState === WebSocket.OPEN) socket.send(JSON.stringify(message));
@@ -270,6 +271,7 @@ function connect() {
   socket.binaryType = 'arraybuffer';
   socket.onopen = () => { lostAt = null; beat(); };
   socket.onmessage = ({ data }) => {
+    received += data.byteLength || data.length;
     if (typeof data === 'string') return receive(JSON.parse(data));
     const bytes = new Uint8Array(data);
     if (bytes[0] === 2) return drawStrip(bytes);

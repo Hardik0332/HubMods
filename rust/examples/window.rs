@@ -66,7 +66,7 @@ async fn main() {
     let (folder, port): (PathBuf, u16) = ((&words[0]).into(), words[1].parse().unwrap());
     let ports = Ports { dock: 6343, deck: 6344, tunnel: 6345, announce: false };
     let engine = Arc::new(Engine::new(Settings::load(&folder), ports, folder.join("panel")).unwrap());
-    let api = Arc::new(Api { engine: engine.clone(), problem: Default::default(), log_file: folder.join("log") });
+    let api = Arc::new(Api::new(engine.clone(), folder.join("log"), vec![folder.clone()]));
     let running = tokio::spawn(async move { engine.run(PAGE).await });
     let script = [(header::CONTENT_TYPE, "text/javascript; charset=utf-8")];
     let router = Router::new()

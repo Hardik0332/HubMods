@@ -342,8 +342,15 @@ fn what_rests_turns_sharp_while_something_else_moves() {
     }
 }
 
-#[test]
-fn a_slow_display_gets_lighter_pictures() {
+/// The bytes of the largest part of a picture. Small ones that came to rest are sharp in any case.
+fn heaviest(message: &[u8]) -> usize {
+    let first = 3 + usize::from(message[1]) * 12;
+    let heads = message[first..].chunks(12).take(usize::from(message[2]));
+    heads.map(|head| u32::from_le_bytes(head[8..12].try_into().unwrap()) as usize).max().unwrap_or(0)
+}
+
+/// The largest of the last pictures for a display that needs so long for each of them.
+fn settled(needs: Duration) -> usize {
     let mut setup = Setup::new("", |_| {});
     setup.stream.turn(true);
     let mut sizes = vec![];
@@ -354,16 +361,21 @@ fn a_slow_display_gets_lighter_pictures() {
         setup.world.get().painted = stripes.collect();
         setup.until("a picture", |setup| setup.pictures().len() > next);
         let last = setup.all().iter().rev().find_map(|each| match each {
-            Message::Binary(bytes) => Some(bytes.len()),
+            Message::Binary(bytes) => Some(heaviest(bytes)),
             _ => None,
         });
         sizes.push(last.unwrap());
-        sleep(Duration::from_millis(100)); // it needs so long
+        sleep(needs);
         setup.drawn();
     }
     // The first ones are still finding their pace.
-    let largest = |sizes: &[usize]| sizes.iter().copied().max().unwrap();
-    assert!(largest(&sizes[12..]) < largest(&sizes[4..8]), "{sizes:?}");
+    sizes[12..].iter().copied().max().unwrap()
+}
+
+#[test]
+fn a_slow_display_gets_lighter_pictures() {
+    let (slow, fast) = (settled(Duration::from_millis(100)), settled(Duration::from_millis(5)));
+    assert!(slow * 10 < fast * 9, "{slow} and {fast} bytes"); // painted stripes are light in any case
 }
 
 #[test]

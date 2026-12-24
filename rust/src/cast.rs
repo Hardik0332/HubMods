@@ -369,12 +369,21 @@ impl<'a> Talk<'a> {
 
 /// The id the device at this address gives itself, or nothing if it does not say.
 pub async fn identify(host: &str) -> Option<String> {
+    about(host, "device_info,name", id_in).await
+}
+
+/// For how many seconds the device has been on. If it had too much to do, it would start anew.
+pub async fn uptime(host: &str) -> Option<f64> {
+    about(host, "uptime", |answer| said(answer)?["uptime"].as_f64()).await
+}
+
+/// Asks the device about itself. `read` gets what came so far, until it finds something.
+async fn about<T>(host: &str, what: &str, read: impl Fn(&str) -> Option<T>) -> Option<T> {
     for (port, safe) in [(8443, true), (8008, false)] {
         let answer = async {
             let mut stream = connect(host, port, safe).await.ok()?;
-            let question = format!(
-                "GET /setup/eureka_info?params=device_info,name HTTP/1.1\r\nHost: {host}\r\nConnection: close\r\n\r\n"
-            );
+            let question =
+                format!("GET /setup/eureka_info?params={what} HTTP/1.1\r\nHost: {host}\r\nConnection: close\r\n\r\n");
             stream.write_all(question.as_bytes()).await.ok()?;
             stream.flush().await.ok()?;
             // Not every device hangs up afterwards, so read only until the answer is complete.
@@ -382,22 +391,27 @@ pub async fn identify(host: &str) -> Option<String> {
             while answer.len() < LARGEST {
                 let length = stream.read(&mut part).await.ok().filter(|length| *length > 0)?;
                 answer.extend_from_slice(&part[..length]);
-                if let Some(id) = id_in(&String::from_utf8_lossy(&answer)) {
-                    return Some(id);
+                if let Some(found) = read(&String::from_utf8_lossy(&answer)) {
+                    return Some(found);
                 }
             }
             None
         };
-        if let Ok(Some(id)) = timeout(Duration::from_secs(3), answer).await {
-            return Some(id);
+        if let Ok(Some(found)) = timeout(Duration::from_secs(3), answer).await {
+            return Some(found);
         }
     }
     None
 }
 
-fn id_in(answer: &str) -> Option<String> {
+/// The answer, once all of it is there.
+fn said(answer: &str) -> Option<Value> {
     let body = &answer[answer.find("\r\n\r\n")? + 4..];
-    let about: Value = serde_json::from_str(body.get(body.find('{')?..=body.rfind('}')?)?).ok()?;
+    serde_json::from_str(body.get(body.find('{')?..=body.rfind('}')?)?).ok()
+}
+
+fn id_in(answer: &str) -> Option<String> {
+    let about = said(answer)?;
     let id = about["device_info"]["ssdp_udn"].as_str().or(about["ssdp_udn"].as_str())?;
     tidy_id(id)
 }
