@@ -475,7 +475,22 @@ A trap for the next one who measures: touches made by the debugging port of a br
 
 **On the real Hub, 2026-12-25:** it took over after 13.2 s. At rest it draws 58 pictures a second, with 24.5 MB and 18.5 KB kept. While swiped, its page drew only **17 and 23 pictures a second**, one after 31 ms, 5 of 100 later than 108 to 230 ms and the latest after 0.4 s. That is no better than with pictures. These are the pictures of the page. The browser can move the strip in between by itself, which this does not count, so what the user sees decides.
 
-A stand-in without a graphics card, tied to one core of the PC, comes close to that: 9 to 21 a second. There, scripts are only 10 % of the work and the rest is painting. Taking away the glow, all effects, round corners, charts, inner lists, icons or pictures, or giving each page a layer of its own, helped little or not at all (at most 27 a second for all together). Empty pages reach 70 to 94. Not yet known: why their content is so costly while it moves.
+A stand-in without a graphics card, tied to one core of the PC, comes close to that: 9 to 21 a second. There, scripts are only 10 % of the work and the rest is painting. Taking away the glow, all effects, round corners, charts, inner lists, icons or pictures, or giving each page a layer of its own, helped little or not at all (at most 27 a second for all together). Empty pages reach 70 to 94. But that stand-in is no use: it does not even move four plain colours faster than 28 to 34 a second. The user found the panel "still laggy".
+
+**What really slows it down, measured on the Hub itself (0.12.1).** With the user's permission, a trial copy of the page moved the panel by itself for 2.5 minutes and left out one thing after the other, all in two rounds. Pictures a second, between the first two pages:
+
+| | Round 1 | Round 2 |
+|---|---|---|
+| As it is | 36 | 35 |
+| Without effects, glow, charts, dots or inner lists, each alone | 35 to 39 | 36 to 40 |
+| Without effects, glow and dots together | 43 | 43 |
+| PhoneBox' own safe graphics | 38 | 36 |
+| Size 100 % instead of 150 % | 38 | 37 |
+| Updates and scroll handlers off | 42 | 41 |
+| Finished pictures, plain colours or empty pages | 58 to 60 | 59 to 60 |
+| **A layer of its own for each page** (`will-change: transform`) | **58** | **58** |
+
+As it is, other pages are slower: 23 between the pages 2 to 4, and 14 to 17 between the pages 6 to 8. The layers have only been measured between the first two.
 
 **TEST:** what the panel shows while the monitors of the PC are off.
 
