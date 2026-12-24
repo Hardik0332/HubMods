@@ -492,6 +492,8 @@ A stand-in without a graphics card, tied to one core of the PC, comes close to t
 
 As it is, other pages are slower: 23 between the pages 2 to 4, and 14 to 17 between the pages 6 to 8. The layers have only been measured between the first two.
 
+The user's own swipes with 0.12.1 on the Hub: **44 and then 52 pictures a second**, one after 17 ms, 95 of 100 within 55 and 26 ms. With 0.12.0 they were 17, 23, 20, 43 and 25. The longest pause was 0.7 s in the first report, which began less than two minutes after the page had loaded, and 0.1 s in the second.
+
 **TEST:** what the panel shows while the monitors of the PC are off.
 
 ### Phase 11: a simpler window
