@@ -236,3 +236,25 @@ For Phase 3:
 - The 32 tiles are not part of these models. They get their light live.
 
 Not done: KTX2 textures, which would save memory on the graphics card.
+
+## 13. Phase 2: the scroll journey
+
+Built on 2026-12-25 with the finished models instead of simple shapes. `website/README.md` says where everything is.
+
+**There:** one camera path through all chapters, light and screens that follow the scroll, navigation, chapter counter, texts from `content/site.ts`, Before / After as real 3D with a line that follows the scroll, mouse, touch and arrow keys, the PC that gets to work in the Panel chapter, the line of light, requirements, questions and footer, a start picture until the 3D is there, and a page that stays complete without 3D.
+
+**Changed while building:**
+
+| What | Why |
+|---|---|
+| Texts of the light chapters stand above the desk, not beside it | Beside it they covered the PC |
+| The Panel text stands on the right | On the left it hid the PC just when it gets to work |
+| The hub is turned less in the Deck chapter, and the camera leans against it | It seemed to tip over |
+| Text sizes beyond `DESIGN.md` are those measured on Apple's page (section 3) | Not confirmed by the user yet |
+| `drei` and post-processing are not installed | Nothing needs them so far, and effects over the whole picture would change the colours of the screens |
+
+**Tested** (`tests/`): the path has no jumps and hits nothing in six window shapes, scrolling down and up gives the same picture to the pixel, all navigation links end where a chapter rests, keys and Tab work with visible rings, all texts have a contrast of at least 5.8 to 1, and it fits at 390, 768, 1440 and 2560 px.
+
+**Speed** while scrolling through everything, 1440 × 900: NVIDIA RTX 4060 Ti 177 pictures a second. Intel UHD 770: 133, after the page lowered its sharpness from 2 to 1.5 by itself, 95 of 100 pictures within 16.7 ms. No real phone or laptop was measured.
+
+**Open, for the next phases:** the 32 tiles and their morph, the change from picture to HTML, the full tours, Try it yourself (its text is a placeholder), Learn more, Play tour, blur behind the hub, a phone held sideways (texts run into the desk), and complete still versions for less motion and no 3D.
