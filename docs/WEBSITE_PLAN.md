@@ -361,3 +361,69 @@ Built on 2026-12-26, before Phase 6. The user sent a photo of a desk before a wa
 | Intel UHD 770, phone set, dark | 178 | 1.5 of 1.5 |
 
 Still open is what section 16 lists for Phase 6.
+
+## 18. Phase 6: the finish
+
+Built on 2026-12-26.
+
+**One list of still moments** (`stills` in `experience/chapters.ts`) serves everybody who does not see the film move. There are 18, one for each beat.
+
+| For whom | What they get |
+|---|---|
+| Less motion | The 3D stands still at these moments and fades from one to the next. The fans do not turn, the lights change at once, and there is no tour that plays by itself |
+| No 3D | The same moments as pictures, by day and in the evening, wide and tall (`tests/stills.mjs`, 68 pictures, 2.4 MB, loaded one by one). The line of Before / After can still be moved, and the hub can still be touched |
+| The graphics card takes the 3D away, as phones do when they sleep | The pictures go on, and the 3D comes back by itself |
+| Somebody scrolls on before the 3D is loaded | The picture of that chapter |
+
+**Low windows.** On a common laptop, 1366 x 625 points, texts ran into the monitor. There, and on phones held sideways, the text now stands on the left and the desk moves to the right (`flat` in `experience/chapters.ts` and `globals.css`). A test looks for texts that lie on the monitor, in nine sizes of window.
+
+**Page data.** Title, description, picture for links, icon for phones, a page for wrong addresses, and data for search engines without price, ratings or reviews. As long as `address` in `content/site.ts` is empty, search engines are asked to stay away.
+
+**Not done: KTX2.** The brief asks for it. It would save memory on the graphics card (now 390 MB on desktops and 97 MB on phones), but in good quality the pictures would be several times larger to load, far beyond the limit of 5 MB. Instead they are WebP, and phones get a set of half the size.
+
+### The checklist of the brief
+
+| | Result |
+|---|---|
+| Scrolling is smooth, continuous and reversible | Yes. The same place from above and from below is the same picture, 0.000 of 255 |
+| No visible jump when the picture on the hub becomes a page | Yes. They differ by 1.2 to 1.6 of 255 |
+| Deck, Display and Panel morph with the same tiles | Yes, 32 of them |
+| Actions on the hub affect PC and monitor | Yes: windows, light on the desk, fans and glow |
+| Before / After by scroll, drag, touch and keys | Yes, all four tested |
+| Play tour stops when the visitor does something | Yes: wheel, click, finger and key |
+| Nav links land in the resting zone | Yes |
+| Download works or says "Coming soon" | "Coming soon". Tried with an address too |
+| 390, 768, 1440 and 2560 px | Yes, and 667, 844, 1280, 1366 and 1536 |
+| Less motion and no 3D are complete | Yes |
+| Speed measured | See below |
+| No invented claims, credits complete | Yes |
+
+| Target | Measured |
+|---|---|
+| 60 pictures a second on a laptop | 111 on the Intel UHD 770, which lowers its sharpness to 1.5. 180 on the RTX 4060 Ti |
+| 30 on a phone | 177 with the phone set on the Intel UHD 770. No real phone was tested |
+| Largest part of the first view under 2.5 s | 0.5 s, and 0.7 s on slow 4G with a slow processor |
+| 5 MB on desktops, 2.5 MB on phones | 4.73 and 2.47 MB |
+| Under 150 parts for each picture, without Before / After | 107 at most |
+| Until the 3D is awake | 9 s at 10 Mbit/s, 21 s on slow 4G. The page can be used all the time |
+| Accessibility (axe-core, WCAG 2.2 AA) | No faults, in both modes |
+
+81 checks in `tests/use.mjs`. **Not tested:** a real phone or laptop, Firefox and Safari.
+
+### On a Pixel
+
+On 2026-12-26 the finished site ran on the user's Android emulator (Pixel 10 Pro XL, Android 17, Chrome 145), with real swipes and finger events: scrolling, menu, Learn more, the line, the hub, the tour, dark mode, sideways, sleep, and another app in between. It showed what no browser on a PC did:
+
+| Seen on the Pixel | Now |
+|---|---|
+| When the address bar went away, the veil behind the text ended too early and left a bare strip at the bottom | It reaches as far down as the picture |
+| In light mode the veil lay over the lower keys of the hub | It begins just above the text, wherever that is |
+| The sharpness was lowered because of pauses while loading, although it helped nothing: the emulator shows about 20 pictures a second on every page. Phones that save power do the same with 30 | Loading does not count. Where less sharpness makes nothing faster, the site goes back to full sharpness |
+| A lowered sharpness came back in the middle of scrolling | It stays |
+| Sideways, the arrows of the chapters stood in the middle | They follow the window |
+
+The emulator itself crashed several times while the page was loaded anew. Its record says why: a fault in `goldfish_sync`, the emulator's own graphics driver, in the kernel. Real phones do not have it. A real phone is still not tested.
+
+### Before it goes online
+
+All in `content/site.ts`: the download address, a contact address, and the web address. And for `docs/TERMS.md`: the contact, the country, and whether HubMods is free, which the site does not say yet.
