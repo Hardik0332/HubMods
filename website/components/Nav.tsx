@@ -1,0 +1,103 @@
+'use client';
+import { useEffect, useRef, useState } from 'react';
+import { nav, site, texts, tour } from '@/content/site';
+import { chapters } from '@/experience/chapters';
+import { goTo } from '@/lib/scroll';
+import { useStore } from '@/lib/store';
+import { stopTour } from '@/lib/tour';
+import { DownloadButton } from './DownloadButton';
+import { ThemeButton } from './ThemeButton';
+
+const indexOf = (id: string) => chapters.findIndex((each) => each.id === id);
+
+export function Nav() {
+  const chapter = useStore((state) => state.chapter);
+  const [open, setOpen] = useState(false);
+  const [past, setPast] = useState(false); // below the film
+  const menu = useRef<HTMLButtonElement>(null);
+  const { id } = chapters[chapter];
+
+  useEffect(() => {
+    const film = document.getElementById('film');
+    if (!film) return;
+    const look = new IntersectionObserver(([each]) => setPast(!each.isIntersecting), { rootMargin: '-52px 0px 0px 0px' });
+    look.observe(film);
+    return () => look.disconnect();
+  }, []);
+  useEffect(() => {
+    if (!open) return;
+    const close = (event: KeyboardEvent) => { if (event.key === 'Escape') { setOpen(false); menu.current?.focus(); } };
+    addEventListener('keydown', close);
+    return () => removeEventListener('keydown', close);
+  }, [open]);
+
+  const items = nav.map(({ name, to, from }) => {
+    const here = !past && from.includes(id);
+    return (
+      <li key={name}>
+        <a
+          href={`#${to}`}
+          aria-current={here ? 'true' : undefined}
+          onClick={(event) => { event.preventDefault(); setOpen(false); goTo(indexOf(to)); }}
+          className={`flex h-11 items-center text-small transition-colors duration-200 md:h-[52px] md:border-b md:text-fine ${here ? 'border-current' : 'border-transparent text-ink/75 hover:text-ink'}`}
+        >
+          {name}
+        </a>
+      </li>
+    );
+  });
+
+  return (
+    <header className="fixed inset-x-0 top-0 z-30 bg-bar text-ink backdrop-blur-xl backdrop-saturate-150 transition-colors duration-300">
+      <nav aria-label="Main" className="flex h-[52px] items-center gap-6 px-(--side)">
+        <a href="#arrival" onClick={(event) => { event.preventDefault(); setOpen(false); goTo(0); }} className="text-intro font-semibold">{site.name}</a>
+        <ul className="ml-auto hidden gap-6 md:flex">{items}</ul>
+        <button ref={menu} type="button" aria-expanded={open} aria-controls="menu" onClick={() => setOpen(!open)} className="ml-auto h-11 px-2 text-small md:hidden">{open ? 'Close' : 'Menu'}</button>
+        <ThemeButton />
+        <DownloadButton size="small" />
+      </nav>
+      <ul id="menu" hidden={!open} className="bg-bar px-(--side) pb-4 md:hidden">{items}</ul>
+    </header>
+  );
+}
+
+/** Where we are, with a way back and on. While the tour plays, a way to stop it. */
+export function Steps() {
+  const chapter = useStore((state) => state.chapter);
+  const touring = useStore((state) => state.touring);
+  const next = useRef<HTMLButtonElement>(null);
+  const stop = useRef<HTMLButtonElement>(null);
+  // Whoever started the tour with a key can stop it with a key, and is not lost afterwards.
+  useEffect(() => {
+    if (!touring) return;
+    if (!document.activeElement?.matches(':focus-visible')) return;
+    stop.current?.focus({ preventScroll: true });
+    return () => { next.current?.focus({ preventScroll: true }); };
+  }, [touring]);
+  const name = (index: number) => { const text = texts[chapters[index].id]; return 'label' in text ? (index === 0 ? 'Start' : index === chapters.length - 1 ? 'Download' : text.label) : 'A closer look'; };
+  const arrow = (to: number, sign: string, what: string) => (
+    <button
+      ref={what === 'Next' ? next : undefined}
+      type="button"
+      disabled={to < 0 || to >= chapters.length}
+      aria-label={to >= 0 && to < chapters.length ? `${what} chapter: ${name(to)}` : what}
+      onClick={() => goTo(to)}
+      className="grid size-11 place-content-center rounded-round text-intro transition-opacity duration-200 hover:bg-ink/10 disabled:opacity-30"
+    >
+      <span aria-hidden>{sign}</span>
+    </button>
+  );
+  return (
+    <div className="pointer-events-auto absolute right-3 bottom-3 flex low:bottom-2 items-center rounded-round bg-bar text-ink backdrop-blur-xl transition-colors duration-300 md:right-6 md:bottom-5">
+      <p role="status" className="sr-only">{touring && tour.says}</p>
+      {touring && (
+        <button ref={stop} type="button" onClick={stopTour} className="flex h-11 items-center gap-2 rounded-round pr-1 pl-5 text-small">
+          <svg aria-hidden width="10" height="10" viewBox="0 0 10 10" fill="currentColor"><rect width="10" height="10" rx="2" /></svg>{tour.stop}
+        </button>
+      )}
+      {!touring && arrow(chapter - 1, '‹', 'Previous')}
+      <p className="min-w-32 text-center text-fine tabular-nums low:min-w-6"><span className="sr-only">Chapter </span>{String(chapter).padStart(2, '0')}<span className="low:sr-only"> / {name(chapter)}</span></p>
+      {!touring && arrow(chapter + 1, '›', 'Next')}
+    </div>
+  );
+}
