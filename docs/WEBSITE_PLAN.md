@@ -258,3 +258,27 @@ Built on 2026-12-25 with the finished models instead of simple shapes. `website/
 **Speed** while scrolling through everything, 1440 × 900: NVIDIA RTX 4060 Ti 177 pictures a second. Intel UHD 770: 133, after the page lowered its sharpness from 2 to 1.5 by itself, 95 of 100 pictures within 16.7 ms. No real phone or laptop was measured.
 
 **Open, for the next phases:** the 32 tiles and their morph, the change from picture to HTML, the full tours, Try it yourself (its text is a placeholder), Learn more, Play tour, blur behind the hub, a phone held sideways (texts run into the desk), and complete still versions for less motion and no 3D.
+
+## 14. Phase 3: the hub and its tabs
+
+Built on 2026-12-25.
+
+**The 32 tiles** (`experience/tiles.ts`, `experience/materials/tiles.js`) rise out of the glass as thick keys, turn over in a wave, flow together into one desktop, sink into the glass, and later come apart into the panel: clock 8, music 12, CPU, GPU, RAM and network 2 each, memory 4. Each tile goes to the place that makes all ways together the shortest. On the way to the panel they turn into dark glass first, because half-faded pictures that cross each other were hard to read.
+
+**The tours**, all in `tour` in `experience/chapters.ts`:
+
+| Tab | What happens |
+|---|---|
+| Deck | The keys rise. A finger presses **Browser**, the browser opens on the monitor, and the keys turn over to those of the browser. Then a document comes to the front, and they turn again |
+| Display | The keys become a desktop of Windows. A window is dragged over the lower edge of the monitor and arrives on the hub, passing behind the task bar as in Windows. A finger ticks a task |
+| Panel | The desktop comes apart into the readings. The PC gets to work: its light, its fans and the numbers rise together, and fall again |
+
+**One source for the hub's pictures.** `interface/` has the three tabs as a page. The 3D shows photographs of that page (`tests/pictures.mjs`), and in the chapters Overview and Try it yourself the page itself lies on the glass. Page and picture differ by 1.2 to 1.7 of 255; one point beside each other it would be 4 to 6. The numbers of the panel are drawn by the same code in both.
+
+**Try it yourself** was planned for Phase 5 and came with this: keys say which shortcut they send (those of `rust/src/app_keys.rs`), app keys change the deck, tasks can be ticked, the window can be moved, the music stopped. It says "Demo data". On phones the deck has HubMods' own 5 × 3 layout there.
+
+**Found and solved:** drawing the line of Before / After and the page for the first time took the browser 0.2 seconds, a jerk in the middle of a scroll. Both are now drawn once, unseen, while the site loads.
+
+**Tested:** 36 checks in `tests/use.mjs`, twice with the same result, and `tests/journey.mjs`: the tiles never jump, never leave the screen, and only appear and vanish in the glass. Speed while scrolling through everything at 1440 × 900: about 170 pictures a second on the RTX 4060 Ti and about 120 on the Intel UHD 770, which lowers the sharpness to 1.5. Still no real phone or laptop.
+
+**Open:** blur behind the hub and the final look of Before / After (Phase 4), Learn more, Play tour and the finished details page (Phase 5), a phone held sideways, complete still versions for less motion and no 3D, KTX2 (Phase 6). For less motion the tours now show only one moment of each tab.
