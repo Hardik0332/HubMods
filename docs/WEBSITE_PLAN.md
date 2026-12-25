@@ -1,0 +1,206 @@
+# HubMods website: Phase 1 plan
+
+**Status, 2026-12-25:** the user chose to make the assets first and the website after that. The app is recorded and the assets are made (section 12), and the user approved them. Phase 2, the scroll journey, was built the same day (section 13), and the user found its pacing right. Phase 3, the hub and its tabs, followed (section 14) and waits for the user's look. The brief is `3d-website-build-prompt.md`; this plan follows it and says where it has to differ.
+
+## 1. What is needed before Phase 3
+
+| # | Missing | Why it matters | If nothing comes |
+|---|---|---|---|
+| 1 | Done: a recording of HubMods | Made on 2026-12-25 from HubMods' own page and PhoneBox's public demo, in `website/reference/` | |
+| 2 | **Download address** | The repository is private, so there is no public link | A disabled "Coming soon" button |
+| 3 | **Larger text sizes than `DESIGN.md` has** | See section 3 | The sizes measured on Apple's page |
+| 4 | Contact address, and the country for the terms | `docs/TERMS.md` still has these gaps, and the footer links to it | The footer leaves the terms out, marked `TODO` |
+| 5 | Web address and host | Needed for the share image and page metadata | A placeholder, marked `TODO` |
+
+## 2. Product facts found in the repository
+
+| Field | Value | Source |
+|---|---|---|
+| Name | HubMods | `README.md` |
+| In one sentence | A Windows app that turns a smart display into a touch Stream Deck, a second screen for Windows, or a desk panel | `README.md` |
+| Version, size | 0.12.2, 4.4 MB | `rust/Cargo.toml`, `dist/` |
+| Runs on | Windows 11, or Windows 10 version 2004 or later, 64-bit | `README.md`, `installer/HubMods.iss` |
+| Tested on | One PC with Windows 11, one Nest Hub (2nd gen). Everything else is "expected to work" | `docs/SCREENS.md` |
+| **Deck** | Stream Deck keys to touch, set up in Elgato's app. Six layouts. Keys that follow the app in use, ready-made for 22 apps. Needs the Stream Deck app and WSL | `README.md`, `docs/` |
+| **Display** | A copy of a Windows screen, or an extra monitor that extends the desktop. Touches go back to Windows | `README.md` |
+| **Panel** | Clock, weather, music and how busy the PC is. Drawn by PhoneBox, a free program by another maker (MIT) | `README.md` |
+
+**The site has to say this openly:** unofficial and not affiliated with Elgato or Google; the installer is not signed, so Windows warns about it; Display has no sound and is not made for games or films; the Panel needs PhoneBox. Links to PhoneBox go only to its GitHub releases, because its maker warns about a copycat site that spread malware.
+
+## 3. The design files
+
+`DESIGN.md` and `SKILL.md` describe a calm, neutral system: black, white and `#f5f5f7` surfaces, one blue for actions, fully round buttons, short transitions (100 to 320 ms), a state for every situation of a control, and WCAG 2.2 AA.
+
+| Problem | Decision |
+|---|---|
+| The text sizes end at 24 px, so there is no headline size | **Needs your OK:** add the sizes measured on Apple's page: 80/84, 56/60 and 48/52 px, weight 600, slightly tight. Labels stay 24/28, intro text 21/25 |
+| The spacing ends at 11 px | Keep it inside controls. Add 16, 24, 32, 48, 64, 96 and 128 px for layout |
+| The two files disagree on the inverse text colour and on the durations | `DESIGN.md` wins: `#f5f5f7`, and 100/240/300/320 ms |
+| Grey `#86868b` is too weak on light surfaces: 3.6 to 1 on white, 3.3 to 1 on `#f5f5f7`. AA asks for 4.5 | Use `#6e6e73` there (5.1 and 4.7). `#86868b` only on black (5.8) |
+| Blue `#0071e3` as small text misses AA on `#f5f5f7` (4.3) and on black (4.47) | Blue only as the fill of buttons, with white text (4.7). Text links are underlined |
+| SF Pro may not be served from other sites | System font first, Inter as the fallback |
+
+## 4. The references
+
+### Of/Horse: structure
+
+- Nine chapters, `00` to `08`: opening, one theme, an overview, four single properties, a summary, an epilogue. **It ends on the shot it began with**, as our chapter 10 does.
+- Each chapter has a small label, a heading of a few words, and one sentence. "Tap to learn more" opens in place at the right, so the scene stays visible. Our Learn more sheets do the same on wide screens.
+- Previous and next are named after the chapters, at the lower corners. A line with dots at the top shows the position.
+- **Not copied:** the page is exactly one screen tall and imitates scrolling, so there is no scrollbar. The brief forbids that. Ours uses the real scroll position.
+
+### Apple TV 4K: polish
+
+Measured: 1,792 vh long, a sticky local nav 52 px high, and one section of 500 vh in which a TV frame stands still. The film in our brief adds up to **1,750 vh**, so its length is normal for such a page.
+
+### What the attached recording shows
+
+36 seconds, 2558 × 1272. Times are accurate to about 0.2 s. The sound was not checked.
+
+| Time | What happens | Use for HubMods |
+|---|---|---|
+| 0.0–0.7 | Hero at rest: product, headline, one blue button | Chapter 00 |
+| 0.7–3.5 | Light page gives way to a dark film; label and headline stand on it | Tone change before the dive |
+| **3.5–6.1** | **The full-screen film shrinks until it is the picture on a TV, with the small box below it** | **The dive, played backwards.** Also the way out in chapter 09 |
+| 6.1–6.5 | The TV rests, and only then the text fades in | "If the camera moves, the text rests" |
+| 6.5–11.0 | Dark chapters, lines of text appear one by one | Text reveal |
+| 11.0–12.5 | Hard edge back to a light page | Ours fades, because the scene never cuts |
+| **16.0–25.3** | **One TV frame stands still while its picture is wiped by the edge of the next section** (about 19, 22 and 24 s) | Before / After, and one hub whose content changes |
+| 25.5–33.0 | Cards on a grey page | Chapter 11 only |
+| 33.0–36.0 | Footnotes and footer | Chapter 11 |
+
+Its green, purple and red gradients are left out, as section 15 of the brief asks.
+
+## 5. Chapters
+
+Lengths and camera values are those of the brief unless noted.
+
+| # | Chapter | Length | What happens | Headline |
+|---|---|---|---|---|
+| 00 | Arrival | 120vh | Close to the hub, the desk behind it; the hub wakes, then the monitor | Stream Deck keys on your smart display |
+| 01 | The setup | 130vh | Light crosses the desk and settles on the hub | Put the display under your monitor. It needs no cable to the PC, only the same home network. |
+| 02 | Before / After | 200vh | Before: a crowded monitor, and a hub that only shows the time. After: one clean window, and the hub runs HubMods | Fewer small windows on your monitor |
+| 03 | The dive | 180vh | From the desk to the hub's glass | none |
+| 04 | Three tabs | 80vh | Deck, Display and Panel, one line each | HubMods has three tabs |
+| 05 | Deck | 220vh | Section 6 | The keys change with the app you use |
+| 06 | Display | 220vh | Section 6 | A small second monitor with touch |
+| 07 | Panel | 220vh | Section 6 | See how busy your PC is |
+| 08 | Try it yourself | 100vh | The clickable demo, labelled "Demo data" | Try the display right here |
+| 09 | How it works | 150vh | The whole desk, three steps | How to set it up |
+| 10 | Download | 130vh | The opening shot, now alive | Get HubMods for Windows |
+| 11 | Details | normal page | Requirements, FAQ, release notes, footer | |
+
+**The three steps**, as in the app's welcome window: run the installer, choose your screen, choose what it shows. A note under them says what Deck and Panel need in addition.
+
+**The FAQ** reuses the app's own help texts, plus: Is it official? Why does Windows warn me? Which screens work? Does the display have sound?
+
+## 6. The three tours, and what changes
+
+The brief's examples do not fit the real app in three places. These replace them:
+
+| Beat | In the brief | Planned | Why |
+|---|---|---|---|
+| Deck 1 | Keys rise out of the glass | The same | |
+| Deck 2 | A key opens an app on the monitor | The same | |
+| Deck 3 | Keys flip to a second page | **Another app comes to the front on the monitor, and the keys flip in a wave to that app's keys** | Both are real. This one shows the PC acting on the hub, which is the core idea |
+| Display 1 | Keys melt into one surface | The same. The surface is a Windows desktop | |
+| Display 2 | Clock or media states | **A window is dragged off the lower edge of the monitor and arrives on the hub** | Display is a second Windows screen. It has no views of its own |
+| Display 3 | The view adapts to the night | **A finger touches the hub, and the window reacts** | Display has no night mode. Deck's dim clock and the Panel's night screen are real, and move to Learn more |
+| Panel 1 | The surface splits into readings | The same | |
+| Panel 2 | Load rises: fans, glow, readings | The same, with CPU, GPU, memory and network | |
+| Panel 3 | Load drops | The same | |
+
+### How the same tiles become all three tabs
+
+The scene has exactly **32 tiles** throughout, the number of keys in HubMods' standard 8 × 4 layout.
+
+| State | The 32 tiles |
+|---|---|
+| Deck | 32 single keys with gaps and round corners |
+| Display | The gaps close and the inner corners become square. Each tile carries 1/32 of the desktop picture |
+| Panel | The tiles pull apart in groups: clock 8, music 12, CPU 2, GPU 2, RAM 2, network 2, memory 4. That is 32, in the layout of the recording |
+
+Nothing is added, removed or faded. Each tile only changes its place, size, depth, its four corner radii and the part of the picture on it.
+
+## 7. Motion
+
+- **One number drives everything.** Real scroll position → Lenis → GSAP ticker → one master timeline with `scrub: true` → a progress value in a ref → read in the render loop. No React state per frame.
+- **Reversible by design.** Camera, light and tiles are calculated from progress alone and remember nothing. Only the angle of the spinning fans depends on time.
+- **Camera:** one smooth curve through the points in `chapters.ts`, with its own target and lens. In the middle third of each chapter it moves by no more than 2 % of that chapter's path.
+- **End of the dive:** the hub's picture is about 153 × 90 mm. With FOV 28 on a 16:9 window, it fills 60 % of the width at a distance of **0.29 m**, along the normal of the tilted glass. That leaves about 19 % of the height above and below for captions. Other window shapes are calculated the same way.
+- **Texture to HTML:** the four corners of the glass are projected to pixels, and the HTML is fitted to them. Both are drawn from the same data, and the change happens only while the camera rests.
+- **A limit in the brief:** chapters 05 to 07 tilt the camera and lift the tiles, so flat HTML cannot be used there. HTML appears in 04 and 08. In between, the tiles use a texture of 2048 × 1200, sharper than the 1536 px they cover on a 2560 px window.
+- **Text:** up 16 px with a fade, line by line, 320 ms. Interface parts move for 240 ms. No bounce.
+- **Play tour** scrolls the real page through 04 to 07. Wheel, touch or a key stops it at once.
+- **Reduced motion:** one still image per chapter with short fades, and all texts.
+
+## 8. Models
+
+Checked: Poly Haven's 522 models include no monitor, PC, keyboard, mouse or headphones. So all shapes but the plant are made in code.
+
+| Model | Source | Detail |
+|---|---|---|
+| Hub | Code | Highest. 178 × 120 mm, bevelled glass, fabric base. No logo |
+| 32 tiles | Code, one instanced mesh with its own shader | Highest |
+| Monitor with arm | Code | High. About 817 × 364 mm, lower edge at 160 mm, so the hub has 40 mm of air above it |
+| PC case, graphics card, cooler, fans | Code. Fans are separate meshes | High |
+| Keyboard | Code, instanced keycaps | Medium |
+| Mouse, headphones with stand | Code | Medium |
+| Desk with legs, mat, wall, floor | Code, with scans from Poly Haven (CC0) | Low |
+| Lamp | Code. The one from Poly Haven was bright orange and took the attention | Low |
+| Plant | Poly Haven `potted_plant_04`, CC0, 6,097 polygons | Low |
+| Light | Code: soft lamps with clean edges, no file. The HDRI put patterns of bulbs on the glass | |
+| Key symbols | Lucide (ISC), or drawn by us | HubMods draws its keys with the icon font of Windows, which may not be put on a website. No Elgato icons and no app logos |
+
+`CREDITS.md` lists all of them, also the CC0 ones.
+
+## 9. Technology and files
+
+Current versions, checked on npm on 2026-12-25:
+
+| Package | Version | Note |
+|---|---|---|
+| next, react | 16.5.3, 19.3.1 | React Three Fiber allows React below 19.4 |
+| **three** | **0.187, not the newest 0.188** | `postprocessing` 6.39.6 does not allow 0.188 yet |
+| @react-three/fiber, drei, postprocessing | 9.8.2, 10.7.9, 3.2.2 | |
+| gsap | 3.15.1 | Free licence |
+| lenis, zustand, tailwindcss | 1.3.32, 5.1.1, 4.3.5 | |
+| typescript | 7.1.2 | Next's support is tested first in Phase 2 |
+
+The site gets its own folder in this repository, so texts and version numbers stay next to the app:
+
+```
+website/
+├─ app/                 layout, page, metadata
+├─ content/site.ts      all texts, links, version, download
+├─ experience/          Canvas, CameraRig, Lights, chapters.ts
+│  ├─ scenes/           setup, before-after, dive, tour
+│  ├─ models/           hub, monitor, pc, keyboard, tiles ...
+│  └─ materials/
+├─ interface/           the hub's three tabs once, drawn as texture and as HTML
+├─ components/          nav, captions, before-after, demo-ui/, download, faq, fallback/
+├─ lib/                 scroll, device tier, hooks
+├─ public/              models/, textures/, posters/
+└─ CREDITS.md
+```
+
+`interface/` is an addition to the brief's structure. It holds the data that the texture and the HTML share.
+
+**On phones,** the hub's picture fills about 92 % of the width. An 8 × 4 key would be only 40 px there, so phones show HubMods' real **5 × 3** layout with keys of about 64 px.
+
+## 10. Risks
+
+| Risk | Likelihood | Response |
+|---|---|---|
+| Models made in code look like toys in close-up | **High** | The hub first, judged in close-up before the rest is built. The PC case stays behind and out of focus |
+| The change from texture to HTML can be seen | Medium | One source for both, change only at rest, screenshots compared by pixels |
+| The morph looks like sliding cards, not one material | Medium | Built early in Phase 3, before the details |
+| Before / After costs two pictures per frame | Medium | Only in that chapter, with lower resolution if frames drop |
+| Slow on phones | Medium | Simpler materials, no real transmission, stills on the weakest ones |
+| Frame rates cannot be proved here | Medium | This PC has an RTX 4060 Ti. It also has Intel graphics, which comes closer to a normal laptop. A real phone is needed for the phone number |
+| The Panel is taken for HubMods' own work | Medium | Named as PhoneBox in chapter 07, Learn more and the FAQ |
+| Elgato or Google objects | Low | Names only in text, no logos, "unofficial" in the footer |
+
+## 11. After approval
+
+Phase 2 builds the whole scroll journey with simple shapes: camera, chapter lengths, nav and placeholder texts. It needs nothing from section 1.
