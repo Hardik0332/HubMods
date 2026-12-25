@@ -204,3 +204,35 @@ website/
 ## 11. After approval
 
 Phase 2 builds the whole scroll journey with simple shapes: camera, chapter lengths, nav and placeholder texts. It needs nothing from section 1.
+
+## 12. The assets
+
+Made on 2026-12-25 with the scripts in `website/workshop/` (its README says how). On the same day the user asked for a more real look with textures, and for the phone set and baked shadows before the website. Both are done.
+
+| | Computers | Phones | Goal |
+|---|---|---|---|
+| First scene: models, stored light, two screens | 4.85 MB | 2.25 MB | 5 and 2.5 MB |
+| Parts to draw | 71 at most | 71 at most | 150 |
+| Triangles | 222,000 | 102,000 | |
+
+- `public/models/` has `hub.glb` (close-up quality) and `setup.glb` (everything else), and both again with `-phone`.
+- **Every visible surface has a texture** in its real size: scans for wood, linen, leather, wall and floor, own ones for plastic, metal, paint, circuit board, braided cable, fabric and fingerprints on glass.
+- **Light and shadows are stored in the models.** Three kinds can be dimmed on their own: the room, the large lamp, and the small lamps and screens. So Before / After, the darker chapters and the load in the PC need no new light. The still pictures are drawn in the same way as the live page, so they show what it can look like.
+- `node check.mjs` loads both sets as the website will and looks for missing names, textures, light, fans that turn beside their middle, screens of the wrong shape, and too large files. On 2026-12-25 it found nothing.
+
+Time for one picture of the first scene, measured on this PC with 1440 × 900 points:
+
+| Graphics | Sharpness 2 | Sharpness 1.5 |
+|---|---|---|
+| NVIDIA RTX 4060 Ti | 3 ms | |
+| Intel UHD 770, closer to a normal laptop | 21 ms, 48 a second | 14 ms, 72 a second |
+
+So the site has to lower the sharpness by itself on such laptops, as the brief asks. This is only the scene, without tiles, page and scrolling. **No phone has been measured**: here the phone set takes 4 ms on the Intel graphics.
+
+For Phase 3:
+
+- **Tone mapping changes the colours of the screens.** `live.js` takes that back, so that the change from texture to HTML is not seen. Effects laid over the whole picture would undo it.
+- The stored light belongs to the places of the things. If something moves in `models/setup.js`, bake again.
+- The 32 tiles are not part of these models. They get their light live.
+
+Not done: KTX2 textures, which would save memory on the graphics card.
