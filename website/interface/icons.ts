@@ -1,0 +1,4 @@
+// Only the symbols the hub needs, from Lucide (ISC).
+export {
+  AArrowDown, AArrowUp, AppWindow, ArrowDown, ArrowLeft, ArrowRight, ArrowUp, Blocks, Bold, Braces, Bug, ChevronDown, ChevronLeft, ChevronRight, Circle, CircleCheck, CircleDot, ClipboardPaste, Clock, CloudSun, CodeXml, Columns2, Download, EyeOff, FilePlus, FileSearch, FileText, Folder, GitBranch, Globe, History, Italic, Lightbulb, Link, List, ListIndentIncrease, Maximize2, MessageSquare, Music, Paintbrush, Pause, PencilLine, Play, Plus, Printer, Redo2, RotateCw, Save, ScanSearch, Search, Settings, SkipBack, SkipForward, Square, SquareArrowOutUpRight, SquareTerminal, Star, TextAlignCenter, TextAlignEnd, TextAlignStart, TextCursorInput, TextSearch, TriangleAlert, Underline, Undo2, Volume1, Volume2, VolumeX, ZoomIn, ZoomOut, X,
+} from 'lucide-react';
