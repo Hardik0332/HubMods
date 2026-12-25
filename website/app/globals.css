@@ -1,0 +1,163 @@
+@import "tailwindcss";
+@import "@fontsource-variable/inter";
+
+/* Wide windows have the text beside the hub, tall ones below it. journey.ts chooses its views by the
+   same rule. */
+@custom-variant wide (@media (min-aspect-ratio: 4/5));
+/* Low windows, as on most laptops: the text stands on the left, and the desk moves to the right. */
+@custom-variant flat {
+  @media ((min-aspect-ratio: 8/5) and (max-height: 840px)) or ((min-aspect-ratio: 4/5) and (max-height: 520px)) { @slot; }
+}
+/* A phone held sideways: also smaller texts. */
+@custom-variant low (@media (min-aspect-ratio: 4/5) and (max-height: 520px));
+
+/* The design system of DESIGN.md. The sizes above 24px, and the spaces above 11px, were measured on
+   the page it was taken from, because the file ends there. */
+@theme {
+  --font-sans: "SF Pro Display", "SF Pro Text", -apple-system, "Inter Variable", "Helvetica Neue", Helvetica, Arial, sans-serif;
+
+  --color-ink: #1d1d1f;
+  --color-quiet: #6e6e73; /* small grey text, 4.7 to 1 on paper */
+  --color-quiet-film: #3f3f44; /* the same beside the hub, where the scene shows through */
+  --color-paper: #f5f5f7;
+  --color-sheet: #ffffff;
+  --color-bar: rgb(245 245 247 / 0.8); /* the glass of the navigation */
+  --color-room: #dedbd5; /* until the picture is there */
+  --color-white: #ffffff;
+  --color-coal: #1d1d1f; /* on white, in both modes */
+  --color-action: #0071e3; /* only as the fill of buttons */
+  --color-action-over: #0077ed;
+  --color-action-down: #006edb;
+
+  --text-fine: 12px; --text-fine--line-height: 16px;
+  --text-small: 14px; --text-small--line-height: 20px;
+  --text-body: 17px; --text-body--line-height: 25px;
+  --text-intro: 21px; --text-intro--line-height: 28px;
+  --text-label: 24px; --text-label--line-height: 28px;
+  --text-title-s: 40px; --text-title-s--line-height: 44px;
+  --text-title-m: 56px; --text-title-m--line-height: 60px;
+  --text-title-l: 80px; --text-title-l--line-height: 84px;
+
+  --radius-round: 980px;
+  --ease-out-soft: cubic-bezier(0.22, 0.61, 0.36, 1);
+}
+
+/* Dark mode: evening. theme.ts sets it, following the visitor's system or their own choice. */
+html[data-theme="dark"] {
+  color-scheme: dark;
+  --color-ink: #f5f5f7;
+  --color-quiet: #a1a1a6; /* 7.9 to 1 on black */
+  --color-quiet-film: #b4b4b9;
+  --color-paper: #000000;
+  --color-sheet: #1d1d1f;
+  --color-bar: rgb(10 9 9 / 0.78);
+  --color-room: #12100f;
+  --veil: 10 8 7;
+  --veil-start: 0.72;
+  --veil-middle: 0.58;
+  --veil-side: 5 4 4;
+}
+[data-theme="light"] { color-scheme: light; }
+[data-theme="dark"] .only-light, html:not([data-theme="dark"]) .only-dark { display: none; }
+
+html { background: var(--color-paper); color: var(--color-ink); font-family: var(--font-sans); -webkit-font-smoothing: antialiased; text-rendering: optimizeLegibility; }
+body { overflow-x: clip; }
+html.lenis, html.lenis body { height: auto; }
+.lenis.lenis-smooth { scroll-behavior: auto !important; }
+:focus-visible { outline: 2px solid var(--color-action); outline-offset: 3px; border-radius: 4px; }
+[data-theme="dark"] :focus-visible { outline-color: #fff; }
+
+/* One screen height that does not change while the bars of a phone come and go. */
+:root { --veil-start: 0.92; --veil-middle: 0.84; --veil: 236 234 230; --veil-side: 236 235 232; --screen: 100vh; --part: 1; --side: max(20px, 6.95vw); }
+@supports (height: 100lvh) { :root { --screen: 100lvh; } }
+@media (max-width: 767px) { :root { --part: 0.72; } }
+
+/* Text of a chapter. It comes line by line when its chapter can be read, and goes quickly. */
+.lines > * { opacity: 0; transform: translateY(16px); transition: opacity 200ms ease-in, transform 0ms 200ms; }
+[data-read="true"] .lines > * { opacity: 1; transform: none; transition: opacity 320ms var(--ease-out-soft), transform 320ms var(--ease-out-soft); }
+[data-read="true"] .lines > :nth-child(2) { transition-delay: 70ms; }
+[data-read="true"] .lines > :nth-child(3) { transition-delay: 140ms; }
+[data-read="true"] .lines > :nth-child(4) { transition-delay: 210ms; }
+[data-read="true"] .lines > :nth-child(n + 5) { transition-delay: 280ms; }
+[data-read="true"] .lines { pointer-events: auto; }
+
+/* Titles. Chapter titles are smaller where they share the width with the hub. */
+.title { font-weight: 600; text-wrap: balance; letter-spacing: -0.012em; font-size: 32px; line-height: 36px; }
+.title-hero { font-weight: 600; text-wrap: balance; letter-spacing: -0.015em; font-size: 40px; line-height: 44px; }
+@media (min-width: 768px) {
+  .title { font-size: var(--text-title-s); line-height: var(--text-title-s--line-height); }
+  .title-hero { font-size: var(--text-title-m); line-height: var(--text-title-m--line-height); }
+}
+@media (min-width: 1200px) and (min-height: 700px) {
+  .title { font-size: var(--text-title-m); line-height: var(--text-title-m--line-height); }
+  .title-hero { font-size: var(--text-title-l); line-height: var(--text-title-l--line-height); }
+}
+@media (min-aspect-ratio: 8/5) and (max-height: 840px) and (min-width: 768px) {
+  .title { font-size: var(--text-title-s); line-height: var(--text-title-s--line-height); }
+  .title-hero { font-size: var(--text-title-m); line-height: var(--text-title-m--line-height); }
+}
+@media (min-aspect-ratio: 4/5) and (max-height: 520px) {
+  .title, .title-hero { font-size: 26px; line-height: 30px; }
+  :root { --part: 0.72; }
+}
+
+/* The second button beside a more important one, and the small ones in the chapters. */
+@layer components {
+  .button-quiet { display: inline-flex; align-items: center; justify-content: center; gap: 9px; height: 44px; padding: 0 20px; border: 1px solid color-mix(in srgb, currentColor 42%, transparent); border-radius: var(--radius-round); font-size: 14px; line-height: 20px; white-space: nowrap; transition: background-color 100ms, border-color 100ms; }
+  .button-quiet:hover { background: color-mix(in srgb, currentColor 9%, transparent); border-color: currentColor; }
+  .button-quiet:active { background: color-mix(in srgb, currentColor 18%, transparent); }
+  .button-quiet:disabled { opacity: 0.5; }
+}
+.link { text-decoration: underline; text-underline-offset: 3px; text-decoration-thickness: 1px; }
+.link:hover { text-decoration-thickness: 2px; }
+
+/* Learn more: beside the hub, where the text of the chapter stands. On tall screens below it. */
+.sheet { position: fixed; inset: 12px auto 12px 12px; width: min(560px, 45vw); height: auto; max-width: none; max-height: none; margin: 0; padding: 0; border: 0; border-radius: 28px; overflow: hidden; background: var(--color-sheet); color: var(--color-ink); --from: translateX(-28px); }
+.sheet-right { inset: 12px 12px 12px auto; --from: translateX(28px); }
+.sheet::backdrop { background: rgb(0 0 0 / 0.2); }
+@media (max-aspect-ratio: 4/5) {
+  .sheet, .sheet-right { inset: auto 0 0; width: auto; height: 82svh; border-radius: 28px 28px 0 0; --from: translateY(48px); }
+}
+.sheet, .sheet::backdrop { opacity: 0; transition: opacity 240ms, transform 320ms var(--ease-out-soft), overlay 320ms allow-discrete, display 320ms allow-discrete; }
+.sheet { transform: var(--from); }
+.sheet[open], .sheet[open]::backdrop { opacity: 1; }
+.sheet[open] { transform: none; }
+/* The sheet takes the place of the text. */
+body:has(.sheet[open]) [data-read="true"] .lines > * { opacity: 0; }
+@starting-style {
+  .sheet[open], .sheet[open]::backdrop { opacity: 0; }
+  .sheet[open] { transform: var(--from); }
+}
+
+.still { animation: still 320ms ease-out; }
+@keyframes still { from { opacity: 0; } }
+
+/* A soft veil in the colour of the room, so that text can be read on every picture. */
+/* As far down as the picture goes, also when the address bar of a phone has gone away. */
+.veil { position: absolute; inset: 0 0 calc(100svh - var(--screen)); opacity: 0; transition: opacity 320ms; pointer-events: none; }
+[data-read="true"] .veil { opacity: 1; }
+.veil-top { background: radial-gradient(ellipse 38% 24% at 50% 17%, rgb(var(--veil) / 0.92), rgb(var(--veil) / 0.84) 58%, transparent); }
+.veil-hero { background: radial-gradient(ellipse 38% 25% at 50% 18%, rgb(var(--veil) / 0.78), rgb(var(--veil) / 0.64) 55%, transparent); }
+.veil-long { background: radial-gradient(ellipse 43% 31% at 50% 19%, rgb(var(--veil) / 0.93), rgb(var(--veil) / 0.86) 60%, transparent); }
+[data-veil="drawn"] :is(.veil-left, .veil-right) { display: none; } /* the 3D draws them behind the hub (blur.ts) */
+.veil-left { background: linear-gradient(to right, rgb(var(--veil-side) / 0.94), rgb(var(--veil-side) / 0.8) 27%, transparent 41%); }
+.veil-right { background: linear-gradient(to left, rgb(var(--veil-side) / 0.94), rgb(var(--veil-side) / 0.8) 28%, transparent 44%); }
+@media (max-aspect-ratio: 4/5) {
+  .veil-top { background: linear-gradient(to bottom, rgb(var(--veil) / 0.92), rgb(var(--veil) / 0.84) 28%, transparent 40%); }
+  .veil-long, .veil-hero { background: linear-gradient(to bottom, rgb(var(--veil) / 0.92), rgb(var(--veil) / 0.88) 44%, transparent 55%); }
+  /* Below the hub: it begins just above the text, wherever that is, so that the hub stays clear. */
+  .veil-left, .veil-right { display: none; }
+  .lines-side { isolation: isolate; }
+  .lines-side::before { content: ""; position: absolute; z-index: -1; inset: -52px calc(-1 * var(--side)) calc(100svh - var(--screen) - 72px); background: linear-gradient(to bottom, transparent, rgb(var(--veil-side) / 0.8) 48px, rgb(var(--veil-side) / 0.9) 110px); opacity: 0; transition: opacity 320ms; }
+  [data-read="true"] .lines-side::before { opacity: 1; }
+}
+
+@media (min-aspect-ratio: 8/5) and (max-height: 840px), (min-aspect-ratio: 4/5) and (max-height: 520px) {
+  .lines-top > p, .lines-top > div > p:not(:has(a)) { max-width: 27vw; } /* the PC begins there */
+  .veil-top, .veil-long, .veil-hero { background: linear-gradient(to right, rgb(var(--veil-side) / var(--veil-start)), rgb(var(--veil-side) / var(--veil-middle)) 33%, transparent 50%); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .lines > *, [data-read="true"] .lines > * { transform: none; transition: opacity 240ms; transition-delay: 0ms !important; }
+  .sheet, .sheet[open] { transform: none; }
+}
