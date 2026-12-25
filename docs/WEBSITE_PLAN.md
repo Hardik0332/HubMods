@@ -332,3 +332,32 @@ Built on 2026-12-26.
 **Tested:** all 53 checks of `tests/use.mjs`, among them a whole tour, and `tests/journey.mjs`, which also calculates how long each line of the tour stays. Speed and sizes as in phase 4.
 
 **Open:** a phone held sideways, complete still versions for less motion and no 3D, KTX2, the web address in the page's data, and the checklist of the brief (Phase 6). From the user: the download address, a contact address, the terms (`docs/TERMS.md` has gaps, so the site does not link to them), and whether HubMods is free, which the site does not say.
+
+## 17. The wall, and light and dark mode
+
+Built on 2026-12-26, before Phase 6. The user sent a photo of a desk before a wall with wooden slats and lights, and asked for a background like it: "in light mode the lights will be off and the sun rays will be there on the setup and the environment will be well lit and in the dark mode the environment will be dark and the back setup lights will be on".
+
+**The wall** (`workshop/models/backdrop.js`) has what the photo shows: two panels of slats with strips of light, shelves, bulbs with visible threads, a trailing plant, light tiles and a sign. The two sides are not alike, and there are things of somebody who works there: a mug, a notebook, notes, a photograph, a camera. The lamp like a spring and the sticks of light of the photo are not there: small in the picture, nobody could tell what they are, so a round lamp stands on the shelf. The sign in the photo belongs to that desk, so ours is a small display with keys. The desk is now walnut. The photo is only in `reference/`, which is not in git.
+
+**Light and dark mode** (`lib/theme.ts`, the button beside Download). The first visit follows the visitor's system, after that their choice, which stays in their browser. It changes the room and the whole page: texts, bars, Learn more and the details.
+
+| | Light mode | Dark mode |
+|---|---|---|
+| Room | Bright. The sun shines through a window, and its rays can be seen | Evening |
+| Lamps on the wall, desk and in the bulbs | Off, frosted white | On, amber, with halos. The desk mirrors the strips |
+| Before | Flat and grey | Lamps off |
+| Change | 1.3 s | 2 s: the sun goes, then the lamps go on one after the other, from the middle outwards |
+
+**This changes the brief:** until now the film was light at the start and the end, and dark in the middle. Now each mode keeps its light from start to end, because a visitor who chooses light mode should not end up in the dark. Each chapter has a `day` and an `evening` in `experience/chapters.ts`.
+
+**How.** The stored light of the lamp on the desk is now that of all lamps, so a day costs nothing more to draw. The hub and the rest are one file, `setup.glb`, because they share textures.
+
+**Tested:** all 62 checks of `tests/use.mjs`, now with dark mode and the contrast of all texts in both, `tests/journey.mjs` and `workshop/check.mjs`. First scene 4.73 MB on desktops (4.97 before) and 2.47 MB on phones. 105 parts to draw, of at most 150.
+
+| Scrolling through everything | Pictures a second | Sharpness at the end |
+|---|---|---|
+| RTX 4060 Ti, 1440 x 900 | 180 | 2 of 2 |
+| Intel UHD 770, 1440 x 900, light or dark | 112 to 114 | 1.5 of 2 |
+| Intel UHD 770, phone set, dark | 178 | 1.5 of 1.5 |
+
+Still open is what section 16 lists for Phase 6.
