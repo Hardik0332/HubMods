@@ -1,0 +1,10 @@
+node_modules/
+reference/
+workshop/downloads/
+workshop/out/
+.next/
+.next-pictures/
+/out/
+next-env.d.ts
+*.tsbuildinfo
+tests/shots/
