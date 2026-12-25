@@ -1,0 +1,68 @@
+// Real scrolling, made a little softer by Lenis. One timeline turns it into one number.
+import gsap from 'gsap';
+import { ScrollTrigger } from 'gsap/ScrollTrigger';
+import Lenis from 'lenis';
+import { chapters } from '@/experience/chapters';
+import { chapterAt, restOf } from '@/experience/journey';
+import { live, useStore } from './store';
+
+gsap.registerPlugin(ScrollTrigger);
+let lenis: Lenis | null = null;
+export const calm = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+function follow() {
+  const { index, at } = chapterAt(live.progress);
+  const { text = [1 / 3 - 0.1, 2 / 3 + 0.1], beats = [0] } = chapters[index];
+  const beat = Math.max(0, beats.findLastIndex((from) => at >= from));
+  const reading = at >= text[0] && at <= text[1];
+  const now = useStore.getState();
+  if (now.chapter !== index || now.beat !== beat || now.reading !== reading) useStore.setState({ chapter: index, beat, reading });
+  live.draw();
+}
+
+export function startScroll(film: HTMLElement) {
+  const tick = (time: number) => lenis?.raf(time * 1000);
+  if (!calm()) {
+    lenis = new Lenis({ autoRaf: false, lerp: 0.12 });
+    lenis.on('scroll', ScrollTrigger.update);
+    gsap.ticker.add(tick);
+    gsap.ticker.lagSmoothing(0);
+  }
+  ScrollTrigger.config({ ignoreMobileResize: true });
+  const timeline = gsap.timeline({ scrollTrigger: { trigger: film, start: 'top top', end: 'bottom bottom', scrub: true } });
+  timeline.fromTo(live, { progress: 0 }, { progress: 1, ease: 'none', duration: 1, onUpdate: follow });
+  follow();
+  // An address such as /#deck leads to where that chapter can be read, not to its first line.
+  const arrive = () => { const index = chapters.findIndex(({ id }) => `#${id}` === location.hash); if (index >= 0) requestAnimationFrame(() => jump(restOf(index))); };
+  arrive();
+  addEventListener('hashchange', arrive);
+  return () => {
+    removeEventListener('hashchange', arrive);
+    timeline.scrollTrigger?.kill();
+    timeline.kill();
+    gsap.ticker.remove(tick);
+    lenis?.destroy();
+    lenis = null;
+  };
+}
+
+/** Where in the page the film is this far. */
+function placeOf(progress: number) {
+  const film = document.getElementById('film')!;
+  return film.offsetTop + progress * (film.offsetHeight - innerHeight);
+}
+/** Is there at once. */
+export function jump(progress: number) {
+  if (lenis) lenis.scrollTo(placeOf(progress), { immediate: true, force: true });
+  else scrollTo({ top: placeOf(progress), behavior: 'instant' });
+}
+/** Holds the page where it is while something lies over it. */
+export function hold(on: boolean) { if (on) lenis?.stop(); else lenis?.start(); }
+
+/** Goes to where a chapter can be read. */
+export function goTo(index: number, then?: () => void) {
+  const to = placeOf(restOf(index));
+  const screens = Math.abs(to - scrollY) / innerHeight;
+  if (lenis) lenis.scrollTo(to, { duration: Math.min(3.2, 1 + screens * 0.16), easing: (t) => (t < 0.5 ? 4 * t ** 3 : 1 - (-2 * t + 2) ** 3 / 2), onComplete: then });
+  else { scrollTo({ top: to }); then?.(); }
+}
