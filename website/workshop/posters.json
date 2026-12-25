@@ -1,0 +1,196 @@
+{
+ "arrival": {
+  "size": [
+   1600,
+   900
+  ],
+  "camera": [
+   0,
+   0.42,
+   1.9
+  ],
+  "target": [
+   0,
+   0.26,
+   0
+  ],
+  "screens": {
+   "hub_screen": "/public/textures/hub-deck-browser.webp",
+   "monitor_screen": "/public/textures/monitor-browser.webp"
+  }
+ },
+ "setup": {
+  "size": [
+   1600,
+   900
+  ],
+  "camera": [
+   1.15,
+   0.55,
+   1.25
+  ],
+  "target": [
+   -0.02,
+   0.2,
+   -0.02
+  ],
+  "screens": {
+   "hub_screen": "/public/textures/hub-deck-code.webp",
+   "monitor_screen": "/public/textures/monitor-code.webp"
+  }
+ },
+ "before": {
+  "size": [
+   1600,
+   900
+  ],
+  "camera": [
+   0,
+   0.35,
+   1.45
+  ],
+  "target": [
+   0,
+   0.25,
+   0
+  ],
+  "screens": {
+   "hub_screen": "/public/textures/hub-idle.webp",
+   "monitor_screen": "/public/textures/monitor-before.webp"
+  },
+  "levels": {
+   "sky": [
+    "#e4e8ec",
+    0.88
+   ],
+   "key": [
+    "#f4f6f8",
+    0.18
+   ],
+   "inside": [
+    "#ffd6a6",
+    0.08
+   ]
+  }
+ },
+ "after": {
+  "size": [
+   1600,
+   900
+  ],
+  "camera": [
+   0,
+   0.35,
+   1.45
+  ],
+  "target": [
+   0,
+   0.25,
+   0
+  ],
+  "screens": {
+   "hub_screen": "/public/textures/hub-deck-code.webp",
+   "monitor_screen": "/public/textures/monitor-code.webp"
+  }
+ },
+ "deck": {
+  "size": [
+   1600,
+   900
+  ],
+  "camera": [
+   0,
+   0.1382,
+   0.2996
+  ],
+  "target": [
+   0,
+   0.0685,
+   0.0202
+  ],
+  "screens": {
+   "hub_screen": "/public/textures/hub-deck-browser.webp",
+   "monitor_screen": "/public/textures/monitor-browser.webp"
+  }
+ },
+ "display": {
+  "size": [
+   1600,
+   900
+  ],
+  "camera": [
+   0,
+   0.1382,
+   0.2996
+  ],
+  "target": [
+   0,
+   0.0685,
+   0.0202
+  ],
+  "screens": {
+   "hub_screen": "/public/textures/hub-display.webp",
+   "monitor_screen": "/public/textures/monitor-desktop.webp"
+  }
+ },
+ "panel": {
+  "size": [
+   1600,
+   900
+  ],
+  "camera": [
+   0.25,
+   0.095,
+   0.47
+  ],
+  "target": [
+   -0.08,
+   0.128,
+   0.0
+  ],
+  "screens": {
+   "hub_screen": "/public/textures/hub-panel-ways.webp",
+   "monitor_screen": "/public/textures/monitor-code.webp"
+  },
+  "turn": 0.4,
+  "levels": {
+   "sky": [
+    "#b9c8dc",
+    0.1
+   ],
+   "key": [
+    "#ffe9cf",
+    0.07
+   ],
+   "glow": [
+    "#ffd7a8",
+    1.0
+   ],
+   "inside": [
+    "#ffbe7c",
+    1.7
+   ],
+   "mirror": 0.3
+  }
+ },
+ "download": {
+  "size": [
+   1600,
+   900
+  ],
+  "camera": [
+   0.42,
+   0.2,
+   0.62
+  ],
+  "target": [
+   -0.03,
+   0.115,
+   0
+  ],
+  "screens": {
+   "hub_screen": "/public/textures/hub-panel-ways.webp",
+   "monitor_screen": "/public/textures/monitor-desktop.webp"
+  }
+ }
+}

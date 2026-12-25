@@ -1,0 +1,208 @@
+{
+ "close-hub": {
+  "size": [
+   1200,
+   760
+  ],
+  "camera": [
+   0.16,
+   0.06,
+   0.21
+  ],
+  "target": [
+   0.045,
+   0.035,
+   0.01
+  ],
+  "screens": {
+   "hub_screen": "/public/textures/hub-deck-browser.webp",
+   "monitor_screen": "/public/textures/monitor-desktop.webp"
+  }
+ },
+ "close-keys": {
+  "size": [
+   1200,
+   760
+  ],
+  "camera": [
+   0.1,
+   0.12,
+   0.46
+  ],
+  "target": [
+   0.04,
+   0.015,
+   0.24
+  ],
+  "screens": {
+   "hub_screen": "/public/textures/hub-deck-browser.webp",
+   "monitor_screen": "/public/textures/monitor-desktop.webp"
+  }
+ },
+ "close-mouse": {
+  "size": [
+   1200,
+   760
+  ],
+  "camera": [
+   0.42,
+   0.15,
+   0.46
+  ],
+  "target": [
+   0.24,
+   0.02,
+   0.22
+  ],
+  "screens": {
+   "hub_screen": "/public/textures/hub-panel-ways.webp",
+   "monitor_screen": "/public/textures/monitor-desktop.webp"
+  }
+ },
+ "close-pc": {
+  "size": [
+   1200,
+   760
+  ],
+  "camera": [
+   -0.12,
+   0.36,
+   0.42
+  ],
+  "target": [
+   -0.6,
+   0.24,
+   -0.1
+  ],
+  "screens": {
+   "hub_screen": "/public/textures/hub-panel-ways.webp",
+   "monitor_screen": "/public/textures/monitor-desktop.webp"
+  }
+ },
+ "close-ears": {
+  "size": [
+   1200,
+   760
+  ],
+  "camera": [
+   0.83,
+   0.3,
+   0.52
+  ],
+  "target": [
+   0.55,
+   0.16,
+   -0.02
+  ],
+  "screens": {
+   "hub_screen": "/public/textures/hub-panel-ways.webp",
+   "monitor_screen": "/public/textures/monitor-desktop.webp"
+  }
+ },
+ "close-desk": {
+  "size": [
+   1200,
+   760
+  ],
+  "camera": [
+   0.55,
+   0.2,
+   0.75
+  ],
+  "target": [
+   0.28,
+   0.0,
+   0.1
+  ],
+  "screens": {
+   "hub_screen": "/public/textures/hub-panel-ways.webp",
+   "monitor_screen": "/public/textures/monitor-desktop.webp"
+  }
+ },
+ "phone-arrival": {
+  "size": [
+   390,
+   844
+  ],
+  "sharp": 3,
+  "phone": true,
+  "fov": 34,
+  "camera": [
+   0,
+   0.52,
+   2.5
+  ],
+  "target": [
+   0,
+   0.16,
+   0
+  ],
+  "screens": {
+   "hub_screen": "/public/textures/hub-deck-browser.webp",
+   "monitor_screen": "/public/textures/monitor-browser.webp"
+  }
+ },
+ "phone-deck": {
+  "size": [
+   390,
+   844
+  ],
+  "sharp": 3,
+  "phone": true,
+  "camera": [
+   0,
+   0.2436,
+   0.7227
+  ],
+  "target": [
+   0,
+   0.0685,
+   0.0202
+  ],
+  "screens": {
+   "hub_screen": "/public/textures/hub-deck-code.webp",
+   "monitor_screen": "/public/textures/monitor-code.webp"
+  }
+ },
+ "phone-evening": {
+  "size": [
+   390,
+   844
+  ],
+  "sharp": 3,
+  "phone": true,
+  "camera": [
+   0.3,
+   0.17,
+   0.74
+  ],
+  "target": [
+   -0.02,
+   0.125,
+   0
+  ],
+  "screens": {
+   "hub_screen": "/public/textures/hub-panel-ways.webp",
+   "monitor_screen": "/public/textures/monitor-code.webp"
+  },
+  "levels": {
+   "sky": [
+    "#b9c8dc",
+    0.1
+   ],
+   "key": [
+    "#ffe9cf",
+    0.07
+   ],
+   "glow": [
+    "#ffd7a8",
+    1.0
+   ],
+   "inside": [
+    "#ffbe7c",
+    1.7
+   ],
+   "mirror": 0.3
+  }
+ }
+}
