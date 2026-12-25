@@ -1,0 +1,96 @@
+import { details, links, site } from '@/content/site';
+
+const line = 'border-t border-ink/15';
+
+function Part({ id, title, text, children }: { id: string; title: string; text?: string; children: React.ReactNode }) {
+  return (
+    <section id={id} aria-labelledby={`${id}-title`} className="min-w-0 scroll-mt-24">
+      <h2 id={`${id}-title`} className="title">{title}</h2>
+      {text && <p className="mt-3 max-w-[680px] text-body text-quiet">{text}</p>}
+      <div className="mt-8">{children}</div>
+    </section>
+  );
+}
+
+function Questions({ title, rows }: { title: string; rows: readonly { ask: string; answer: string }[] }) {
+  return (
+    <div>
+      <h3 className="text-intro font-semibold">{title}</h3>
+      <div className="mt-3 border-b border-ink/15">
+        {rows.map(({ ask, answer }) => (
+          <details key={ask} className={`group ${line}`}>
+            <summary className="flex cursor-pointer list-none items-center justify-between gap-6 py-4 text-body font-semibold [&::-webkit-details-marker]:hidden">
+              {ask}
+              <svg aria-hidden width="14" height="14" viewBox="0 0 14 14" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" className="flex-none transition-transform duration-240 group-open:rotate-45"><path d="M7 1v12M1 7h12" /></svg>
+            </summary>
+            <p className="max-w-[680px] pr-8 pb-5 text-body text-quiet">{answer}</p>
+          </details>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+/** The normal page below the film: everything that has to be known before the download. */
+export function Details() {
+  const { needs, screens, questions, notes } = details;
+  return (
+    <div className="relative z-10 bg-paper px-(--side) pt-24 pb-10 md:pt-32">
+      <div className="mx-auto grid max-w-[980px] gap-24 md:gap-32">
+        <Part id="details" title={needs.title}>
+          <dl className="grid gap-x-12 gap-y-6 md:grid-cols-2">
+            {needs.rows.map(({ name, text }) => (
+              <div key={name} className={`${line} pt-4`}><dt className="text-body font-semibold">{name}</dt><dd className="mt-1 text-body text-quiet">{text}</dd></div>
+            ))}
+          </dl>
+        </Part>
+
+        <Part id="screens" title={screens.title} text={screens.text}>
+          {/* On phones it can be moved sideways, so that the screens stay large enough to see. */}
+          <div tabIndex={0} role="group" aria-label={screens.picture} className="-mx-(--side) mb-10 overflow-x-auto px-(--side) md:mx-0 md:px-0">
+            {(['', '-evening'] as const).map((when) => (
+              // eslint-disable-next-line @next/next/no-img-element
+              <img key={when} src={`/posters/row${when}.webp`} alt="" width={1960} height={353} loading="lazy" className={`h-[150px] w-auto max-w-none rounded-2xl md:h-auto md:w-full ${when ? 'only-dark' : 'only-light'}`} />
+            ))}
+          </div>
+          <table className="w-full text-left text-small md:text-body">
+            <thead><tr>{screens.head.map((name, i) => <th key={name} scope="col" className={`pb-3 font-semibold ${i === 1 ? 'hidden md:table-cell' : ''} ${i < 2 ? 'pr-6' : ''}`}>{name}</th>)}</tr></thead>
+            <tbody>
+              {screens.rows.map(({ name, how, state, sure }) => (
+                <tr key={name} className={line}>
+                  <th scope="row" className="py-3 pr-6 align-top font-normal">{name}<span className="block text-quiet md:hidden">{how}</span></th>
+                  <td className="hidden py-3 pr-6 align-top text-quiet md:table-cell">{how}</td>
+                  <td className={`w-[34%] py-3 align-top ${sure ? 'font-semibold' : 'text-quiet'}`}>{state}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+          <p className={`${line} max-w-none pt-4 text-small text-quiet`}>{screens.note}</p>
+        </Part>
+
+        <Part id="questions" title={questions.title}>
+          <div className="grid gap-12">{questions.groups.map((group) => <Questions key={group.title} {...group} />)}</div>
+        </Part>
+
+        <Part id="notes" title={notes.title} text={notes.current}>
+          <dl className="border-b border-ink/15">
+            {notes.rows.map(({ name, text }) => (
+              <div key={name} className={`${line} grid grid-cols-[56px_1fr] gap-4 py-4 md:grid-cols-[128px_1fr]`}><dt className="text-body font-semibold tabular-nums">{name}</dt><dd className="text-body text-quiet">{text}</dd></div>
+            ))}
+          </dl>
+        </Part>
+
+        <footer className={`${line} grid gap-4 pt-6 text-fine text-quiet`}>
+          <ul className="flex flex-wrap gap-x-6 gap-y-2 text-ink">
+            <li><a href={links.streamDeck} target="_blank" rel="noopener" className="link">Stream Deck app<span className="sr-only"> (opens in a new tab)</span></a></li>
+            <li><a href={links.phoneBox} target="_blank" rel="noopener" className="link">PhoneBox<span className="sr-only"> (opens in a new tab)</span></a></li>
+            {site.contact && <li><a href={`mailto:${site.contact}`} className="link">Contact</a></li>}
+            <li><a href="#arrival" className="link">Back to the start</a></li>
+          </ul>
+          <p className="max-w-[680px]">{details.small}</p>
+          <p>{details.owner}. Version {site.download.version}.</p>
+        </footer>
+      </div>
+    </div>
+  );
+}

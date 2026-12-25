@@ -314,3 +314,21 @@ Built on 2026-12-25 and 26.
 When a slow card lowers its sharpness, that one picture takes 50 to 70 ms. `tests/cost.mjs` shows what one picture costs in each chapter. Still no real phone or laptop.
 
 **Open:** Learn more, Play tour and the finished details page (Phase 5). A phone held sideways, complete still versions for less motion and no 3D, KTX2, and the web address in the page's data (Phase 6).
+
+## 16. Phase 5: the interface
+
+Built on 2026-12-26.
+
+**Learn more** (`components/Sheets.tsx`). Each tab has a sheet with everything it can do. It opens where the text of the chapter stands, so the hub stays in view; on tall screens it comes from below. Escape, the cross and a click beside it close it, and the page behind it does not move. All texts are in `more` in `content/site.ts` and were taken from HubMods' own window and from its documents. Nothing in them is new.
+
+**Play tour** (`lib/tour.ts`). It scrolls from the overview through Deck, Display and Panel in 55 seconds and ends at Try it yourself, one chapter later than the brief says, because the hub can be touched there. Any wheel, finger, click or key stops it at once. It slows down where something has to be seen, so that each line can be read for at least 3.7 seconds; `pace` in `experience/chapters.ts` sets the speed. The button is in the overview, as planned, and also at the start, where it is the only thing to press while there is no download. It is not there for less motion or without 3D.
+
+**Download.** The end of the film says whether HubMods works with the visitor's Windows, or that it does not run on a Mac, for example. On a phone it offers to send the address of the site to the PC, and the other download buttons lead there. What the browser tells about the device is neither stored nor sent. The button was also tried with an address: it only has to be written into `download.url` in `content/site.ts`.
+
+**The page below the film** has what HubMods needs, which screens work and how sure that is (from `docs/SCREENS.md`), twelve questions, what is new in each version (from the history of the app), links and the notice that this is no official product.
+
+**Also new:** an address such as `/#deck` leads to where that chapter can be read.
+
+**Tested:** all 53 checks of `tests/use.mjs`, among them a whole tour, and `tests/journey.mjs`, which also calculates how long each line of the tour stays. Speed and sizes as in phase 4.
+
+**Open:** a phone held sideways, complete still versions for less motion and no 3D, KTX2, the web address in the page's data, and the checklist of the brief (Phase 6). From the user: the download address, a contact address, the terms (`docs/TERMS.md` has gaps, so the site does not link to them), and whether HubMods is free, which the site does not say.
