@@ -282,3 +282,35 @@ Built on 2026-12-25.
 **Tested:** 36 checks in `tests/use.mjs`, twice with the same result, and `tests/journey.mjs`: the tiles never jump, never leave the screen, and only appear and vanish in the glass. Speed while scrolling through everything at 1440 × 900: about 170 pictures a second on the RTX 4060 Ti and about 120 on the Intel UHD 770, which lowers the sharpness to 1.5. Still no real phone or laptop.
 
 **Open:** blur behind the hub and the final look of Before / After (Phase 4), Learn more, Play tour and the finished details page (Phase 5), a phone held sideways, complete still versions for less motion and no 3D, KTX2 (Phase 6). For less motion the tours now show only one moment of each tab.
+
+## 15. Phase 4: the world
+
+Built on 2026-12-25 and 26.
+
+**Blur behind the hub** (`experience/blur.ts`). From the dive to Try it yourself, what lies away from the hub is out of focus, by the formula of a real lens. `lens` in `experience/chapters.ts` says how wide it is open: less in Display, where the window on the monitor has to be read. The hub is drawn after the blur, so it keeps every point and every colour, and the change from picture to page is as exact as before. `tests/journey.mjs` checks that nothing stands between the hub and the camera meanwhile.
+
+**Light** (`experience/materials/stored-light.js`):
+
+| What | How |
+|---|---|
+| Sun through a window | The large lamp shines through a window with three by three panes. On the way from the first view to the second its light moves over the wall, the PC and the desk, and comes to rest with the hub in the light |
+| Reflections | The mirrored room turns with it, so highlights glide over glass and metal |
+| Light of the monitor | It was followed on its own and gets the mean colour of what the monitor shows. Press Browser, and the desk gets brighter |
+| Light of the hub | Falls on the mat, desk and keyboard before it, in the colour of its picture |
+| Night, in Panel | Cool light from the window against the warm light of the PC |
+
+**Before / After.** Before is flat, grey and crowded, After has the window light and one page over the whole monitor. The handle and its two labels hang in the gap between the monitor and the hub: the 3D scene works out where that is for each shape of window.
+
+**The page on the monitor** was a small article on a large white surface, which looked like a hole in the picture. It is now a whole website, a coast cut from paper, drawn for this project (`workshop/pictures/screens.js`).
+
+**Tested:** all 36 checks of `tests/use.mjs`, `tests/journey.mjs`, and `workshop/check.mjs`. First scene 4.97 MB on desktops and 2.36 MB on phones. The limits are 5 and 2.5, so anything new needs to save something first.
+
+| Scrolling through everything | Pictures a second | Sharpness at the end |
+|---|---|---|
+| RTX 4060 Ti, 1440 x 900 | 180 | 2 of 2 |
+| Intel UHD 770, 1440 x 900 | 110 to 115, 95 of 100 within 17 ms | 1.5 of 2 |
+| Intel UHD 770, phone set, 390 x 844 | 178 | 1.5 of 1.5 |
+
+When a slow card lowers its sharpness, that one picture takes 50 to 70 ms. `tests/cost.mjs` shows what one picture costs in each chapter. Still no real phone or laptop.
+
+**Open:** Learn more, Play tour and the finished details page (Phase 5). A phone held sideways, complete still versions for less motion and no 3D, KTX2, and the web address in the page's data (Phase 6).
