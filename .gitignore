@@ -1,5 +1,10 @@
 data/
 docs/local/
+# Working notes: only on the PC
+/3d-website-build-prompt.md
+/docs/*_PLAN.md
+/docs/STREAM_DECK_MODELS.md
+/website/AGENTS.md
 dist/
 rust/target/
 rust/relay/target/

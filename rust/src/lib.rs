@@ -1,6 +1,4 @@
 //! HubMods: a smart display as a touch Stream Deck, a second screen for Windows or a desk panel.
-//!
-//! This is the Rust version, in the making. See docs/RUST_PLAN.md.
 
 pub mod api;
 pub mod app_keys;

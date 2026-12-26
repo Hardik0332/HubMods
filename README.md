@@ -153,9 +153,7 @@ The result is in `dist`. `HubMods.exe --data <folder>` runs next to an installed
 
 | Read more | |
 |---|---|
-| [Implementation plan](docs/IMPLEMENTATION_PLAN.md) | How it works, and why |
 | [Screens](docs/SCREENS.md) | What works on which device |
-| [Move to Rust](docs/RUST_PLAN.md) | What was measured. Up to 0.3.0, HubMods was written in Python (last state: commit `53010bb`) |
 | [Licence](LICENSE) · [Terms](docs/TERMS.md) · [Third-party notices](THIRD_PARTY_NOTICES.md) | What applies, and what it builds on |
 
 ## Status
