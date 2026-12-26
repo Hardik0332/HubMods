@@ -357,7 +357,7 @@ Still open:
 The source code stays in a private repository. People download only the installer, from a website.
 
 - Website with screenshots, setup steps, troubleshooting, the download and a clear "unofficial" note.
-- Terms of use for the app: a draft is in `docs/TERMS.md`. Open: the website and contact address, the country whose law applies, and whether HubMods is free.
+- Terms of use for the app: done, in `docs/TERMS.md` and at https://hubmods.pages.dev/terms. HubMods is free. Have a lawyer check them before charging money.
 - Licences: the installer contains the licence text of every package. `pystray` (LGPL-3.0) and `zeroconf` (LGPL-2.1 or later) allow a closed app if users can replace them, so they are shipped as plain files in `_internal`. Name both on the website too, and check this again before selling the app.
 - The program contains no source code, but its texts can be read. Keep nothing secret in it.
 - **Done when:** someone else can go from the website to a working deck without help.
