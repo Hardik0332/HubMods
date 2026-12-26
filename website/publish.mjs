@@ -17,13 +17,17 @@ const name = `HubMods-Setup-${version}.exe`;
 const installer = `../dist/${name}`;
 const release = `https://github.com/Hardik0332/HubMods/releases/download/v${version}/${name}`;
 if (url !== release) stop(`download.url is ${url}, not ${release}`);
-if (!fs.existsSync(installer)) stop(`${installer} is not there. Build it first: python installer\\build.py`);
-const megabytes = `${(fs.statSync(installer).size / 1e6).toFixed(1)} MB`;
-if (megabytes !== size) stop(`the installer has ${megabytes}, the page says ${size}`);
 const print = (data) => createHash('sha256').update(data).digest('hex');
 const answer = await fetch(release).catch((error) => stop(`GitHub does not answer: ${error.message}`));
 if (!answer.ok) stop(`${release} answers ${answer.status}. Is the release there, and the repository public?`);
-if (print(Buffer.from(await answer.arrayBuffer())) !== print(fs.readFileSync(installer))) stop(`the installer on GitHub is not the same as ${installer}`);
+const online = Buffer.from(await answer.arrayBuffer());
+const megabytes = `${(online.length / 1e6).toFixed(1)} MB`;
+if (megabytes !== size) stop(`the installer has ${megabytes}, the page says ${size}`);
+// GitHub's own computers build the website too (.github/workflows/website.yml). They do not have dist/.
+if (!process.env.CI) {
+  if (!fs.existsSync(installer)) stop(`${installer} is not there. Build it first: python installer\\build.py`);
+  if (print(online) !== print(fs.readFileSync(installer))) stop(`the installer on GitHub is not the same as ${installer}`);
+}
 
 const run = (line) => { if (spawnSync(line, { stdio: 'inherit', shell: true }).status) stop(`"${line}" failed`); };
 run('npx next build');
