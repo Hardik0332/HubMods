@@ -186,12 +186,12 @@ const jobs = {
   async download() {
     const WINDOWS = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/140.0.0.0 Safari/537.36';
     const kinds = [
-      ['this PC', {}, /^Works with your Windows 1[01]/],
+      ['this PC', {}, /^This PC has Windows 1[01]/],
       ['Firefox', { userAgent: 'Mozilla/5.0 (Windows NT 10.0; Win64; x64; rv:140.0) Gecko/20100101 Firefox/140.0', plain: true }, /^For your Windows PC/],
       ['Windows 7', { userAgent: WINDOWS.replace('10.0', '6.1'), plain: true }, /too old/],
-      ['Mac', { userAgent: 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Safari/605.1.15', plain: true }, /another system/],
-      ['iPhone', { userAgent: 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Mobile/15E148 Safari/604.1', plain: true, touch: true, width: 390, height: 844 }, /not on this device/],
-      ['Android', { userAgent: 'Mozilla/5.0 (Linux; Android 10; K) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/140.0.0.0 Mobile Safari/537.36', touch: true, width: 390, height: 844 }, /not on this device/],
+      ['Mac', { userAgent: 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Safari/605.1.15', plain: true }, /only runs on Windows 10 and 11/],
+      ['iPhone', { userAgent: 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Mobile/15E148 Safari/604.1', plain: true, touch: true, width: 390, height: 844 }, /on your Windows PC, not here/],
+      ['Android', { userAgent: 'Mozilla/5.0 (Linux; Android 10; K) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/140.0.0.0 Mobile Safari/537.36', touch: true, width: 390, height: 844 }, /on your Windows PC, not here/],
     ];
     const said = await Promise.all(kinds.map(async ([name, { plain, ...how }, wanted]) => {
       const { browser, tab } = await open('about:blank', how);
