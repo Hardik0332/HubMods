@@ -107,7 +107,7 @@ export const texts = {
     title: 'How to set it up',
     steps: ['Run the installer', 'Choose your screen', 'Choose what it shows'],
     note: 'That is all for Display. Deck also needs the Stream Deck app and Linux for Windows, and Panel needs PhoneBox. HubMods shows you how to get them.',
-    picture: 'PC and display next to each other. A line of light runs from one to the other.',
+    picture: 'The desk from the side, with the PC, the monitor and the display.',
   },
   download: {
     label: 'HubMods',

@@ -1,7 +1,7 @@
 // Turns one number, how far the page is scrolled, into everything the scene needs. It remembers
 // nothing, so scrolling back plays everything backwards.
 import * as THREE from 'three';
-import { chapters, compare, link, load, row, tour, type Close, type HubPicture, type Light, type Lights, type MonitorPicture, type View } from './chapters.ts'; // with its ending, so that the tests can read it too
+import { chapters, compare, load, row, tour, type Close, type HubPicture, type Light, type Lights, type MonitorPicture, type View } from './chapters.ts'; // with its ending, so that the tests can read it too
 import { PRESSED, keyAt, taskAt, WINDOW, WINDOW_EDGE } from '../interface/data.ts';
 import type { Tiles } from './tiles.ts';
 import { ENDS, ROW, SIDE } from './row.js';
@@ -219,7 +219,7 @@ export const newPose = (): Pose => ({ eye: new THREE.Vector3(), look: new THREE.
 
 // ---- everything together
 
-const [COMPARE, DECK, DISPLAY, PANEL, HOW] = ['compare', 'deck', 'display', 'panel', 'how'].map(indexOf);
+const [COMPARE, DECK, DISPLAY, PANEL] = ['compare', 'deck', 'display', 'panel'].map(indexOf);
 const within = (progress: number, i: number) => (progress - spans[i].from) / spans[i].size;
 const during = ([from, to]: readonly number[], x: number) => inside(from, to, x);
 
@@ -297,7 +297,7 @@ function pageAt(index: number, at: number) {
 export type Scene = {
   view: number; index: number; at: number;
   hub: Shown<HubPicture>; monitor: Shown<MonitorPicture>;
-  load: number; link: number;
+  load: number;
   /** The devices on the sideboard: how far each is awake, and how clearly the words about it are seen. */
   row: { power: number; words: number }[];
   /** The old state on the left of `line` (0 to 1 of the width), if there is one. */
@@ -323,7 +323,7 @@ export function sceneAt(progress: number, moved = 0, middle = 0.5): Scene {
     const placed = Math.min(1, Math.max(0, line + moved * hand));
     if (placed > 0) before = { line: placed, mix: smooth(inside(compare.arrives[0], compare.arrives[1], c)) };
   }
-  return { view: viewAt(progress), index, at, hub: shown(hubs, progress), monitor: shown(monitors, progress), load: along(load, local(PANEL)), link: along(link, local(HOW)), row: rowAt(local(ANYWHERE)), before, tiles: tilesAt(progress), window: windowAt(progress), touch: touchAt(progress), ...pageAt(index, at) };
+  return { view: viewAt(progress), index, at, hub: shown(hubs, progress), monitor: shown(monitors, progress), load: along(load, local(PANEL)), row: rowAt(local(ANYWHERE)), before, tiles: tilesAt(progress), window: windowAt(progress), touch: touchAt(progress), ...pageAt(index, at) };
 }
 const [day, evening] = [newLamps(), newLamps()];
 /** dark: 0 is the light mode, 1 the dark one, where it is evening. */

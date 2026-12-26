@@ -177,9 +177,6 @@ export const load: [number, number][] = [[0.36, 0], [0.5, 1], [0.62, 1], [0.76, 
  *  first one wakes and how long after it each of the next, and when the words about them go. */
 export const row = { slides: [0.28, 0.82], wakes: 0.13, each: 0.056, long: 0.05, ends: [0.87, 0.92] } as const;
 
-/** The line of light from the PC to the hub, in the chapter "how". */
-export const link: [number, number][] = [[0.4, 0], [0.74, 1], [0.92, 1], [1, 0]];
-
 /** The tours of the three tabs. All times are parts of the chapter with the same name. */
 export const tour = {
   deck: {

@@ -184,28 +184,17 @@ function useAir(world: World | null) {
 /** A lamp that goes on flickers once. */
 const flicker = (t: number) => (t <= 0 ? 0 : t >= 1 ? 1 : t < 0.3 ? t * 2 : t < 0.45 ? 0.15 : THREE.MathUtils.smoothstep(t, 0.4, 1));
 
-/** The line of light that runs from the PC to the hub. */
-function useLink() {
-  return useMemo(() => {
-    const way = new THREE.CatmullRomCurve3([[-0.47, 0.012, 0.02], [-0.36, 0.006, 0.075], [-0.22, 0.006, 0.02], [-0.1, 0.006, 0.05], [-0.05, 0.01, 0.036]].map((each) => new THREE.Vector3(...each)));
-    const material = new THREE.ShaderMaterial({
-      transparent: true, depthWrite: false, uniforms: { uFar: { value: 0 } },
-      vertexShader: 'varying float vAt; void main() { vAt = uv.x; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }',
-      fragmentShader: `uniform float uFar; varying float vAt; void main() {
-        float shown = smoothstep(uFar, uFar - .02, vAt) * step(.001, uFar);
-        float head = exp(-abs(vAt - uFar) * 14.);
-        gl_FragColor = vec4(mix(vec3(1., .62, .25), vec3(1., .93, .8), head), shown * (.55 + .45 * head)); }`,
-    });
-    const mesh = new THREE.Mesh(new THREE.TubeGeometry(way, 90, 0.0016, 8), material);
-    mesh.visible = false;
-    return { mesh, material };
-  }, []);
+/** Whether a part of something of this size, in metres, is in the picture. */
+function inPicture(camera: THREE.PerspectiveCamera, middle: THREE.Vector3, size: number, point: THREE.Vector3) {
+  const far = camera.position.distanceTo(middle);
+  const { x, y, z } = point.copy(middle).project(camera);
+  const scale = camera.projectionMatrix.elements;
+  return z < 1 && Math.abs(x) < 1 + (size * scale[0]) / far && Math.abs(y) < 1 + (size * scale[5]) / far;
 }
 
 type Held = { line: React.RefObject<HTMLDivElement | null>; fade: React.RefObject<HTMLCanvasElement | null>; most: number; sharpen: (to: number) => void };
 function Film({ line, fade, most, sharpen }: Held) {
   const { world, extra, shadows, pictures, shine } = useWorld();
-  const link = useLink();
   const numbers = useReadings();
   const keys = useTiles(world);
   const air = useAir(world);
@@ -217,13 +206,12 @@ function Film({ line, fade, most, sharpen }: Held) {
   useEffect(() => { blur.fit(gl); pool.fit(gl); }, [blur, pool, gl, size, sharpness]);
   const camera = useThree((state) => state.camera) as THREE.PerspectiveCamera;
   const [way, middle, still, tall] = useMemo(() => { const shape = shapeOf(size.width, size.height); return [wayFor(size.width / size.height, shape), middleOf(shape), calm(), shape === 'tall'] as const; }, [size]);
-  const kept = useRef({ pose: newPose(), lamps: newLamps(), old: newLamps(), before: newLamps(), slow: 0, waits: [] as number[], low: 0, sure: false, last: 0, point: new THREE.Vector3(), points: new THREE.Vector2(), key: '', at: 0 });
+  const kept = useRef({ pose: newPose(), lamps: newLamps(), old: newLamps(), before: newLamps(), slow: 0, waits: [] as number[], low: 0, sure: false, last: 0, point: new THREE.Vector3(), points: new THREE.Vector2(), key: '', at: 0, seen: true, turns: 0, turned: false });
 
   useEffect(() => {
     live.draw = invalidate;
     return () => { live.draw = () => {}; };
   }, [invalidate]);
-  useEffect(() => () => { link.mesh.geometry.dispose(); link.material.dispose(); }, [link]);
 
   // The font of the numbers can come later than the first drawing.
   useEffect(() => { document.fonts?.load('600 27px "Inter Variable"').then(() => { numbers.draw(0, true); invalidate(); }); return () => numbers.texture.dispose(); }, [numbers, invalidate]);
@@ -233,7 +221,7 @@ function Film({ line, fade, most, sharpen }: Held) {
     if (!world) return;
     // Draws everything once on a single point, also what comes later: otherwise the graphics card
     // would prepare it in the middle of a scroll.
-    const later = [keys.tiles, keys.light, keys.touch.mesh, link.mesh, ...(air ? [air.halos.mesh, air.rays.mesh] : [])];
+    const later = [keys.tiles, keys.light, keys.touch.mesh, ...(air ? [air.halos.mesh, air.rays.mesh] : [])];
     later.forEach((each) => { each.visible = true; });
     placeTiles({ from: 'deck', to: 'deck', a: '', b: '', way: 0, turn: true, lift: 1, rising: false, key: -1, deep: 0 }, keys.buffers, keys.metre);
     keys.changed();
@@ -255,7 +243,7 @@ function Film({ line, fade, most, sharpen }: Held) {
       invalidate();
     }, 350);
     return () => { clearTimeout(begin); wake?.kill(); };
-  }, [world, gl, scene, camera, invalidate, still, keys, link, blur, pool, air]);
+  }, [world, gl, scene, camera, invalidate, still, keys, blur, pool, air]);
 
   // The sideboard comes last. It is drawn once on a single point too, with its shadows.
   useEffect(() => {
@@ -279,8 +267,14 @@ function Film({ line, fade, most, sharpen }: Held) {
     const lost = (event: Event) => { event.preventDefault(); useStore.setState({ failed: true, page: false }); };
     const canvas = gl.domElement;
     canvas.addEventListener('webglcontextlost', lost);
-    return () => canvas.removeEventListener('webglcontextlost', lost);
-  }, [gl]);
+    // Below the film nobody sees the fans.
+    const now = kept.current;
+    const seen = new IntersectionObserver(([each]) => { now.seen = each.isIntersecting; if (now.seen) invalidate(); });
+    seen.observe(canvas);
+    return () => { canvas.removeEventListener('webglcontextlost', lost); seen.disconnect(); clearTimeout(now.turns); };
+  }, [gl, invalidate]);
+  /** Where the fans of the PC are. The PC itself never moves. */
+  const fans = useMemo(() => world?.fans.map((fan) => { fan.updateWorldMatrix(true, false); return new THREE.Vector3().setFromMatrixPosition(fan.matrixWorld); }) ?? [], [world]);
 
   useFrame((_, passed) => {
     const now = kept.current;
@@ -391,8 +385,6 @@ function Film({ line, fade, most, sharpen }: Held) {
     const lamps = lampsAt(story.view, dark, now.lamps);
     keys.uniforms.uMirror.value = 0.35 + lamps.mirror.g * 0.65;
     lamps.inside.multiplyScalar(1 + story.load * 1.6); // the PC gets to work
-    link.material.uniforms.uFar.value = story.link;
-    link.mesh.visible = story.link > 0;
 
     const { width, height } = size;
     if (extra) story.row.forEach(({ power }, i) => { screens.row[ROW[i].id].power.value = power; });
@@ -445,9 +437,14 @@ function Film({ line, fade, most, sharpen }: Held) {
       live.page.style.transform = layOn(1024, 600, points);
     }
 
-    if (story.load > 0.001 && !still) {
-      world?.fans.forEach((fan, i) => fan.rotateZ(-Math.min(passed, 0.05) * story.load * (i % 2 ? 17 : 14)));
-      invalidate();
+    // The PC is on, so its fans turn: slowly, and faster when it works. While nothing else moves, about 30
+    // pictures a second are enough for that, and none where no fan can be seen.
+    const ownTurn = now.turned;
+    now.turned = false;
+    if (!still && now.seen && fans.some((each) => inPicture(camera, each, 0.07, now.point))) {
+      world?.fans.forEach((fan, i) => fan.rotateZ(-Math.min(passed, 0.05) * (5.5 + story.load * 11) * (i % 2 ? 1 : 0.84)));
+      if (story.load > 0.001) invalidate();
+      else if (!now.turns) now.turns = window.setTimeout(() => { now.turns = 0; now.turned = true; invalidate(); }, isPhone() ? 38 : 26);
     }
 
     // Fewer points if this computer cannot keep up, more again only after a new start. While pictures
@@ -455,6 +452,7 @@ function Film({ line, fade, most, sharpen }: Held) {
     const time = performance.now();
     const between = time - now.last;
     now.last = time;
+    if (ownTurn) return; // it was asked for late, so it says nothing about the strength
     if (now.sure || between >= 120 || pictures.current.size <= LATER.length) return;
     now.waits.push(between);
     if (now.waits.length > 60) now.waits.splice(0, 40);
@@ -479,7 +477,7 @@ function Film({ line, fade, most, sharpen }: Held) {
     invalidate();
   }
 
-  return world ? <><primitive object={world.all} />{extra && <primitive object={extra} />}<primitive object={link.mesh} /><primitive object={keys.glass} />{air && <><primitive object={air.halos.mesh} /><primitive object={air.rays.mesh} /></>}</> : null;
+  return world ? <><primitive object={world.all} />{extra && <primitive object={extra} />}<primitive object={keys.glass} />{air && <><primitive object={air.halos.mesh} /><primitive object={air.rays.mesh} /></>}</> : null;
 }
 
 export default function Stage({ line }: Pick<Held, 'line'>) {
