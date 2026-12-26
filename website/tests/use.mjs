@@ -4,6 +4,7 @@ import fs from 'node:fs';
 import sharp from 'sharp';
 import * as THREE from 'three';
 import { site as about } from '../content/site.ts';
+import { FIRST, LATER, needsOf, SIDEBOARD } from '../experience/ahead.ts';
 import { pace } from '../experience/chapters.ts';
 import { aim, newPose, shapeOf, stills, viewAt, wayFor } from '../experience/journey.ts';
 import { chapters, open, place, restOf, serve, settled, spans } from './site.mjs';
@@ -18,6 +19,46 @@ const alike = async (a, b) => { const [x, y] = await Promise.all([a, b].map((eac
 
 const facts = about.download;
 const jobs = {
+  /** Lazy loading: what is not needed yet is not loaded, and what is needed is there in time. */
+  async lazy() {
+    const names = (tab) => tab.evaluate(() => performance.getEntriesByType('resource').map(({ name }) => name.split('/').pop().replace(/(-phone)?\.(webp|glb|mp4)$/, '')));
+    const awake = (tab) => tab.waitForSelector('html[data-awake=yes][data-asks]', { state: 'attached' });
+    const extra = [...LATER, 'devices', 'deck', 'window-deck', 'window-display', 'window-panel', 'row'];
+    const still = await open(site.address);
+    await awake(still.tab); await still.tab.waitForTimeout(2500);
+    const early = (await names(still.tab)).filter((name) => extra.includes(name) && !FIRST.includes(name));
+    check('lazy: without moving, only the start is loaded', !early.length, early.join(', '));
+    await still.tab.getByRole('button', { name: 'Skip to details' }).click(); await still.tab.waitForTimeout(3500);
+    const skipped = await names(still.tab);
+    check('lazy: who skips the film does not load its pictures', skipped.filter((name) => LATER.includes(name)).length < 4, `${skipped.filter((name) => LATER.includes(name)).join(', ')}`);
+    check('lazy: the pictures of the page come when it is near', skipped.includes('deck') && skipped.includes('window-deck'));
+    await still.browser.close();
+    // From chapter to chapter, two seconds each, on a connection of 10 Mbit/s and a phone with 4G.
+    for (const [name, how, down, wait] of [['PC, 10 Mbit/s', {}, 10, 40], ['phone, 4G', { width: 390, height: 844, scale: 2, touch: true }, 9, 85]]) {
+      const { browser, tab, errors } = await open(site.address, how);
+      await awake(tab);
+      const line = await tab.context().newCDPSession(tab);
+      await line.send('Network.enable'); await line.send('Network.emulateNetworkConditions', { offline: false, latency: wait, downloadThroughput: (down * 1e6) / 8, uploadThroughput: 1e6 / 8 });
+      const late = [];
+      for (let i = 1; i < chapters.length; i++) {
+        await place(tab, spans[i].from + spans[i].size * 0.02); await tab.waitForTimeout(2000);
+        const there = await names(tab);
+        const own = needsOf(i);
+        late.push(...own.filter((each) => each !== SIDEBOARD && !there.includes(each)).map((each) => `${each} in ${chapters[i].id}`));
+        if (own.includes(SIDEBOARD) && !(await tab.evaluate(() => document.documentElement.dataset.row === 'there'))) late.push(`devices in ${chapters[i].id}`);
+        if (i === 1 && how.touch !== true && !(await tab.evaluate(() => document.documentElement.dataset.row === 'there'))) late.push('sideboard at the edge of the setup');
+      }
+      check(`lazy: every chapter has its pictures in time, ${name}`, !late.length, late.join(', '));
+      check(`lazy: no errors, ${name}`, !errors.filter((each) => !/Clock/.test(each)).length, errors.join(' | ').slice(0, 300));
+      await browser.close();
+    }
+    const click = await open(site.address);
+    await awake(click.tab);
+    await click.tab.locator('header').getByRole('link', { name: 'Screens' }).click();
+    const began = Date.now(); await click.tab.waitForSelector('html[data-row=there]', { state: 'attached' });
+    check('lazy: a click on Screens has the devices ready on arrival', Date.now() - began < 3200, `after ${Date.now() - began} ms`);
+    await click.browser.close();
+  },
   /** The devices on the sideboard and the words about them, in windows of three shapes, and without 3D. */
   async row() {
     const { from, size } = spans[indexOf('anywhere')];
@@ -475,7 +516,7 @@ const wanted = process.argv.slice(2);
 const run = ([name, job]) => job().catch((error) => check(name, false, String(error).slice(0, 300)));
 const all = Object.entries(jobs).filter(([name]) => !wanted.length || wanted.includes(name));
 // These count seconds, so little or nothing else may draw meanwhile. The others run five at a time.
-const TIMED = [['tour', 'keys'], ['page', 'more'], ['sharp']];
+const TIMED = [['lazy'], ['tour', 'keys'], ['page', 'more'], ['sharp']];
 const rest = all.filter(([name]) => !TIMED.flat().includes(name));
 await Promise.all(Array.from({ length: 5 }, async () => { for (let each = rest.shift(); each; each = rest.shift()) await run(each); }));
 for (const group of TIMED) await Promise.all(all.filter(([name]) => group.includes(name)).map(run));

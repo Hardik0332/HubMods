@@ -1,10 +1,12 @@
-// Scrolls through everything with the wheel and counts pictures: node tests/speed.mjs strong | weak | phone [dark]
+// Scrolls through everything with the wheel and counts pictures: node tests/speed.mjs strong | weak | phone [dark] [fresh]
+// fresh: scrolls at once, while the rest is still loading.
 import { chapters, open, serve, settled, spans } from './site.mjs';
 const kind = process.argv[2] ?? 'strong';
 const site = await serve();
 const phone = kind === 'phone';
-const { browser, tab } = await open(site.address, { width: phone ? 390 : 1440, height: phone ? 844 : 900, scale: phone ? 3 : 2, more: kind === 'strong' ? [] : ['--force_low_power_gpu'], touch: phone, dark: process.argv[3] === 'dark' });
-await settled(tab);
+const { browser, tab } = await open(site.address, { width: phone ? 390 : 1440, height: phone ? 844 : 900, scale: phone ? 3 : 2, more: kind === 'strong' ? [] : ['--force_low_power_gpu'], touch: phone, dark: process.argv.includes('dark') });
+const fresh = process.argv.includes('fresh');
+if (fresh) await tab.waitForSelector('html[data-awake=yes]', { state: 'attached' }); else await settled(tab);
 const card = await tab.evaluate(() => { const gl = document.createElement('canvas').getContext('webgl2'); return gl.getParameter(gl.getExtension('WEBGL_debug_renderer_info').UNMASKED_RENDERER_WEBGL).replace(/ANGLE \([^,]*, | \(0x.*/g, ''); });
 await tab.evaluate(() => { window.times = []; let last = performance.now(); const tick = (now) => { window.times.push([now - last, scrollY]); last = now; requestAnimationFrame(tick); }; requestAnimationFrame(tick); });
 const end = await tab.evaluate(() => document.getElementById('film').offsetHeight - innerHeight);
@@ -14,7 +16,7 @@ else { await tab.mouse.move(700, 450); while (Date.now() - began < 14000 && (awa
 const { times, ratio } = await tab.evaluate(() => ({ times: window.times, ratio: document.querySelector('canvas').width / innerWidth }));
 const moving = times.slice(5).map(([ms]) => ms).sort((a, b) => a - b);
 const at = (share) => moving[Math.floor(moving.length * share)].toFixed(1);
-console.log(`${card} ${kind}${process.argv[3] ? ' dark' : ''}: ${(1000 * moving.length / moving.reduce((a, b) => a + b, 0)).toFixed(0)} pictures a second, middle ${at(0.5)} ms, 95 of 100 within ${at(0.95)} ms, longest ${at(0.999)} ms, sharpness at the end ${ratio.toFixed(2)}, ${times.length} pictures`);
+console.log(`${card} ${kind}${process.argv.includes('dark') ? ' dark' : ''}${fresh ? ' fresh' : ''}: ${(1000 * moving.length / moving.reduce((a, b) => a + b, 0)).toFixed(0)} pictures a second, middle ${at(0.5)} ms, 95 of 100 within ${at(0.95)} ms, longest ${at(0.999)} ms, sharpness at the end ${ratio.toFixed(2)}, ${times.length} pictures`);
 // Where the longest waits are.
 const where = (y) => { const p = y / end; const i = Math.max(0, spans.findIndex(({ to }) => p < to)); return `${chapters[i].id} ${((p - spans[i].from) / spans[i].size).toFixed(2)}`; };
 console.log('  longest:', times.slice(5).sort((a, b) => b[0] - a[0]).slice(0, 5).map(([ms, y]) => `${ms.toFixed(0)} ms at ${where(y)}`).join(', '));
