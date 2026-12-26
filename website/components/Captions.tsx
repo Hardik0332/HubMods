@@ -4,7 +4,7 @@ import { chapters } from '@/experience/chapters';
 import { goTo } from '@/lib/scroll';
 import { useStore } from '@/lib/store';
 import { Getting } from './Getting';
-import { DownloadButton } from './DownloadButton';
+import { FirstButton } from './DownloadButton';
 import { hasMore, MoreButton } from './Sheets';
 import { TourButton } from './TourButton';
 
@@ -66,8 +66,8 @@ function Words({ id, index }: { id: ChapterId; index: number }) {
         {id === 'tabs' && <TourButton className="mt-6 hidden wide:inline-flex low:hidden" />}
         {index === 0 && (
           <div className="mt-4 flex flex-col items-start gap-2.5 md:mt-6 low:mt-3">
-            <div className="flex flex-wrap items-center gap-3 low:gap-2"><DownloadButton /><TourButton /></div>
-            <p className={`text-fine low:hidden ${quiet}`}>Version {site.download.version}, {site.download.size}. {site.download.systems}.</p>
+            <div className="flex flex-wrap items-center gap-3 low:gap-2"><FirstButton /><TourButton /></div>
+            <p className={`text-fine ${quiet}`}>{site.download.url ? `Version ${site.download.version}, ${site.download.size}. ` : `${site.download.waiting} for `}{site.download.systems}.</p>
           </div>
         )}
         {id === 'download' && <Getting />}

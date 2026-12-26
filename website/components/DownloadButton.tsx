@@ -1,5 +1,5 @@
 'use client';
-import { site } from '@/content/site';
+import { site, texts } from '@/content/site';
 import { chapters } from '@/experience/chapters';
 import { useDevice } from '@/lib/device';
 import { goTo } from '@/lib/scroll';
@@ -16,4 +16,11 @@ export function DownloadButton({ size = 'large' }: { size?: keyof typeof sizes }
   if (!url) return <button type="button" disabled className={`${look} ${sizes[size]} cursor-default bg-ink text-paper`}>{waiting}</button>;
   if (phone) return <a href="#download" onClick={(event) => { event.preventDefault(); goTo(chapters.length - 1); }} className={`${look} ${sizes[size]} ${action}`}>Download</a>;
   return <a href={url} className={`${look} ${sizes[size]} ${action}`}>{size === 'small' ? 'Download' : label}</a>;
+}
+
+/** The first button of the page. As long as there is nothing to download, it leads to the display
+ *  that can be used on the page: a button that cannot be pressed is no start. */
+export function FirstButton() {
+  if (site.download.url) return <DownloadButton />;
+  return <a href="#try" onClick={(event) => { event.preventDefault(); goTo(chapters.findIndex(({ id }) => id === 'try')); }} className={`${look} ${sizes.large} bg-ink text-paper hover:bg-ink/85 active:bg-ink/75`}>{texts.try.label}</a>;
 }
