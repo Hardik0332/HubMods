@@ -1,5 +1,7 @@
 * text=auto eol=lf
 *.png binary
 *.ico binary
+*.webp binary
+*.mp4 binary
 # Signed: one changed byte makes Windows refuse them.
 driver/MttVDD.* binary

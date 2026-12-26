@@ -1,61 +1,174 @@
+<div align="center">
+
+<img src="docs/media/icon.png" width="88" alt="">
+
 # HubMods
 
-A Windows app that turns a smart display into a touch Stream Deck, controlled from the official Elgato Stream Deck app. Or into a second screen for Windows, or a desk panel with clock, music and how busy the PC is. It is made for Google displays such as the Nest Hub, and also works in the browser of an Echo Show, tablet or phone.
+**Turn your smart display into a touch Stream Deck, a second screen or a desk panel.**
 
-**Status:** early version, tested on one PC with Windows 11, Stream Deck 8.0.0 and one Nest Hub (2nd gen). [Other screens](docs/SCREENS.md) should work but were not tested on the real devices.
+A Windows app for the Nest Hub and other screens with a browser.
 
-## Install
+![Windows 10 and 11](https://img.shields.io/badge/Windows-10%20%7C%2011-2b6fd6)
+![Made with Rust](https://img.shields.io/badge/made%20with-Rust-b7410e)
+![Tested on a Nest Hub, 2nd gen](https://img.shields.io/badge/tested%20on-Nest%20Hub%202nd%20gen-2e9e6b)
 
-Run `HubMods-Setup-<version>.exe`. The window then asks two questions: which screen you have, and what it should show. It needs:
+<a href="docs/media/hubmods.mp4"><img src="docs/media/film.webp" width="100%" alt="A Nest Hub on a desk. It shows a deck of keys, then a Windows desktop, then a panel with clock and music."></a>
 
-- Windows 11, or Windows 10 version 2004 or later, 64-bit
-- A screen on the same network as the PC: a display with Google Cast, or anything with a browser
+<sub>Click the film to open it as a video in full quality.</sub>
 
-Only for the deck:
+</div>
 
-- The Stream Deck app, version 8.0 (others are untested)
-- WSL with Ubuntu, which the **Deck** tab can install
+## One screen, three jobs
 
-Only for the panel:
+<table>
+<tr>
+<td width="33%"><img src="docs/media/deck.webp" alt="The Hub as a deck of 32 keys"></td>
+<td width="33%"><img src="docs/media/display.webp" alt="The Hub as a second screen with a window on it"></td>
+<td width="33%"><img src="docs/media/panel.webp" alt="The Hub as a panel with clock, weather and music"></td>
+</tr>
+<tr valign="top">
+<td>
 
-- [PhoneBox](https://github.com/ersinkoc/phonebox), a free program by another maker, which the **Panel** tab leads to
+### 🎛️ Deck
 
-Windows warns about the installer because it is not signed: choose **More info**, then **Run anyway**.
+A touch Stream Deck, controlled by the official Elgato app. The keys can change with the app you use.
 
-Closing the window keeps your screen running. Open or quit HubMods from its tray icon, which can also switch between deck, display and panel. After a restart, Stream Deck finds the deck again by itself within about 30 seconds.
+</td>
+<td>
 
-## Good to know
+### 🖥️ Display
 
-- **Keys, icons and profiles** are set in the Stream Deck app. HubMods sets the grid and the look.
-- **Display** shows a Windows screen instead of the deck, and passes touches back to Windows: a copy of one of your screens, or an extra monitor that extends your desktop. The extra monitor needs a driver, which HubMods adds and removes with your permission. It is not made for games, films or sound.
-- **Panel** shows the panel of PhoneBox instead of the deck. It needs neither the Stream Deck app, WSL nor an extra monitor. What is on it is chosen in PhoneBox, where it is the device `hub`. The screen draws it itself if its browser can, which makes swiping smooth. Otherwise it gets pictures.
-- **Each layout** is a separate device in the Stream Deck app, with its own profiles. **Custom** shows the top-left part of the 8 × 4 deck.
-- **Keys that follow the app you use** are Stream Deck's Smart Profiles. They pause while the Stream Deck window is open. **Keys for your apps** in the **Deck** tab makes them for 22 apps, such as browsers, Microsoft Office, Zoom, Figma, Adobe's apps and code editors.
-- **Security:** anyone who can press a key, or a button on the panel, can run its action. HubMods accepts only your Hub and this PC.
+A copy of your screen, or an extra monitor for Windows. Your touches control Windows.
 
-## Development
+</td>
+<td>
 
-HubMods is written in Rust since version 0.4.0. It needs [Rust](https://rustup.rs) with Microsoft's C++ build tools. Quit the installed HubMods first: only one can run at a time.
+### 📊 Panel
+
+Clock, weather, music, how busy your PC is, and buttons of your own.
+
+</td>
+</tr>
+</table>
+
+Switch between them with a tap on the screen, in the app, or from the icon next to the Windows clock.
+
+## The app
+
+<img src="docs/media/window-deck.webp" width="100%" alt="The HubMods window, tab Deck: a live preview of the screen and a choice of layouts">
+
+<table>
+<tr>
+<td width="50%"><img src="docs/media/window-display.webp" alt="The tab Display: extra monitor or a copy of a screen, touch and picture quality"></td>
+<td width="50%"><img src="docs/media/window-panel.webp" alt="The tab Panel: clock, size and smoothness"></td>
+</tr>
+</table>
+
+You always see live what your screen shows.
+
+## Six layouts
+
+<img src="docs/media/layouts.webp" width="100%" alt="Five layouts: 8 by 4 keys, 5 by 3 keys, info bar, dials and dials XL">
+
+The sixth is **Custom**: you choose how many columns and rows. The dials turn under your finger, and a tap presses them.
+
+HubMods also makes **ready keys for 22 apps**, such as Chrome, VS Code, Word, Excel, Zoom, Figma and Photoshop. Add them once in the **Deck** tab. From then on, open the app, and its keys are there.
+
+## Works with the screen you have
+
+<img src="docs/media/screens.webp" width="100%" alt="Eight screens of different sizes side by side, each with a deck, a display or a panel">
+
+| Screen | How it connects | State |
+|---|---|---|
+| **Nest Hub, 2nd gen** | By itself | ✅ Tested |
+| **Chrome on a Windows PC** | In its browser | ✅ Tested |
+| Nest Hub, 1st gen · Nest Hub Max · Lenovo Smart Display 8 | By itself | 🟡 Should work |
+| Echo Show · tablets · phones | In their browser | 🟡 Should work |
+
+🟡 means: not tried on the real device yet. [All screens and their limits](docs/SCREENS.md)
+
+## Get started
+
+There is no public download yet. [Build the installer](#build-it), then:
+
+1. Run **`HubMods-Setup-<version>.exe`**. Windows warns because the installer is not signed: choose **More info**, then **Run anyway**.
+2. Choose your screen. It has to be in the same network as your PC.
+3. Choose what it should show. That's all.
+
+| You want | You also need |
+|---|---|
+| **Deck** | The [Stream Deck app](https://www.elgato.com/downloads) 8.0, and WSL with Ubuntu, which HubMods can install |
+| **Display** | Nothing. The extra monitor needs a small driver, which HubMods adds and removes with your permission |
+| **Panel** | [PhoneBox](https://github.com/ersinkoc/phonebox), a free program by another maker |
+
+All three need Windows 11, or Windows 10 version 2004 or later, 64-bit.
+
+## How it works
+
+```mermaid
+flowchart LR
+    E["Elgato Stream Deck app"] <-->|keys and pictures| H
+    W["Windows desktop"] <-->|picture and touches| H
+    P["PhoneBox"] <-->|panel| H
+    H(["<b>HubMods</b><br/>on your PC"]) <-->|your home network| S["Your screen"]
+```
+
+On a Google display, HubMods opens its page by itself, and brings it back after a restart or when the display showed something else. On any other screen, you open an address in the browser and allow the screen once in the app.
+
+- **No account, no tracking.** Keys, pictures and touches go straight between your PC and your screen. The internet is only needed to open HubMods on a Google display ([why](docs/TERMS.md)), and for things on the panel such as the weather.
+- **Only screens you allow get in.** But whoever can touch the screen can press its keys, and what travels through your home network is not encrypted.
+- **It is light.** With the window closed and the Nest Hub drawing the panel, HubMods used about 16 MB of memory. The deck also needs Linux (WSL), which takes more.
+
+<details>
+<summary><b>Good to know</b></summary>
+
+- **Keys, icons and profiles** are set in the Stream Deck app. HubMods sets the grid and the look. Each layout is a device of its own there, with its own profiles.
+- **Keys that follow the app you use** are Stream Deck's Smart Profiles. They pause while the Stream Deck window is open.
+- **After a restart**, Stream Deck finds the deck again by itself within about 30 seconds.
+- **The display** is not made for games or films, and has no sound.
+- **What the panel shows** is chosen in PhoneBox. If the screen's browser can, it draws the panel itself, which makes swiping smooth. Otherwise it gets pictures.
+- **Closing the window** keeps your screen running. Quit HubMods from its icon next to the clock.
+- **Settings and logs** are in `%APPDATA%\HubMods`.
+
+</details>
+
+## Build it
+
+HubMods is written in [Rust](https://rustup.rs) and needs Microsoft's C++ build tools. Quit the installed HubMods first: only one can run at a time.
 
 ```powershell
 rustup target add x86_64-unknown-linux-musl aarch64-unknown-linux-musl  # once
 cd rust\relay; cargo build --release --target x86_64-unknown-linux-musl  # the part for Linux
-cd rust; cargo run --release                                            # HubMods
-cd rust; cargo test --release                                           # tests
+cd ..; cargo run --release                                              # HubMods
+cargo test --release                                                    # tests
 ```
 
-`HubMods.exe --data <folder>` runs next to an installed HubMods, with settings and ports of its own.
-
-To build the installer, install Inno Setup 6, then:
+For the installer, install Inno Setup 6, then run this in the main folder:
 
 ```powershell
 python installer\build.py
 ```
 
-The version number is in `rust/Cargo.toml`. Settings and logs are in `%APPDATA%\HubMods`. See the [implementation plan](docs/IMPLEMENTATION_PLAN.md) for how it works, the [move to Rust](docs/RUST_PLAN.md) for what was measured, and [third-party notices](THIRD_PARTY_NOTICES.md) for the projects it builds on.
+The result is in `dist`. `HubMods.exe --data <folder>` runs next to an installed HubMods, with settings and ports of its own. The version number is in `rust/Cargo.toml`.
 
-Up to 0.3.0 HubMods was written in Python. Its last state is commit `53010bb`.
+| Read more | |
+|---|---|
+| [Implementation plan](docs/IMPLEMENTATION_PLAN.md) | How it works, and why |
+| [Screens](docs/SCREENS.md) | What works on which device |
+| [Move to Rust](docs/RUST_PLAN.md) | What was measured. Up to 0.3.0, HubMods was written in Python (last state: commit `53010bb`) |
+| [Terms](docs/TERMS.md) · [Third-party notices](THIRD_PARTY_NOTICES.md) | What applies, and what it builds on |
 
-HubMods is an unofficial personal project, not affiliated with Elgato or Google.
+## Status
+
+An early version, tested on one PC with Windows 11, Stream Deck 8.0.0 and one Nest Hub (2nd gen).
+
+HubMods is an unofficial personal project, not affiliated with Elgato, Google or Amazon.
+
+<details>
+<summary><b>About the pictures</b></summary>
+
+The desk and the devices are drawn on a computer. In the film, the keys and the panel are recordings of the real pages, and the Windows desktop is drawn. The window pictures show the real app, and all readings are examples. The panel is by [PhoneBox](https://github.com/ersinkoc/phonebox) (MIT), shown with its demo data. Plant, wood, wallpaper and other surfaces come from [Poly Haven](https://polyhaven.com) (CC0).
+
+</details>
 
 © 2026 Hardik Rathod. All rights reserved. This source code is private and may not be used, copied or shared without permission. Parts from other projects stay under their own licences, listed in the third-party notices.
