@@ -46,7 +46,7 @@ function Words({ id, index }: { id: ChapterId; index: number }) {
         )}
         {text.beats && (
           <p className="mt-3 text-body md:mt-5 md:text-label md:leading-[34px] low:mt-2 low:text-small low:leading-5">
-            {text.beats.map((what, i) => <span key={what} aria-current={i === beat ? 'step' : undefined} className={`transition-colors duration-300 ${i === beat ? 'text-ink' : 'text-ink/65'}`}>{what} </span>)}
+            {text.beats.map((what, i) => <span key={what} aria-current={i === beat ? 'step' : undefined} className={`transition-colors duration-300 ${i === beat ? 'text-ink' : 'text-ink/76'}`}>{what} </span>)}
           </p>
         )}
         {text.steps && (
@@ -60,7 +60,7 @@ function Words({ id, index }: { id: ChapterId; index: number }) {
         {id === 'tabs' && <TourButton className="mt-3 md:mt-5 low:mt-2 low:h-8" />}
         {index === 0 && (
           <div className="mt-4 flex flex-col items-start gap-2.5 md:mt-6 low:mt-3">
-            <div className="flex flex-wrap items-center gap-3 low:gap-2"><FirstButton /><TourButton /></div>
+            <div className="flex flex-wrap items-center gap-3 low:gap-2"><FirstButton /><TourButton className="low:h-9 low:px-3.5" /></div>
             <p className={`text-fine ${quiet}`}>{site.download.url ? `Version ${site.download.version}, ${site.download.size}. ` : `${site.download.waiting} for `}{site.download.systems}.</p>
           </div>
         )}

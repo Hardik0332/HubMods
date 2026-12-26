@@ -99,7 +99,7 @@ html.lenis, html.lenis body { height: auto; }
 /* An app as a key of the deck. */
 .app { display: flex; flex-direction: column; align-items: center; justify-content: space-between; width: 72px; height: 72px; padding: 12px 4px 7px; border-radius: 11px; background: linear-gradient(135deg, #5c6470, #2f343c); color: #fff; font-size: 12px; line-height: 14px; font-weight: 550; }
 .app > svg { width: 27px; height: 27px; }
-.app[aria-current] { background: linear-gradient(135deg, #e08a2e, #8f4d10); }
+.app[aria-current] { background: linear-gradient(135deg, #cf7a22, #7c410c); } /* a little darker than on the deck, for its small text */
 /* The readings beside the panel. */
 .numbers { display: grid; grid-template-columns: repeat(4, auto); justify-content: space-between; width: 100%; margin-top: 14px; font-variant-numeric: tabular-nums; }
 .numbers dt { font-size: 13px; line-height: 18px; color: var(--color-quiet-film); }

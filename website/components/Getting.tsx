@@ -28,7 +28,7 @@ export function Getting() {
         {phone && <SendButton />}
       </div>
       <p className="min-h-5 text-small text-ink">{device && devices[device]}</p>
-      <p className="text-fine text-ink/80 low:hidden">Version {version}, {size}. {systems}.</p>
+      <p className="text-fine text-ink low:hidden">Version {version}, {size}. {systems}.</p>
       <p className="flex gap-5 text-fine text-ink"><a href="#notes" className="link">What is new</a><a href="#details" className="link">What you need</a></p>
     </div>
   );
