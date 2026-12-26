@@ -100,7 +100,8 @@ export function Details() {
           <ul className="flex flex-wrap gap-x-6 gap-y-2 text-ink">
             <li><a href={links.streamDeck} target="_blank" rel="noopener" className="link">Stream Deck app<span className="sr-only"> (opens in a new tab)</span></a></li>
             <li><a href={links.phoneBox} target="_blank" rel="noopener" className="link">PhoneBox<span className="sr-only"> (opens in a new tab)</span></a></li>
-            {site.contact && <li><a href={`mailto:${site.contact}`} className="link">Contact</a></li>}
+            {site.contact && <li><a href={`mailto:${site.contact}`} className="link">{site.contact}</a></li>}
+            <li><a href="/terms" className="link">Terms of use</a></li>
             <li><a href="#arrival" className="link">Back to the start</a></li>
           </ul>
           <p className="max-w-[680px]">{details.small}</p>

@@ -20,7 +20,7 @@ function SendButton() {
 export function Getting() {
   const device = useDevice();
   const phone = device === 'phone';
-  const { version, size, systems, url } = site.download;
+  const { price, version, size, systems, url } = site.download;
   return (
     <div className="mt-4 flex flex-col items-center gap-2.5 md:mt-5 flat:items-start low:mt-3 low:gap-1.5">
       <div className="flex flex-wrap items-center justify-center gap-3 flat:justify-start low:gap-2">
@@ -28,7 +28,7 @@ export function Getting() {
         {phone && <SendButton />}
       </div>
       <p className="min-h-5 text-small text-ink">{device && devices[device]}</p>
-      <p className="text-fine text-ink low:hidden">Version {version}, {size}. {systems}.</p>
+      <p className="text-fine text-ink low:hidden">{price}, under these <a href="/terms" className="link">terms of use</a>. Version {version}, {size}. {systems}.</p>
       <p className="flex gap-5 text-fine text-ink"><a href="#notes" className="link">What is new</a><a href="#details" className="link">What you need</a>{url && <a href="#questions" className="link phone:hidden">Why Windows warns you</a>}</p>
     </div>
   );

@@ -61,7 +61,7 @@ function Words({ id, index }: { id: ChapterId; index: number }) {
         {index === 0 && (
           <div className="mt-4 flex flex-col items-start gap-2.5 md:mt-6 low:mt-3">
             <div className="flex flex-wrap items-center gap-3 low:gap-2"><FirstButton /><TourButton className="low:h-9 low:px-3.5" /></div>
-            <p className={`text-fine ${quiet}`}>{site.download.url ? `Version ${site.download.version}, ${site.download.size}. ` : `${site.download.waiting} for `}{site.download.systems}.</p>
+            <p className={`text-fine text-balance ${quiet}`}>{site.download.url ? `${site.download.price}. Version ${site.download.version}, ${site.download.size}. ` : `${site.download.waiting} for `}{site.download.systems}.</p>
           </div>
         )}
         {id === 'download' && <Getting />}

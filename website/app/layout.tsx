@@ -14,7 +14,7 @@ export const metadata: Metadata = {
 };
 export const viewport: Viewport = { themeColor: '#dcd9d4', colorScheme: 'light dark' };
 
-/** For search engines: what this is. Only what is true today, so no price, ratings or reviews. */
+/** For search engines: what this is. Only what is true today, so no ratings or reviews. */
 const about = {
   '@context': 'https://schema.org',
   '@type': 'SoftwareApplication',
@@ -24,6 +24,7 @@ const about = {
   operatingSystem: site.download.systems,
   softwareVersion: site.download.version,
   fileSize: site.download.size,
+  offers: { '@type': 'Offer', price: '0', priceCurrency: 'USD' },
   ...(site.address ? { url: site.address } : {}),
   ...(site.download.url ? { downloadUrl: site.download.url } : {}),
 };

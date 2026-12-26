@@ -2,9 +2,7 @@
 //
 // address        where the page is, for search engines and for the preview when somebody shares it
 // download.url   the installer, beside the page: publish.mjs puts it there. With null, the buttons say "Coming soon"
-//
-// TODO, waiting for facts:
-//   contact        an address for questions, and the terms of use (docs/TERMS.md has gaps)
+// contact        the address for questions. The page /terms shows ../docs/TERMS.md
 
 export const site = {
   name: 'HubMods',
@@ -14,12 +12,13 @@ export const site = {
   /** What the picture for links shows. */
   share: 'A desk in the evening: a monitor, a PC, and a small display with coloured keys, before a wall with strips of warm light.',
   address: 'https://hubmods.pages.dev' as string | null,
-  contact: null as string | null,
+  contact: 'hardikrathod.dev@gmail.com' as string | null,
   download: {
     url: '/HubMods-Setup-0.12.2.exe' as string | null,
     version: '0.12.2',
     size: '4.4 MB',
     systems: 'Windows 11, or Windows 10 version 2004 or later, 64-bit',
+    price: 'Free',
     label: 'Download for Windows',
     waiting: 'Coming soon',
   },
@@ -320,10 +319,11 @@ export const details = {
       {
         title: 'About HubMods',
         rows: [
+          { ask: 'Does HubMods cost anything?', answer: 'No. You can use it for free, at home and at work, on PCs that you own or look after.' },
           { ask: 'Why does Windows warn me about the installer?', answer: 'Because it is not signed yet. Choose “More info”, then “Run anyway”.' },
           { ask: 'Do I have to keep its window open?', answer: 'No. You can close it, and your display keeps running. HubMods is then next to the clock of Windows. There you can also switch between Deck, Display and Panel.' },
           { ask: 'Who can use my deck?', answer: 'Only the display you chose, this PC, and browsers that you allowed after comparing a number. Anyone who can touch the display can press its keys.' },
-          { ask: 'What does HubMods send out?', answer: 'There is no account, no advertising and no tracking. Pictures and touches stay in your home network. Only a Google display loads one small page from the internet, to open the deck.' },
+          { ask: 'What does HubMods send out?', answer: 'There is no account, no advertising and no tracking. Pictures and touches stay in your home network. Only a Google display loads a small page and a script from the internet, to open HubMods. The panel may load things such as the weather.' },
           { ask: 'Does the second screen have sound?', answer: 'No. It is good for tools and lists, not for films or games.' },
           { ask: 'Can it use two displays at once?', answer: 'HubMods opens itself on one Google display at a time. On other screens, you can open it in the browser.' },
         ],
