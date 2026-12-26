@@ -1,7 +1,9 @@
 // Uses the site the way people do: node tests/use.mjs
+import { createHash } from 'node:crypto';
 import fs from 'node:fs';
 import sharp from 'sharp';
 import * as THREE from 'three';
+import { site as about } from '../content/site.ts';
 import { pace } from '../experience/chapters.ts';
 import { aim, newPose, shapeOf, stills, viewAt, wayFor } from '../experience/journey.ts';
 import { chapters, open, place, restOf, serve, settled, spans } from './site.mjs';
@@ -14,6 +16,7 @@ const indexOf = (id) => chapters.findIndex((each) => each.id === id);
 const inRest = (p, id) => { const i = indexOf(id); const at = (p - spans[i].from) / spans[i].size; const [a, b] = chapters[i].rest ?? [1 / 3, 2 / 3]; return at >= a - 0.01 && at <= b + 0.01; };
 const alike = async (a, b) => { const [x, y] = await Promise.all([a, b].map((each) => sharp(each).removeAlpha().raw().toBuffer())); let sum = 0; for (let i = 0; i < x.length; i++) sum += Math.abs(x[i] - y[i]); return sum / x.length; };
 
+const facts = about.download;
 const jobs = {
   /** The devices on the sideboard and the words about them, in windows of three shapes, and without 3D. */
   async row() {
@@ -197,12 +200,32 @@ const jobs = {
       const { browser, tab } = await open('about:blank', how);
       if (plain) await tab.addInitScript((points) => { Object.defineProperty(navigator, 'userAgentData', { value: undefined }); Object.defineProperty(navigator, 'maxTouchPoints', { value: points }); }, how.touch ? 5 : 0);
       await tab.goto(site.address); await tab.waitForTimeout(1500);
-      const [text, buttons] = await tab.locator('#download').evaluate((e) => [e.querySelector('.min-h-5').textContent, [...e.querySelectorAll('button')].map((b) => b.textContent + (b.disabled ? ' (off)' : ''))]);
+      const [text, buttons] = await tab.locator('#download').evaluate((e) => [e.querySelector('.min-h-5').textContent, [...e.querySelectorAll('button, a:not(.link)')].map((b) => b.textContent + (b.disabled ? ' (off)' : ''))]);
       await browser.close();
       const phone = how.touch === true;
-      return [name, wanted.test(text) && buttons.some((b) => /Send to my PC|Copy link/.test(b)) === phone && buttons[0] === 'Coming soon (off)', `${name}: ${text} [${buttons.join(', ')}]`];
+      return [name, wanted.test(text) && buttons.some((b) => /Send to my PC|Copy link/.test(b)) === phone && (facts.url ? buttons.includes(facts.label) === !phone : buttons[0] === 'Coming soon (off)'), `${name}: ${text} [${buttons.join(', ')}]`];
     }));
     for (const [name, good, more] of said) check(`download: what ${name} is told`, good, more);
+    if (facts.url) {
+      // The three buttons of a PC give the installer itself, and on a phone they lead to the end of the film.
+      const own = createHash('sha256').update(fs.readFileSync(`../dist${facts.url}`)).digest('hex');
+      const { browser, tab } = await open(site.address);
+      await settled(tab);
+      for (const [where, id] of [['header', 'arrival'], ['#arrival', 'arrival'], ['#download', 'download']]) {
+        await place(tab, restOf(indexOf(id))); await tab.waitForTimeout(700);
+        const others = await tab.locator('#arrival a[href="#try"]').isVisible();
+        if (others) check('download: on a PC there is one main button', false, 'also “Try it yourself”');
+        const [got] = await Promise.all([tab.waitForEvent('download'), tab.locator(`${where} a[href="${facts.url}"]`).click()]);
+        const same = createHash('sha256').update(fs.readFileSync(await got.path())).digest('hex') === own;
+        check(`download: the button in ${where} gives the installer`, same && got.suggestedFilename() === facts.url.slice(1), got.suggestedFilename());
+      }
+      await browser.close();
+      const phone = await open(site.address, { width: 390, height: 844, touch: true });
+      await settled(phone.tab);
+      const seen = await phone.tab.locator('a[href="#try"], a[download]').evaluateAll((all) => all.filter((e) => e.checkVisibility() && e.closest('header, #arrival')).map((e) => e.textContent));
+      check('download: a phone gets something to try instead', seen.join() === 'Try it yourself', seen.join());
+      await phone.browser.close();
+    }
     const { browser, tab } = await open(`${site.address}#panel`);
     await settled(tab); await tab.waitForTimeout(400);
     check('an address with #panel leads to its resting zone', inRest(await progress(tab), 'panel'));
