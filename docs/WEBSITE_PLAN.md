@@ -9,7 +9,7 @@
 | 1 | Done: a recording of HubMods | Made on 2026-12-25 from HubMods' own page and PhoneBox's public demo, in `website/reference/` | |
 | 2 | **Download address** | The repository is private, so there is no public link | A disabled "Coming soon" button |
 | 3 | **Larger text sizes than `DESIGN.md` has** | See section 3 | The sizes measured on Apple's page |
-| 4 | Contact address, and the country for the terms | `docs/TERMS.md` still has these gaps, and the footer links to it | The footer leaves the terms out, marked `TODO` |
+| 4 | Done: contact address, and the country for the terms | See section 23 | |
 | 5 | Web address and host | Needed for the share image and page metadata | A placeholder, marked `TODO` |
 
 ## 2. Product facts found in the repository
@@ -426,7 +426,7 @@ The emulator itself crashed several times while the page was loaded anew. Its re
 
 ### Before it goes online
 
-All in `content/site.ts`: the download address, a contact address, and the web address. And for `docs/TERMS.md`: the contact, the country, and whether HubMods is free, which the site does not say yet.
+Done, see sections 22 and 23: the download address, a contact address, the web address, and the terms.
 
 ## 19. More like a photograph, and the other screens
 
@@ -520,3 +520,11 @@ Online since 2026-12-26: https://hubmods.pages.dev. One full visit loads 7.6 MB 
 The installer (4.4 MB) lies beside the page, so the repository can stay private. On a PC the header, the start and the end have download buttons; a phone gets "Try it yourself" and "Send to my PC". Beside the last button a link explains why Windows warns. `website/publish.mjs` checks that app, page and installer are the same version, and looks for private paths. The steps are in `website/README.md`.
 
 `tests/use.mjs` downloads the installer through all three buttons and compares it with the original.
+
+## 23. Contact, free, and the terms
+
+- The page says that HubMods is free: under both download buttons, in the questions, and in the data for search engines.
+- The contact address stands in the footer and at the end of the terms.
+- `docs/TERMS.md` is finished. It names India, and describes the app of today: no parts under the LGPL any more, the driver of the extra monitor, what the log holds, and what comes from the internet. No lawyer has checked it.
+- The page `/terms` shows that file, so there is only one text. `tests/audit.mjs` looks at it too.
+- `publish.mjs` lets the contact address through, and still stops at any other private address.
