@@ -7,7 +7,7 @@
 
 export const site = {
   name: 'HubMods',
-  title: 'HubMods: your smart display, part of your PC',
+  title: 'HubMods: Stream Deck keys on your smart display',
   description:
     'A Windows app that turns a smart display into a touch Stream Deck, a second screen for Windows, or a desk panel.',
   /** What the picture for links shows. */
@@ -40,8 +40,8 @@ export type Text = {
 export const texts = {
   arrival: {
     label: 'HubMods for Windows',
-    title: 'Your PC, at a glance.',
-    text: 'HubMods turns the small screen on your desk into part of your setup.',
+    title: 'Stream Deck keys on your smart display.',
+    text: 'It can also be a second screen for Windows, or show music and PC load.',
     picture: 'A desk with a wide monitor, a PC with a glass side, a keyboard and a mouse. Under the monitor stands a small smart display with a grid of coloured keys. The wall behind has wooden slats, shelves, plants and lamps: off by day, on in dark mode.',
   },
   setup: {

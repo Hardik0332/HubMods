@@ -84,6 +84,9 @@ html.lenis, html.lenis body { height: auto; }
 /* Titles. Chapter titles are smaller where they share the width with the hub. */
 .title { font-weight: 600; text-wrap: balance; letter-spacing: -0.012em; font-size: 32px; line-height: 36px; }
 .title-hero { font-weight: 600; text-wrap: balance; letter-spacing: -0.015em; font-size: 40px; line-height: 44px; }
+/* The first sentence says what this is, so it is longer than the others. */
+.title-start { font-size: 36px; line-height: 40px; }
+.title-start ~ p { text-wrap: pretty; }
 @media (min-width: 768px) {
   .title { font-size: var(--text-title-s); line-height: var(--text-title-s--line-height); }
   .title-hero { font-size: var(--text-title-m); line-height: var(--text-title-m--line-height); }
@@ -94,10 +97,11 @@ html.lenis, html.lenis body { height: auto; }
 }
 @media (min-aspect-ratio: 8/5) and (max-height: 840px) and (min-width: 768px) {
   .title { font-size: var(--text-title-s); line-height: var(--text-title-s--line-height); }
+  .title-start { font-size: 37px; line-height: 42px; }
   .title-hero { font-size: var(--text-title-m); line-height: var(--text-title-m--line-height); }
 }
 @media (min-aspect-ratio: 4/5) and (max-height: 520px) {
-  .title, .title-hero { font-size: 26px; line-height: 30px; }
+  .title, .title-start, .title-hero { font-size: 26px; line-height: 30px; }
   :root { --part: 0.72; }
 }
 
@@ -153,7 +157,7 @@ body:has(.sheet[open]) [data-read="true"] .lines > * { opacity: 0; }
 }
 
 @media (min-aspect-ratio: 8/5) and (max-height: 840px), (min-aspect-ratio: 4/5) and (max-height: 520px) {
-  .lines-top > p, .lines-top > div > p:not(:has(a)) { max-width: 27vw; } /* the PC begins there */
+  .lines-top > p, .lines-top > div > p:not(:has(a)), .title-start { max-width: 27vw; } /* the PC begins there */
   .veil-top, .veil-long, .veil-hero { background: linear-gradient(to right, rgb(var(--veil-side) / var(--veil-start)), rgb(var(--veil-side) / var(--veil-middle)) 33%, transparent 50%); }
 }
 

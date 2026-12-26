@@ -65,7 +65,7 @@ export function HubPage() {
     if (!trying) return goTo(chapters.findIndex(({ id }) => id === to));
     setTab(to);
     choose(to);
-    useStore.setState({ said: { deck: 'Deck: keys for the app you use.', display: 'Display: a second screen for Windows.', panel: 'Panel: your PC at a glance.' }[to] });
+    useStore.setState({ said: { deck: 'Deck: keys for the app you use.', display: 'Display: a second screen for Windows.', panel: 'Panel: clock, music and how busy your PC is.' }[to] });
   };
   const press = (key: Key) => {
     if (key.opens) { setApp(key.opens); choose('deck', key.opens); }

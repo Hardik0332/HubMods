@@ -32,7 +32,7 @@ function Words({ id, index }: { id: ChapterId; index: number }) {
             {id === 'tabs' && <TourButton className="-my-2.5 wide:hidden low:-my-1.5 low:inline-flex low:h-8" />}
           </div>
         )}
-        {text.title && <Title className={`mt-1.5 md:mt-2 low:mt-1 ${hero ? 'title-hero' : 'title'}`}>{text.title}</Title>}
+        {text.title && <Title className={`mt-1.5 md:mt-2 low:mt-1 ${index === 0 ? 'title title-start' : hero ? 'title-hero' : 'title'}`}>{text.title}</Title>}
         {text.text && <p className={`mt-3 text-body md:mt-4 md:text-intro low:mt-2 low:text-small ${quiet}`}>{text.text}</p>}
         {text.list && (
           <ul className="mt-4 grid w-full gap-1 md:mt-6 md:gap-2 low:mt-1 low:gap-0">

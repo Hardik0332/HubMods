@@ -74,7 +74,7 @@ export type Chapter = {
   stills?: [from: number, at: number][];
 };
 
-const ARRIVAL: Free = { eye: [0, 0.52, 2.25], look: [0, 0.425, 0], wide: 1.9 };
+const ARRIVAL: Free = { eye: [0, 0.52, 2.25], look: [0, 0.425, 0], wide: 1.9, shift: [0, -0.035] };
 const ARRIVAL_TALL: Free = { eye: [0, 0.6, 2.4], look: [0, 0.23, 0], fov: 34, wide: 1.22, shift: [0, -0.17] };
 const ARRIVAL_FLAT: Free = { eye: [0, 0.46, 2.05], look: [0, 0.33, 0], wide: 1.9, shift: [0.19, -0.02] };
 const SQUARE: Close = { fill: 0.5, high: 0.62, shift: [0.18, -0.02] };
