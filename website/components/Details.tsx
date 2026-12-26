@@ -6,7 +6,7 @@ const line = 'border-t border-ink/15';
 
 function Part({ id, title, text, children }: { id: string; title: string; text?: string; children: React.ReactNode }) {
   return (
-    <section id={id} aria-labelledby={`${id}-title`} className="min-w-0 scroll-mt-24">
+    <section id={id} tabIndex={-1} aria-labelledby={`${id}-title`} className="min-w-0 scroll-mt-24 outline-none">
       <h2 id={`${id}-title`} className="title">{title}</h2>
       {text && <p className="mt-3 max-w-[680px] text-body text-quiet">{text}</p>}
       <div className="mt-8">{children}</div>

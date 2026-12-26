@@ -1,8 +1,8 @@
 'use client';
 import { useEffect, useRef, useState } from 'react';
-import { nav, site, texts, tour } from '@/content/site';
+import { nav, site, skip, texts, tour } from '@/content/site';
 import { chapters } from '@/experience/chapters';
-import { goTo } from '@/lib/scroll';
+import { goTo, skipFilm } from '@/lib/scroll';
 import { live, useStore } from '@/lib/store';
 import { stopTour } from '@/lib/tour';
 import { DownloadButton } from './DownloadButton';
@@ -61,7 +61,7 @@ export function Nav() {
   );
 }
 
-/** Where we are, with a way back and on. While the tour plays, a way to stop it. */
+/** Where we are, with a way back and on, and a way past all of it. While the tour plays, a way to stop it. */
 export function Steps() {
   const chapter = useStore((state) => state.chapter);
   const touring = useStore((state) => state.touring);
@@ -88,7 +88,14 @@ export function Steps() {
     </button>
   );
   return (
-    <div className="pointer-events-auto absolute right-3 bottom-3 flex low:bottom-2 items-center rounded-round bg-bar text-ink backdrop-blur-xl transition-colors duration-300 md:right-6 md:bottom-5">
+    <div className="absolute right-3 bottom-3 flex gap-2 text-ink md:right-6 md:bottom-5 low:bottom-2">
+      {!touring && (
+        <button type="button" onClick={skipFilm} aria-label={skip.long} className="pointer-events-auto flex h-11 items-center gap-2 rounded-round bg-bar px-4 text-fine backdrop-blur-xl transition-colors duration-200 hover:bg-paper">
+          <span className="md:hidden low:inline">{skip.short}</span><span className="hidden md:inline low:hidden">{skip.long}</span>
+          <svg aria-hidden width="11" height="13" viewBox="0 0 11 13" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round"><path d="M5.500 1v7.500M2 5.500l3.500 3.500L9 5.500M1 12h9" /></svg>
+        </button>
+      )}
+      <div className="pointer-events-auto flex items-center rounded-round bg-bar backdrop-blur-xl transition-colors duration-300">
       <p role="status" className="sr-only">{touring && tour.says}</p>
       {touring && (
         <button ref={stop} type="button" onClick={stopTour} className="flex h-11 items-center gap-2 rounded-round pr-1 pl-5 text-small">
@@ -96,12 +103,13 @@ export function Steps() {
         </button>
       )}
       {!touring && arrow(chapter - 1, '‹', 'Previous')}
-      <div className="grid w-32 justify-items-center gap-1.5 low:w-14">
+      <div className="grid w-28 justify-items-center gap-1.5 md:w-32 low:w-14">
         <p className="text-fine low:sr-only">{name(chapter)}</p>
         {/* How far the film is. scroll.ts moves it. */}
         <i aria-hidden className="block h-0.5 w-20 overflow-hidden rounded-round bg-ink/20 low:w-full"><i ref={(bar) => { live.bar = bar; }} className="block size-full origin-left bg-ink" style={{ transform: 'scaleX(0)' }} /></i>
       </div>
       {!touring && arrow(chapter + 1, '›', 'Next')}
+      </div>
     </div>
   );
 }

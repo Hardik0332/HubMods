@@ -63,10 +63,25 @@ export function jump(progress: number) {
 /** Holds the page where it is while something lies over it. */
 export function hold(on: boolean) { if (on) lenis?.stop(); else lenis?.start(); }
 
+const soft = (t: number) => (t < 0.5 ? 4 * t ** 3 : 1 - (-2 * t + 2) ** 3 / 2);
 /** Goes to where a chapter can be read. */
 export function goTo(index: number, then?: () => void) {
   const to = placeOf(restOf(index));
   const screens = Math.abs(to - scrollY) / innerHeight;
-  if (lenis) lenis.scrollTo(to, { duration: Math.min(3.2, 1 + screens * 0.16), easing: (t) => (t < 0.5 ? 4 * t ** 3 : 1 - (-2 * t + 2) ** 3 / 2), onComplete: then });
+  if (lenis) lenis.scrollTo(to, { duration: Math.min(3.2, 1 + screens * 0.16), easing: soft, onComplete: then });
   else { scrollTo({ top: to }); then?.(); }
+}
+
+/** Past the whole film, straight to the page below it. Only the last screen is seen moving, so that it is
+ *  clear where one has come to. */
+export function skipFilm() {
+  const film = document.getElementById('film')!;
+  const page = document.getElementById('app')!;
+  const end = film.offsetTop + film.offsetHeight - innerHeight;
+  const to = page.getBoundingClientRect().top + scrollY - 96;
+  if (lenis) {
+    if (scrollY < end) lenis.scrollTo(end, { immediate: true, force: true });
+    lenis.scrollTo(to, { duration: 1.1, easing: soft });
+  } else scrollTo({ top: to, behavior: 'instant' });
+  page.focus({ preventScroll: true }); // the next Tab goes on from there
 }

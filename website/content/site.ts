@@ -147,6 +147,8 @@ export const nav: { name: string; to: ChapterId; from: ChapterId[] }[] = [
 
 export const theme = { name: 'Dark mode', toDark: 'Turn the lights on', toLight: 'Let the sun in' } as const;
 export const lost = { title: 'This page does not exist.', text: 'The address may have a typo, or the page has moved.', back: 'To the start' } as const;
+/** The way past the film, to the page below it. */
+export const skip = { short: 'Skip', long: 'Skip to details' } as const;
 export const tour = { play: 'Play tour', stop: 'Stop tour', says: 'The tour plays by itself. Any key stops it.' } as const;
 
 // ---- Learn more: what each tab can do. All of it is in HubMods' own window or in its documents.
