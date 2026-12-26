@@ -4,14 +4,14 @@
 
 /** wide, high: the whole front. picture: how wide the picture of the hub is on it, and where its middle is. */
 const FRONTS = [
-  { id: 'phone', wide: 0.147, shows: 'hub-deck-code' },
-  { id: 'small', wide: 0.148, shows: 'hub-panel' },
+  { id: 'phone', wide: 0.147, shows: 'hub-info' },
+  { id: 'small', wide: 0.148, shows: 'hub-dials' },
   { id: 'hub', wide: 0.178, shows: 'hub-deck-browser' },
   { id: 'eight', wide: 0.263, shows: 'hub-display' },
-  { id: 'ten', wide: 0.25, shows: 'hub-deck-document' },
-  { id: 'tablet', wide: 0.248, shows: 'hub-panel' },
+  { id: 'ten', wide: 0.25, shows: 'hub-panel' },
+  { id: 'tablet', wide: 0.248, shows: 'hub-large' },
   { id: 'browser', wide: 0.312, shows: 'hub-browser' },
-  { id: 'wall', wide: 0.402, shows: 'hub-deck-code' },
+  { id: 'wall', wide: 0.402, shows: 'hub-xl' },
 ];
 const GAP = 0.062;
 /** The sideboard: its middle, and its size. Its top is as high as the desk. */

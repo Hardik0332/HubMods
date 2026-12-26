@@ -296,7 +296,7 @@ export const details = {
     ],
   },
   screens: {
-    picture: 'From left to right: Echo Show 15, a laptop with Chrome, a tablet, Nest Hub Max, Lenovo Smart Display 8, Nest Hub, Echo Show 5 and a phone. All of them show HubMods.',
+    picture: 'From left to right: Echo Show 15, a laptop with Chrome, a tablet, Nest Hub Max, Lenovo Smart Display 8, Nest Hub, Echo Show 5 and a phone. Each shows another page of HubMods: many keys or large ones, dials, the panel, or a Windows screen.',
     title: 'Which screens work',
     text: 'HubMods is new, and was tried on few devices. This is what is known today.',
     head: ['Screen', 'How it opens', 'State'],

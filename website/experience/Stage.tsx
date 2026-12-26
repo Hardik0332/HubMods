@@ -30,7 +30,7 @@ const VEIL = ['rgb(236, 235, 232)', 'rgb(5, 4, 4)'].map((each) => new THREE.Colo
 /** The lamps low enough to be mirrored in the desk. */
 const LOWEST = /_strip/;
 const FIRST = ['hub-deck-browser', 'monitor-app'];
-const LATER = ['monitor-browser', 'hub-idle', 'monitor-before', 'hub-deck-code', 'monitor-code', 'monitor-document', 'hub-deck-document', 'monitor-desktop', 'hub-display-empty', 'window', 'window-held', 'hub-display', 'hub-panel', 'hub-panel-ways', 'hub-browser'];
+const LATER = ['monitor-browser', 'hub-idle', 'monitor-before', 'hub-deck-code', 'monitor-code', 'monitor-document', 'hub-deck-document', 'monitor-desktop', 'hub-display-empty', 'window', 'window-held', 'hub-display', 'hub-panel', 'hub-panel-ways', ...ROW.map(({ shows }) => shows)].filter((name, i, all) => all.indexOf(name) === i && !FIRST.includes(name));
 
 function useWorld() {
   const gl = useThree((state) => state.gl);
