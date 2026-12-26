@@ -49,6 +49,37 @@ export function Deck({ app, press, large = false, go }: { app: App; press?: (key
   );
 }
 
+/** The app's other layouts, only as pictures: 8 keys with an info bar, with 4 dials, or 36 keys with 6 dials. */
+export function Mixed({ kind }: { kind: 'info' | 'dials' | 'xl' }) {
+  const [across, down, size, left, top, step] = { info: [4, 2, 206, 78, 40, 220], dials: [4, 2, 150, 107, 34, 220], xl: [9, 4, 92, 27, 30, 109] }[kind];
+  const all = [...DECKS.browser.slice(0, 24), ...DECKS.document.slice(0, 6), ...DECKS.browser.slice(26)];
+  const turns = [['Volume', '42 %'], ['Brightness', '80 %'], ['Zoom', '100 %'], ['Scroll', ''], ['Microphone', 'On'], ['Undo', '']];
+  const bar = { info: { x: 336, y: 504, w: 352, h: 72 }, dials: { x: 72, y: 368, w: 880, h: 68 }, xl: { x: 27, y: 452, w: 964, h: 50 } }[kind];
+  const count = { info: 0, dials: 4, xl: 6 }[kind];
+  const round = kind === 'xl' ? 74 : 124;
+  return (
+    <div className="hub">
+      {Array.from({ length: across * down }, (_, i) => {
+        const key = kind === 'xl' ? all[i] : kind === 'info' ? DECKS.code[[0, 1, 3, 7, 8, 9, 10, 23][i]] : DECKS.browser[[0, 1, 2, 3, 4, 11, 13, 27][i]];
+        const [from, to] = COLOURS[key.colour];
+        const part = size / KEY;
+        const high = kind === 'info' ? 224 : kind === 'dials' ? 164 : 105;
+        return (
+          <div key={i} className="hub-key" style={{ ...at({ x: left + (i % across) * step, y: top + Math.floor(i / across) * high, w: size, h: size }), background: `linear-gradient(135deg, ${from}, ${to})` }}>
+            {key.icon[0] === '=' ? <b style={{ fontSize: 29 * part }}>{key.icon.slice(1)}</b> : <Icon name={key.icon} stroke={1.6} />}
+            <span style={{ fontSize: 15 * part }}>{key.label}</span>
+          </div>
+        );
+      })}
+      <div className={`hub-strip ${kind === 'xl' ? 'six' : ''}`} style={at(bar)}>
+        {kind === 'info' ? <div style={{ gridAutoFlow: 'column', justifyContent: 'space-between', alignItems: 'center', fontSize: 30 }}>10:24<em style={{ fontSize: 20 }}>Fri 25 Dec</em></div> : turns.slice(0, count).map(([name, value]) => <div key={name} style={{ gridAutoFlow: 'column', justifyContent: 'space-between' }}>{name}<em>{value}</em></div>)}
+      </div>
+      {Array.from({ length: count }, (_, i) => <i key={i} className="hub-dial" style={{ left: bar.x + (bar.w / count) * (i + 0.5) - round / 2, top: kind === 'xl' ? 514 : 454, width: round, height: round, transform: `rotate(${[-60, 40, 0, 110, -20, 75][i]}deg)` }} />)}
+      {kind === 'info' && [78, 712].map((x, i) => <div key={x} className="hub-point" style={{ left: x, top: 504, width: 234, height: 72 }}><Icon name={i ? 'ChevronRight' : 'ChevronLeft'} size={44} stroke={2.4} /></div>)}
+    </div>
+  );
+}
+
 /** The wallpaper, the same photograph as on the monitor. */
 function Paper() {
   return (

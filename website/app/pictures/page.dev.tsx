@@ -2,7 +2,7 @@
 // Shows one screen of the hub, for the photographer (tests/pictures.mjs). It is not part of the
 // finished site: next.config.ts only knows this page while pictures are taken.
 import { useEffect, useState } from 'react';
-import { Deck, Display, Idle, Panel, Window } from '@/interface/Hub';
+import { Deck, Display, Idle, Mixed, Panel, Window } from '@/interface/Hub';
 import { TASKS, WINDOW, WINDOW_EDGE } from '@/interface/data';
 
 const before = TASKS.map(([, done]) => done);
@@ -12,6 +12,7 @@ const place = { x: WINDOW_EDGE, y: WINDOW_EDGE, w: WINDOW.w, h: WINDOW.h };
 const pictures: Record<string, React.ReactNode> = {
   'hub-deck-browser': <Deck app="browser" />, 'hub-deck-code': <Deck app="code" />, 'hub-deck-document': <Deck app="document" />,
   'hub-display-empty': <Display />, 'hub-display': <Display><Window done={after} /></Display>,
+  'hub-large': <Deck app="document" large />, 'hub-info': <Mixed kind="info" />, 'hub-dials': <Mixed kind="dials" />, 'hub-xl': <Mixed kind="xl" />,
   'hub-panel': <Panel ways={false} />, 'hub-panel-ways': <Panel />, 'hub-idle': <Idle />,
   'hub-browser': (
     <div style={{ width: 1096, height: 685, background: '#000', display: 'flex', flexDirection: 'column', fontFamily: 'var(--font-sans)', overflow: 'hidden' }}>
@@ -22,7 +23,7 @@ const pictures: Record<string, React.ReactNode> = {
         <svg width="66" height="16" viewBox="0 0 66 16" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><path d="M14 8H3m5-5L3 8l5 5M25 8h11m-5-5 5 5-5 5M61 5.5A6 6 0 1 0 62 9m0-7v4h-4" /></svg>
         <span style={{ flex: 1, height: 28, borderRadius: 14, background: '#e6e8ec', padding: '0 16px', lineHeight: '28px' }}>192.168.1.20</span>
       </div>
-      <div style={{ flex: 1, position: 'relative' }}><div style={{ position: 'absolute', left: 26, top: 0 }}><Deck app="document" /></div></div>
+      <div style={{ flex: 1, position: 'relative' }}><div style={{ position: 'absolute', left: 26, top: 0 }}><Deck app="code" /></div></div>
     </div>
   ),
   window: alone(<Window done={before} place={place} />),
