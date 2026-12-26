@@ -28,8 +28,12 @@ export type Text = {
   label?: string;
   title?: string;
   text?: string;
-  /** Shown one after the other while the chapter lasts. */
+  /** One sentence instead of a title and a text. */
+  line?: boolean;
+  /** Sentences of one paragraph. The one that is happening is the darkest. */
   beats?: string[];
+  /** Keys with a symbol of interface/icons.ts. The one whose app is in front is lit. */
+  apps?: { name: string; icon: string }[];
   note?: string;
   list?: { name: string; text: string; chapter?: string }[];
   steps?: string[];
@@ -46,8 +50,8 @@ export const texts = {
   },
   setup: {
     label: 'The setup',
-    title: 'No cable to the PC',
-    text: 'Put the display under your monitor. It only has to be in the same home network.',
+    title: 'Put the display under your monitor. It needs no cable to the PC, only the same home network.',
+    line: true,
     picture: 'The same desk from the side. The light settles on the small display.',
   },
   compare: {
@@ -69,11 +73,8 @@ export const texts = {
   deck: {
     label: 'Deck',
     title: 'The keys change with the app you use',
-    beats: [
-      'Up to 36 keys, set up in the Stream Deck app.',
-      'A touch opens your browser on the monitor.',
-      'Switch to another app, and the keys switch with you.',
-    ],
+    apps: [{ name: 'Code', icon: 'CodeXml' }, { name: 'Browser', icon: 'Globe' }, { name: 'Document', icon: 'FileText' }],
+    text: 'Up to 36 keys, set up in the Stream Deck app.',
     picture: 'The display shows 32 keys. When another app comes to the front on the monitor, they become the keys for that app.',
   },
   display: {
@@ -86,8 +87,7 @@ export const texts = {
   panel: {
     label: 'Panel',
     title: 'Shows how busy your PC is',
-    beats: ['Clock, weather, music and readings on one page.', 'Your PC gets to work, and the numbers climb.', 'It is done, and everything settles.'],
-    note: 'The panel is drawn by PhoneBox, a free program by another maker.',
+    note: 'Example numbers. The panel is drawn by PhoneBox, a free program by another maker.',
     picture: 'The display shows a clock, a song and readings. While the fans of the PC speed up, the readings climb.',
   },
   try: {
@@ -100,19 +100,18 @@ export const texts = {
   anywhere: {
     label: 'Your screens',
     title: 'Use a screen you already have',
-    text: 'Smart displays, tablets and phones, or a browser on another PC.',
     picture: 'A sideboard with eight screens in a row, from small to large: a phone, five smart displays, a tablet and a laptop. One after the other they wake and show HubMods.',
   },
   how: {
     label: 'How it works',
     title: 'How to set it up',
-    steps: ['Run the installer.', 'Choose your screen.', 'Choose what it shows.'],
+    steps: ['Run the installer', 'Choose your screen', 'Choose what it shows'],
     note: 'Deck also needs the Stream Deck app and Linux for Windows. Panel needs PhoneBox. HubMods leads you to each of them.',
     picture: 'PC and display next to each other. A line of light runs from one to the other.',
   },
   download: {
     label: 'HubMods',
-    title: 'Get it for Windows',
+    title: 'Get HubMods for Windows',
     picture: 'The desk from the beginning, with everything switched on.',
   },
 } satisfies Record<string, Text>;

@@ -58,6 +58,7 @@ export function Stills({ line }: { line: React.RefObject<HTMLDivElement | null> 
         if (shown) line.current.style.setProperty('--y', `${place(new THREE.Vector3(0, 0.141, -0.035))[1]}px`);
       }
       live.words?.(id === 'anywhere' ? sceneAt(progress).row.map(({ words }) => words) : ROW.map(() => 0), (i) => place(new THREE.Vector3(ROW[i].x, WORDS.y, WORDS.z)));
+      live.load?.(sceneAt(progress).load);
       const page = sceneAt(progress).page;
       if (page && live.page) live.page.style.transform = layOn(1024, 600, tools.corners.map(place));
       if (useStore.getState().page !== page) useStore.setState({ page });

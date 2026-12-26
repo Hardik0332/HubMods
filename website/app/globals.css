@@ -72,18 +72,29 @@ html.lenis, html.lenis body { height: auto; }
 @supports (height: 100lvh) { :root { --screen: 100lvh; } }
 @media (max-width: 767px) { :root { --part: 0.72; } }
 
-/* Text of a chapter. It comes line by line when its chapter can be read, and goes quickly. */
-.lines > * { opacity: 0; transform: translateY(16px); transition: opacity 200ms ease-in, transform 0ms 200ms; }
-[data-read="true"] .lines > * { opacity: 1; transform: none; transition: opacity 320ms var(--ease-out-soft), transform 320ms var(--ease-out-soft); }
-[data-read="true"] .lines > :nth-child(2) { transition-delay: 70ms; }
-[data-read="true"] .lines > :nth-child(3) { transition-delay: 140ms; }
-[data-read="true"] .lines > :nth-child(4) { transition-delay: 210ms; }
-[data-read="true"] .lines > :nth-child(n + 5) { transition-delay: 280ms; }
+/* Text of a chapter. It is there when its chapter can be read, and nothing flies in. */
+.lines > * { opacity: 0; transition: opacity 160ms; }
+[data-read="true"] .lines > * { opacity: 1; }
+.lines p { text-wrap: pretty; }
 [data-read="true"] .lines { pointer-events: auto; }
 
 /* Titles. Chapter titles are smaller where they share the width with the hub. */
 .title { font-weight: 600; text-wrap: balance; letter-spacing: -0.012em; font-size: 32px; line-height: 36px; }
 .title-hero { font-weight: 600; text-wrap: balance; letter-spacing: -0.015em; font-size: 40px; line-height: 44px; }
+/* A chapter that is one sentence. */
+.title-line { font-weight: 600; text-wrap: balance; letter-spacing: -0.008em; max-width: 27em; font-size: 23px; line-height: 30px; }
+/* A step of the installation: a large number, and what to do. */
+.step { font-size: 20px; line-height: 30px; font-weight: 600; }
+.step > b { font-size: 26px; font-weight: 300; font-variant-numeric: tabular-nums; }
+/* An app as a key of the deck. */
+.app { display: flex; flex-direction: column; align-items: center; justify-content: space-between; width: 72px; height: 72px; padding: 12px 4px 7px; border-radius: 11px; background: linear-gradient(135deg, #5c6470, #2f343c); color: #fff; font-size: 12px; line-height: 14px; font-weight: 550; }
+.app > svg { width: 27px; height: 27px; }
+.app[aria-current] { background: linear-gradient(135deg, #e08a2e, #8f4d10); }
+/* The readings beside the panel. */
+.numbers { display: grid; grid-template-columns: repeat(4, auto); justify-content: space-between; width: 100%; margin-top: 14px; font-variant-numeric: tabular-nums; }
+.numbers dt { font-size: 13px; line-height: 18px; color: var(--color-quiet-film); }
+.numbers dd { font-size: 13px; line-height: 34px; }
+.numbers b { margin-right: 3px; font-size: 30px; font-weight: 500; letter-spacing: -0.02em; }
 /* Above the desk there is only so much room between the plants. */
 .lines-top .title { max-width: 15em; }
 /* The first sentence says what this is, so it is longer than the others. */
@@ -93,17 +104,38 @@ html.lenis, html.lenis body { height: auto; }
   .title { font-size: var(--text-title-s); line-height: var(--text-title-s--line-height); }
   .title-hero { font-size: var(--text-title-m); line-height: var(--text-title-m--line-height); }
 }
+@media (min-width: 768px) and (min-height: 520.02px) {
+  .title-line { font-size: 32px; line-height: 40px; }
+  .step { font-size: 28px; line-height: 36px; }
+  .step > b { display: block; font-size: 52px; line-height: 60px; }
+  .app { width: 92px; height: 92px; padding: 17px 4px 9px; border-radius: 14px; font-size: 14px; line-height: 17px; }
+  .app > svg { width: 35px; height: 35px; }
+  .numbers { grid-template-columns: repeat(2, auto); justify-content: start; gap: 14px 56px; margin-top: 26px; }
+  .numbers dt { font-size: 17px; line-height: 24px; }
+  .numbers dd { font-size: 21px; line-height: 62px; }
+  .numbers b { margin-right: 6px; font-size: 60px; }
+}
 @media (min-width: 1200px) and (min-height: 700px) {
   .title { font-size: var(--text-title-m); line-height: var(--text-title-m--line-height); }
   .title-hero { font-size: var(--text-title-l); line-height: var(--text-title-l--line-height); }
 }
 @media (min-aspect-ratio: 8/5) and (max-height: 840px) and (min-width: 768px) {
+  .numbers { grid-template-columns: repeat(4, auto); justify-content: space-between; gap: 0; }
+  .numbers dt { font-size: 14px; }
+  .numbers dd { font-size: 14px; line-height: 44px; }
+  .numbers b { margin-right: 3px; font-size: 36px; }
   .title { font-size: var(--text-title-s); line-height: var(--text-title-s--line-height); }
   .title-start { font-size: 37px; line-height: 42px; }
   .title-hero { font-size: var(--text-title-m); line-height: var(--text-title-m--line-height); }
 }
 @media (min-aspect-ratio: 4/5) and (max-height: 520px) {
   .title, .title-start, .title-hero { font-size: 26px; line-height: 30px; }
+  .title-line { font-size: 20px; line-height: 27px; }
+  .step { font-size: 17px; line-height: 27px; }
+  .app { width: 58px; height: 58px; padding: 9px 2px 5px; font-size: 10.5px; }
+  .app > svg { width: 22px; height: 22px; }
+  .numbers { margin-top: 6px; }
+  .numbers b { font-size: 24px; }
   :root { --part: 0.72; }
 }
 
@@ -154,7 +186,7 @@ body:has(.sheet[open]) [data-read="true"] .lines > * { opacity: 0; }
   /* Below the hub: it begins just above the text, wherever that is, so that the hub stays clear. */
   .veil-left, .veil-right { display: none; }
   .lines-side { isolation: isolate; }
-  .lines-side::before { content: ""; position: absolute; z-index: -1; inset: -52px calc(-1 * var(--side)) calc(100svh - var(--screen) - 72px); background: linear-gradient(to bottom, transparent, rgb(var(--veil-side) / 0.8) 48px, rgb(var(--veil-side) / 0.9) 110px); opacity: 0; transition: opacity 320ms; }
+  .lines-side::before { content: ""; position: absolute; z-index: -1; inset: -52px calc(-1 * var(--side)) calc(100svh - var(--screen) - 76px); background: linear-gradient(to bottom, transparent, rgb(var(--veil-side) / 0.8) 48px, rgb(var(--veil-side) / 0.9) 110px); opacity: 0; transition: opacity 320ms; }
   [data-read="true"] .lines-side::before { opacity: 1; }
 }
 
