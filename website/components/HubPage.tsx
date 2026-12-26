@@ -65,11 +65,11 @@ export function HubPage() {
     if (!trying) return goTo(chapters.findIndex(({ id }) => id === to));
     setTab(to);
     choose(to);
-    useStore.setState({ said: { deck: 'Deck: keys for the app you use.', display: 'Display: a second screen for Windows.', panel: 'Panel: clock, music and how busy your PC is.' }[to] });
+    useStore.setState({ said: { deck: 'These are the keys for the app you use.', display: 'This is your second monitor. Drag the window, or tick off a task.', panel: 'This is the panel. Press play or pause.' }[to] });
   };
   const press = (key: Key) => {
     if (key.opens) { setApp(key.opens); choose('deck', key.opens); }
-    useStore.setState({ said: key.sends ? `“${key.label}” sends ${key.sends} to your PC.` : `“${key.label}” ${key.does}.` });
+    useStore.setState({ said: `On your PC, “${key.label}” would ${key.sends ? `press ${key.sends}` : key.does}.` });
   };
 
   return (
@@ -88,7 +88,7 @@ export function HubPage() {
           <Window
             done={done}
             place={place}
-            tick={(i) => { setDone(done.map((yes, k) => (k === i ? !yes : yes))); useStore.setState({ said: `“${TASKS[i][0]}” is ${done[i] ? 'open again' : 'done'}. Your touch works like a mouse click.` }); }}
+            tick={(i) => { setDone(done.map((yes, k) => (k === i ? !yes : yes))); useStore.setState({ said: `“${TASKS[i][0]}” is ${done[i] ? 'open again' : 'done'}. Your finger works like the mouse.` }); }}
             hold={{
               onPointerDown: (event) => { event.currentTarget.setPointerCapture(event.pointerId); held.current = { x: event.clientX, y: event.clientY, left: place.x, top: place.y, scale: event.currentTarget.getBoundingClientRect().width / WINDOW.w }; },
               onPointerMove: (event) => { const h = held.current; if (h) setPlace({ ...place, x: Math.min(1024 - 120, Math.max(-WINDOW.w + 160, h.left + (event.clientX - h.x) / h.scale)), y: Math.min(500, Math.max(34, h.top + (event.clientY - h.y) / h.scale)) }); },
@@ -98,7 +98,7 @@ export function HubPage() {
           />
         </Display>
       )}
-      {shown === 'panel' && <Panel readings={readings} plays={song.plays} second={song.second} go={go} play={() => { setSong({ ...song, plays: !song.plays }); useStore.setState({ said: song.plays ? 'The music on your PC stops.' : 'The music on your PC goes on.' }); }} />}
+      {shown === 'panel' && <Panel readings={readings} plays={song.plays} second={song.second} go={go} play={() => { setSong({ ...song, plays: !song.plays }); useStore.setState({ said: song.plays ? 'On your PC, the music would stop now.' : 'On your PC, the music would play again.' }); }} />}
     </div>
   );
 }

@@ -12,14 +12,14 @@ export type App = 'browser' | 'code' | 'document';
 export type Key = { label: string; icon: string; colour: keyof typeof COLOURS; sends?: string; does?: string; opens?: App };
 
 const APP: Record<App, Key> = {
-  browser: { label: 'Browser', icon: 'Globe', colour: 'orange', does: 'opens your browser', opens: 'browser' },
-  code: { label: 'Code', icon: 'CodeXml', colour: 'orange', does: 'opens your code editor', opens: 'code' },
-  document: { label: 'Document', icon: 'FileText', colour: 'orange', does: 'opens your document', opens: 'document' },
+  browser: { label: 'Browser', icon: 'Globe', colour: 'orange', does: 'open your browser', opens: 'browser' },
+  code: { label: 'Code', icon: 'CodeXml', colour: 'orange', does: 'open your code editor', opens: 'code' },
+  document: { label: 'Document', icon: 'FileText', colour: 'orange', does: 'open your document', opens: 'document' },
 };
 const MEDIA: Key[] = [
-  { label: 'Prev', icon: 'SkipBack', colour: 'grey', does: 'goes back one song' }, { label: 'Play', icon: 'Play', colour: 'grey', does: 'starts or stops the music' },
-  { label: 'Next', icon: 'SkipForward', colour: 'grey', does: 'skips to the next song' }, { label: 'Mute', icon: 'VolumeX', colour: 'grey', does: 'turns the sound off' },
-  { label: 'Vol -', icon: 'Volume1', colour: 'grey', does: 'makes it quieter' }, { label: 'Vol +', icon: 'Volume2', colour: 'grey', does: 'makes it louder' },
+  { label: 'Prev', icon: 'SkipBack', colour: 'grey', does: 'go back one song' }, { label: 'Play', icon: 'Play', colour: 'grey', does: 'start or stop the music' },
+  { label: 'Next', icon: 'SkipForward', colour: 'grey', does: 'skip to the next song' }, { label: 'Mute', icon: 'VolumeX', colour: 'grey', does: 'turn the sound off' },
+  { label: 'Vol -', icon: 'Volume1', colour: 'grey', does: 'make it quieter' }, { label: 'Vol +', icon: 'Volume2', colour: 'grey', does: 'make it louder' },
 ];
 // Texts, colours and shortcuts are those of HubMods (rust/src/app_keys.rs: CHROME, VS_CODE, WORD).
 const table = (text: string): Key[] => text.trim().split('\n').map((line) => { const [label, icon, sends, colour] = line.split('|').map((each) => each.trim()); return { label, icon, sends, colour: colour as Key['colour'] }; });
