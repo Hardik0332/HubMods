@@ -497,6 +497,8 @@ The user's own swipes with 0.12.1 on the Hub: **44 and then 52 pictures a second
 
 **TEST:** what the panel shows while the monitors of the PC are off.
 
+**Two days of ordinary use with 0.12.2 (2026-12-25 to 26):** no crash. HubMods started four times, each time together with Windows, and came back after two sleeps of the PC. After 5.7 hours it used 15.5 MB with its window closed. The page on the Nest Hub drew 55 to 62 pictures a second at rest and stayed at 24 to 28 MB for hours, and the Hub was on for 54.9 hours without a restart. The two warnings in the log came while Windows shut down. A full day in one go was not tested, because the PC is switched off at night.
+
 ### Phase 11: a simpler window
 
 **Status, 2026-12-24:** built (0.10.0), installed, and the user finds it "much better". Switching from the new window has only been tried with a stand-in for the display so far. The user asked to check the whole app, find what is missing and make it simple for everyone.
