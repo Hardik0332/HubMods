@@ -9,7 +9,7 @@ export const site = {
   name: 'HubMods',
   title: 'HubMods: Stream Deck keys on your smart display',
   description:
-    'A Windows app that turns a smart display into a touch Stream Deck, a second screen for Windows, or a desk panel.',
+    'A Windows app that turns a smart display into a touch Stream Deck, a second monitor, or a panel with clock and music.',
   /** What the picture for links shows. */
   share: 'A desk in the evening: a monitor, a PC, and a small display with coloured keys, before a wall with strips of warm light.',
   address: null as string | null,
@@ -45,7 +45,7 @@ export const texts = {
   arrival: {
     label: 'HubMods for Windows',
     title: 'Stream Deck keys on your smart display',
-    text: 'It can also be a second screen for Windows, or show music and PC load.',
+    text: 'It can also be a second monitor, or show your music and how busy your PC is.',
     picture: 'A small white display with 32 colourful keys stands on a wooden desk, under a wide monitor. Then the whole desk comes into view.',
   },
   setup: {
@@ -64,8 +64,8 @@ export const texts = {
     label: 'Overview',
     title: 'HubMods has three tabs',
     list: [
-      { name: 'Deck', text: 'Stream Deck keys to touch.', chapter: 'deck' },
-      { name: 'Display', text: 'A second screen for Windows.', chapter: 'display' },
+      { name: 'Deck', text: 'Your Stream Deck keys, on a touch screen.', chapter: 'deck' },
+      { name: 'Display', text: 'A second monitor for Windows.', chapter: 'display' },
       { name: 'Panel', text: 'Clock, weather, music and how busy your PC is.', chapter: 'panel' },
     ],
     picture: 'The screen of the display from the front.',
@@ -74,27 +74,27 @@ export const texts = {
     label: 'Deck',
     title: 'The keys change with the app you use',
     apps: [{ name: 'Code', icon: 'CodeXml' }, { name: 'Browser', icon: 'Globe' }, { name: 'Document', icon: 'FileText' }],
-    text: 'Up to 36 keys, set up in the Stream Deck app.',
+    text: 'Up to 36 keys. You set them up in the Stream Deck app.',
     picture: 'The display shows 32 keys. When another app comes to the front on the monitor, they become the keys for that app.',
   },
   display: {
     label: 'Display',
     title: 'A small second monitor with touch',
-    beats: ['Your display becomes a screen of Windows.', 'Move a window over from your monitor.', 'Touch it, and Windows answers.'],
-    note: 'Made for windows and tools. There is no sound, and it is not meant for games or films.',
+    beats: ['Windows sees your display as another monitor.', 'Drag a window onto it.', 'Then use it with your finger.'],
+    note: 'There is no sound, so it is good for tools and lists, not for films or games.',
     picture: 'The display shows a Windows desktop. A window with a list of tasks moves there from the monitor.',
   },
   panel: {
     label: 'Panel',
-    title: 'Shows how busy your PC is',
-    note: 'Example numbers. The panel is drawn by PhoneBox, a free program by another maker.',
+    title: 'See how busy your PC is',
+    note: 'Example numbers. The panel comes from PhoneBox, a free program from another developer.',
     picture: 'The display shows a clock, a song and readings. While the fans of the PC speed up, the readings climb.',
   },
   try: {
     label: 'Try it yourself',
-    title: 'You can use this display',
-    text: 'Press a key, tick a task, or change between Deck, Display and Panel.',
-    note: 'Demo data. Nothing on your PC is touched.',
+    title: 'Try the display right here',
+    text: 'Press a key, tick off a task, or switch tabs with the small buttons at its top.',
+    note: 'This is only a demo. Nothing happens on your PC.',
     picture: 'The display from the front. Its picture can be used like the real one.',
   },
   anywhere: {
@@ -106,7 +106,7 @@ export const texts = {
     label: 'How it works',
     title: 'How to set it up',
     steps: ['Run the installer', 'Choose your screen', 'Choose what it shows'],
-    note: 'Deck also needs the Stream Deck app and Linux for Windows. Panel needs PhoneBox. HubMods leads you to each of them.',
+    note: 'That is all for Display. Deck also needs the Stream Deck app and Linux for Windows, and Panel needs PhoneBox. HubMods shows you how to get them.',
     picture: 'PC and display next to each other. A line of light runs from one to the other.',
   },
   download: {
@@ -146,7 +146,7 @@ export const nav: { name: string; to: ChapterId; from: ChapterId[] }[] = [
 ];
 
 export const theme = { name: 'Dark mode', toDark: 'Turn the lights on', toLight: 'Let the sun in' } as const;
-export const lost = { title: 'This page does not exist.', text: 'The address may have a typo, or the page has moved.', back: 'To the start' } as const;
+export const lost = { title: 'There is no page here', text: 'Maybe there is a typo in the address, or the page has moved.', back: 'Go to the start' } as const;
 /** The way past the film, to the page below it. */
 export const skip = { short: 'Skip', long: 'Skip to details' } as const;
 export const tour = { play: 'Play tour', stop: 'Stop tour', says: 'The tour plays by itself. Any key stops it.' } as const;
@@ -161,12 +161,12 @@ export const links = {
   phoneBox: 'https://github.com/ersinkoc/phonebox/releases/latest',
 } as const;
 
-const SWITCH = 'Small buttons at the top of the screen switch between Deck, Display and Panel. You choose which of them are there.';
+const SWITCH = 'With the small buttons at the top of the display, you switch between Deck, Display and Panel. You choose which ones you want there.';
 
 export const more: Record<'deck' | 'display' | 'panel', Sheet> = {
   deck: {
     title: 'Deck in detail',
-    text: 'The Stream Deck app sees your display as a deck. What a key does, its icon, your profiles and plugins are set there.',
+    text: 'The Stream Deck app sees your display as a deck. You set up keys, icons, profiles and plugins there.',
     groups: [
       {
         title: 'Six layouts',
@@ -181,21 +181,21 @@ export const more: Record<'deck' | 'display' | 'panel', Sheet> = {
       },
       {
         title: 'Keys for your apps',
-        rows: [{ text: 'Open Word, and the deck shows keys for Word. HubMods makes them for the apps it finds on your PC, and leaves your own profiles alone. It knows 22 apps:' }],
+        rows: [{ text: 'Open Word, and you get keys for Word. HubMods makes them for the apps it finds on your PC, and does not touch your own profiles. It knows 22 apps:' }],
         names: ['Chrome', 'Edge', 'Brave', 'Firefox', 'File Explorer', 'Word', 'Excel', 'PowerPoint', 'Outlook', 'Zoom', 'VLC', 'Photoshop', 'Premiere Pro', 'After Effects', 'Figma', 'Cinema 4D', 'DaVinci Resolve', 'VS Code', 'Antigravity', 'Visual Studio', 'Android Studio', 'IntelliJ IDEA'],
       },
       {
         title: 'Look',
         rows: [
-          { name: 'Keys', text: 'You choose the gap, the corners and the background.' },
-          { name: 'Dim clock', text: 'When nobody touches the deck, it can show a clock: at night, any time or never. The first touch brings the deck back without pressing a key.' },
+          { name: 'Keys', text: 'You choose how far apart they are, how round, and the colour behind them.' },
+          { name: 'Dim clock', text: 'If you do not use the deck for a while, it can show a dim clock: only at night, always, or never. The first touch brings the keys back and does not press one.' },
         ],
       },
       {
         title: 'Good to know',
         rows: [
-          { text: 'After a restart of your PC, the deck is back within about 30 seconds.' },
-          { text: 'The keys do not follow your app while the window of the Stream Deck app is open.' },
+          { text: 'When you restart your PC, the deck takes up to about 30 seconds to come back.' },
+          { text: 'While the window of the Stream Deck app is open, the keys do not change with your app.' },
           { text: SWITCH },
         ],
       },
@@ -205,42 +205,42 @@ export const more: Record<'deck' | 'display' | 'panel', Sheet> = {
   },
   display: {
     title: 'Display in detail',
-    text: 'Windows treats your display as a monitor of its own. Or it shows a copy of a screen you already have.',
+    text: 'Your display is an extra monitor for Windows. Or it shows a copy of a screen you already have.',
     groups: [
       {
         title: 'Two ways',
         rows: [
-          { name: 'Extend', text: 'More room for your windows. The extra monitor has the size of your display, and its place on your desktop is remembered.' },
+          { name: 'Extend', text: 'More room for your windows. The extra monitor has the size of your display, and HubMods remembers where you put it.' },
           { name: 'Copy', text: 'The same picture as on one of your screens.' },
         ],
       },
       {
         title: 'Touch',
-        rows: [{ text: 'Your finger works as on a touch screen. You can turn that off, so that the display only shows.' }],
+        rows: [{ text: 'You use Windows with your finger. If you only want to look, you can turn touch off.' }],
       },
       {
         title: 'Picture',
         rows: [
-          { name: 'Text', text: 'Is always sharp.' },
+          { name: 'Text', text: 'Always sharp.' },
           { name: 'Videos', text: 'You choose: best picture, balanced or smoothest.' },
         ],
       },
       {
         title: 'Good to know',
         rows: [
-          { text: 'There is no sound, and protected films stay black. It is not meant for games.' },
-          { text: 'The extra monitor needs a driver. HubMods adds and removes it, and Windows asks you first.' },
-          { text: 'It is part of your desktop only while your display shows it.' },
+          { text: 'There is no sound, protected films stay black, and it is not made for games.' },
+          { text: 'You can remove the driver of the extra monitor again in HubMods.' },
+          { text: 'The extra monitor is only there while your display shows it.' },
           { text: 'Everyone who can see the display sees what is on it. The picture stays in your home network, but is not encrypted there.' },
           { text: SWITCH },
         ],
       },
     ],
-    needs: [{ text: 'Nothing else.' }],
+    needs: [{ text: 'No other program. For the extra monitor, HubMods adds a driver, and Windows asks you first.' }],
   },
   panel: {
     title: 'Panel in detail',
-    text: 'The panel of PhoneBox on your display: clock, weather, music, how busy your PC is, and buttons. It needs neither a deck nor an extra monitor.',
+    text: 'PhoneBox shows a clock, the weather, your music, how busy your PC is, and buttons. HubMods puts that on your display. You need neither the deck nor the extra monitor for it.',
     groups: [
       {
         title: 'What you can set',
@@ -254,20 +254,20 @@ export const more: Record<'deck' | 'display' | 'panel', Sheet> = {
         title: 'How to use it',
         rows: [
           { name: 'Swipe', text: 'To turn its pages.' },
-          { name: 'Hold', text: 'To move a slider, hold your finger on it for a moment first.' },
+          { name: 'Hold', text: 'Keep your finger on a slider for a moment before you move it.' },
           { name: 'Music', text: 'A song only jumps to another time if the music app allows it.' },
         ],
       },
       {
         title: 'Good to know',
         rows: [
-          { text: 'Your display draws the panel itself, which makes swiping smooth. If its browser is too old for that, it gets pictures.' },
+          { text: 'Swiping is smooth, because your display draws the panel itself. If its browser is too old for that, HubMods sends it pictures.' },
           { text: 'HubMods starts PhoneBox when the panel needs it.' },
           { text: SWITCH },
         ],
       },
     ],
-    needs: [{ text: 'PhoneBox, a free program by another maker. Get it only from its page on GitHub.' }],
+    needs: [{ text: 'PhoneBox, a free program from another developer. Get it only from its page on GitHub.' }],
     link: { text: 'PhoneBox on GitHub', url: links.phoneBox },
   },
 };
@@ -278,28 +278,28 @@ export const details = {
   /** The app as it is, not in 3D: tests/window.mjs makes the pictures from its own files. */
   app: {
     title: 'The real app',
-    text: 'From here on, nothing is 3D. This is the HubMods window on your PC.',
+    text: 'No more 3D from here on. This is what HubMods looks like on your PC.',
     window: { name: 'window-deck', says: 'The HubMods window with its three tabs. Deck is open: a preview of the display with 32 keys, and next to it six layouts to choose from.' },
-    recording: { name: 'deck', says: 'Recording: a key is pressed, the keys change for another app, become larger, and give way to a dim clock.', title: 'The page on your display', text: 'Recorded from the page that HubMods opens there. A key is pressed, the keys change with the app, they get bigger, and at night a dim clock takes over.' },
+    recording: { name: 'deck', says: 'Recording: a key is pressed, the keys change for another app, become larger, and give way to a dim clock.', title: 'On your display', text: 'This is a recording of the page that HubMods opens there. You see a key being pressed, the keys changing with the app, a layout with bigger keys, and the dim clock for the night.' },
     others: [
-      { name: 'window-display', says: 'The Display tab: use the display as an extra monitor, or as a copy of your screen.', text: 'Display: an extra monitor, or a copy of the one you have.' },
-      { name: 'window-panel', says: 'The Panel tab: a preview with clock, music and readings, and settings for clock and size.', text: 'Panel: clock, music and readings, drawn by PhoneBox.' },
+      { name: 'window-display', says: 'The Display tab: use the display as an extra monitor, or as a copy of your screen.', text: 'Display: an extra monitor, or a copy of the one you have' },
+      { name: 'window-panel', says: 'The Panel tab: a preview with clock, music and readings, and settings for clock and size.', text: 'Panel: clock, music and how busy your PC is, from PhoneBox' },
     ],
-    note: 'Photographed from version 0.12.2, with sample data.',
+    note: 'Pictures of version 0.12.2, with example data.',
   },
   needs: {
     title: 'What you need',
     rows: [
-      { name: 'Windows', text: site.download.systems + '.' },
+      { name: 'Windows', text: site.download.systems + '. If WebView2 from Microsoft is missing, HubMods shows you where to get it. It is free.' },
       { name: 'A screen', text: 'A display with Google Cast, or anything with a browser, on the same network as your PC.' },
-      { name: 'For Deck', text: 'The Stream Deck app, version 8.0, and Linux for Windows (WSL), which HubMods can install.' },
-      { name: 'For Panel', text: 'PhoneBox, a free program by another maker.' },
+      { name: 'For Deck', text: 'The free Stream Deck app, version 8.0, and Linux for Windows (WSL). HubMods can install Linux for you.' },
+      { name: 'For Panel', text: 'PhoneBox, a free program from another developer.' },
     ],
   },
   screens: {
     picture: 'From left to right: Echo Show 15, a laptop with Chrome, a tablet, Nest Hub Max, Lenovo Smart Display 8, Nest Hub, Echo Show 5 and a phone. Each shows another page of HubMods: many keys or large ones, dials, the panel, or a Windows screen.',
     title: 'Which screens work',
-    text: 'HubMods is new, and was tried on few devices. This is what is known today.',
+    text: 'HubMods is new. So far it has been tested on two screens: a Nest Hub (2nd gen) and a PC with Chrome. Most others should work, but nobody has tried them yet.',
     head: ['Screen', 'How it opens', 'State'],
     /** From docs/SCREENS.md. "Tested" only if it was the real device. */
     rows: [
@@ -308,10 +308,10 @@ export const details = {
       { name: 'Nest Hub (1st gen), Nest Hub Max, Lenovo Smart Display 8', how: 'By itself', state: 'Should work' },
       { name: 'Echo Show 5, 8, 10, 15 and 21', how: 'In its browser', state: 'Should work' },
       { name: 'Tablets and phones', how: 'In their browser', state: 'Should work' },
-      { name: 'Echo Show 8 and 11 of 2025', how: 'In its browser', state: 'Not known' },
-      { name: 'TVs with Google Cast', how: 'By itself', state: 'Should show it, but cannot be touched' },
+      { name: 'Echo Show 8 and 11 of 2025', how: 'In its browser', state: 'Unclear' },
+      { name: 'TVs with Google Cast', how: 'By itself', state: 'Should show it, but has no touch' },
     ] as { name: string; how: string; state: string; sure?: boolean }[],
-    note: '“By itself” means that you choose the display in HubMods once. In a browser, you open an address that HubMods shows, and allow it on your PC.',
+    note: '“By itself” means: you choose the display in HubMods once, and it opens there. In a browser, you type in the address that HubMods shows you, and allow it on your PC.',
   },
   questions: {
     title: 'Questions',
@@ -320,22 +320,22 @@ export const details = {
         title: 'About HubMods',
         rows: [
           { ask: 'Why does Windows warn me about the installer?', answer: 'Because it is not signed yet. Choose “More info”, then “Run anyway”.' },
-          { ask: 'Do I have to keep its window open?', answer: 'No. Your display goes on when you close it. You find HubMods next to the clock of Windows, where you can also switch between Deck, Display and Panel.' },
+          { ask: 'Do I have to keep its window open?', answer: 'No. You can close it, and your display keeps running. HubMods is then next to the clock of Windows. There you can also switch between Deck, Display and Panel.' },
           { ask: 'Who can use my deck?', answer: 'Only the display you chose, this PC, and browsers that you allowed after comparing a number. Anyone who can touch the display can press its keys.' },
-          { ask: 'What does HubMods send out?', answer: 'It has no account, no advertising and no usage tracking. Pictures and touches stay in your home network. A Google display loads a small page from the internet to open the deck.' },
-          { ask: 'Does the second screen have sound?', answer: 'No. It is made for windows and tools, not for games or films.' },
-          { ask: 'Can it use two displays at once?', answer: 'It opens itself on one Google display at a time. Other screens can open it in their browser.' },
+          { ask: 'What does HubMods send out?', answer: 'There is no account, no advertising and no tracking. Pictures and touches stay in your home network. Only a Google display loads one small page from the internet, to open the deck.' },
+          { ask: 'Does the second screen have sound?', answer: 'No. It is good for tools and lists, not for films or games.' },
+          { ask: 'Can it use two displays at once?', answer: 'HubMods opens itself on one Google display at a time. On other screens, you can open it in the browser.' },
         ],
       },
       {
         title: 'If something does not work',
         rows: [
-          { ask: 'My display is not found.', answer: 'It must be on, and on the same network as this PC. A guest network does not work.' },
-          { ask: 'The display is found, but stays as it is.', answer: 'Windows Firewall may keep it out. Allow HubMods there, for private and public networks.' },
-          { ask: 'The deck is empty.', answer: 'The keys come from the Stream Deck app, so it has to be running. It looks for the deck every 30 seconds.' },
-          { ask: 'The deck does not change with my app.', answer: 'Close the window of the Stream Deck app. It does not switch keys while it is open.' },
-          { ask: 'Touching the display does nothing in Windows.', answer: 'Turn on “Touches control Windows” in the Display tab.' },
-          { ask: 'The panel says it waits for PhoneBox.', answer: 'PhoneBox is closed. Start it in the Panel tab.' },
+          { ask: 'HubMods does not find my display', answer: 'Is it on, and in the same network as your PC? A guest network does not work.' },
+          { ask: 'HubMods finds the display, but nothing happens on it', answer: 'The Windows Firewall may be blocking it. Allow HubMods there, for private and public networks.' },
+          { ask: 'The deck is empty', answer: 'The keys come from the Stream Deck app, so it has to be running. It looks for the deck every 30 seconds.' },
+          { ask: 'The keys do not change with my app', answer: 'Close the window of the Stream Deck app. As long as it is open, the keys stay the same.' },
+          { ask: 'Nothing happens in Windows when I touch the display', answer: 'Turn on “Touches control Windows” in the Display tab.' },
+          { ask: 'The panel says it is waiting for PhoneBox', answer: 'PhoneBox is closed. Start it in the Panel tab.' },
         ],
       },
     ],
@@ -359,12 +359,12 @@ export const details = {
 
 /** Under the large button, for the device the visitor uses. */
 export const devices = {
-  windows11: 'Works with your Windows 11.',
-  windows10: 'Works with your Windows 10.',
+  windows11: 'This PC has Windows 11. That works.',
+  windows10: 'This PC has Windows 10. That works.',
   windows: 'For your Windows PC.',
-  old: 'This Windows is too old. HubMods needs Windows 11, or Windows 10 version 2004 or later.',
-  other: 'HubMods runs only on Windows 11 and Windows 10. This device has another system.',
-  phone: 'HubMods runs on a Windows PC, not on this device.',
+  old: 'This Windows is too old for HubMods. It needs Windows 11, or Windows 10 version 2004 or later.',
+  other: 'HubMods only runs on Windows 10 and 11, not on this computer.',
+  phone: 'You install HubMods on your Windows PC, not here.',
   send: 'Send to my PC',
   copy: 'Copy link',
   copied: 'Link copied',
