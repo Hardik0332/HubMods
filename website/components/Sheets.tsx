@@ -70,7 +70,7 @@ function Sheet({ id }: { id: Tab }) {
             </section>
           ))}
           <section className="mt-8">
-            <h3 className="text-body font-semibold md:text-intro">What it needs</h3>
+            <h3 className="text-body font-semibold md:text-intro">What you need</h3>
             {needs.map(({ text: what }) => <p key={what} className="mt-2 border-t border-ink/15 pt-2.5 text-small text-quiet md:text-body">{what}</p>)}
             {link && <p className="mt-4 text-small md:text-body"><a href={link.url} target="_blank" rel="noopener" className="link">{link.text}<span className="sr-only"> (opens in a new tab)</span></a></p>}
           </section>

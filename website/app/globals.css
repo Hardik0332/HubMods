@@ -84,6 +84,8 @@ html.lenis, html.lenis body { height: auto; }
 /* Titles. Chapter titles are smaller where they share the width with the hub. */
 .title { font-weight: 600; text-wrap: balance; letter-spacing: -0.012em; font-size: 32px; line-height: 36px; }
 .title-hero { font-weight: 600; text-wrap: balance; letter-spacing: -0.015em; font-size: 40px; line-height: 44px; }
+/* Above the desk there is only so much room between the plants. */
+.lines-top .title { max-width: 15em; }
 /* The first sentence says what this is, so it is longer than the others. */
 .title-start { font-size: 36px; line-height: 40px; }
 .title-start ~ p { text-wrap: pretty; }
@@ -157,7 +159,7 @@ body:has(.sheet[open]) [data-read="true"] .lines > * { opacity: 0; }
 }
 
 @media (min-aspect-ratio: 8/5) and (max-height: 840px), (min-aspect-ratio: 4/5) and (max-height: 520px) {
-  .lines-top > p, .lines-top > div > p:not(:has(a)), .title-start { max-width: 27vw; } /* the PC begins there */
+  .lines-top > p, .lines-top > div > p:not(:has(a)), .lines-top .title-start { max-width: 27vw; } /* the PC begins there */
   .veil-top, .veil-long, .veil-hero { background: linear-gradient(to right, rgb(var(--veil-side) / var(--veil-start)), rgb(var(--veil-side) / var(--veil-middle)) 33%, transparent 50%); }
 }
 

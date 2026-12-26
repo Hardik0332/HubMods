@@ -40,25 +40,25 @@ export type Text = {
 export const texts = {
   arrival: {
     label: 'HubMods for Windows',
-    title: 'Stream Deck keys on your smart display.',
+    title: 'Stream Deck keys on your smart display',
     text: 'It can also be a second screen for Windows, or show music and PC load.',
     picture: 'A desk with a wide monitor, a PC with a glass side, a keyboard and a mouse. Under the monitor stands a small smart display with a grid of coloured keys. The wall behind has wooden slats, shelves, plants and lamps: off by day, on in dark mode.',
   },
   setup: {
     label: 'The setup',
-    title: 'A small screen with a real job.',
-    text: 'It stands right where you look, and within reach of your hand.',
+    title: 'No cable to the PC',
+    text: 'Put the display under your monitor. It only has to be in the same home network.',
     picture: 'The same desk from the side. The light settles on the small display.',
   },
   compare: {
     label: 'Before and after',
-    title: 'Less on your monitor. More on your desk.',
+    title: 'Fewer small windows on your monitor',
     picture: 'Before: a monitor full of windows and small meters, and a display that only shows the time. After: one calm window, and a display with keys for the app in use.',
   },
   dive: { picture: 'The view moves close to the small display, until it faces its screen.' },
   tabs: {
     label: 'Overview',
-    title: 'One screen. Three ways to use it.',
+    title: 'HubMods has three tabs',
     list: [
       { name: 'Deck', text: 'Stream Deck keys to touch.', chapter: 'deck' },
       { name: 'Display', text: 'A second screen for Windows.', chapter: 'display' },
@@ -68,7 +68,7 @@ export const texts = {
   },
   deck: {
     label: 'Deck',
-    title: 'Press it. It happens.',
+    title: 'The keys change with the app you use',
     beats: [
       'Up to 36 keys, set up in the Stream Deck app.',
       'A touch opens your browser on the monitor.',
@@ -78,41 +78,41 @@ export const texts = {
   },
   display: {
     label: 'Display',
-    title: 'A second screen, within reach.',
+    title: 'A small second monitor with touch',
     beats: ['Your display becomes a screen of Windows.', 'Move a window over from your monitor.', 'Touch it, and Windows answers.'],
     note: 'Made for windows and tools. There is no sound, and it is not meant for games or films.',
     picture: 'The display shows a Windows desktop. A window with a list of tasks moves there from the monitor.',
   },
   panel: {
     label: 'Panel',
-    title: 'See what your PC is doing.',
+    title: 'Shows how busy your PC is',
     beats: ['Clock, weather, music and readings on one page.', 'Your PC gets to work, and the numbers climb.', 'It is done, and everything settles.'],
     note: 'The panel is drawn by PhoneBox, a free program by another maker.',
     picture: 'The display shows a clock, a song and readings. While the fans of the PC speed up, the readings climb.',
   },
   try: {
     label: 'Try it yourself',
-    title: 'Go ahead, touch it.',
+    title: 'You can use this display',
     text: 'Press a key, tick a task, or change between Deck, Display and Panel.',
     note: 'Demo data. Nothing on your PC is touched.',
     picture: 'The display from the front. Its picture can be used like the real one.',
   },
   anywhere: {
     label: 'Your screens',
-    title: 'Use a screen you already have.',
+    title: 'Use a screen you already have',
     text: 'Smart displays, tablets and phones, or a browser on another PC.',
     picture: 'A sideboard with eight screens in a row, from small to large: a phone, five smart displays, a tablet and a laptop. One after the other they wake and show HubMods.',
   },
   how: {
     label: 'How it works',
-    title: 'Up and running in three steps.',
+    title: 'How to set it up',
     steps: ['Run the installer.', 'Choose your screen.', 'Choose what it shows.'],
     note: 'Deck also needs the Stream Deck app and Linux for Windows. Panel needs PhoneBox. HubMods leads you to each of them.',
     picture: 'PC and display next to each other. A line of light runs from one to the other.',
   },
   download: {
     label: 'HubMods',
-    title: 'Put it on your desk.',
+    title: 'Get it for Windows',
     picture: 'The desk from the beginning, with everything switched on.',
   },
 } satisfies Record<string, Text>;
@@ -164,7 +164,7 @@ const SWITCH = 'Small buttons at the top of the screen switch between Deck, Disp
 
 export const more: Record<'deck' | 'display' | 'panel', Sheet> = {
   deck: {
-    title: 'Deck, in detail.',
+    title: 'Deck in detail',
     text: 'The Stream Deck app sees your display as a deck. What a key does, its icon, your profiles and plugins are set there.',
     groups: [
       {
@@ -203,7 +203,7 @@ export const more: Record<'deck' | 'display' | 'panel', Sheet> = {
     link: { text: 'Stream Deck app', url: links.streamDeck },
   },
   display: {
-    title: 'Display, in detail.',
+    title: 'Display in detail',
     text: 'Windows treats your display as a monitor of its own. Or it shows a copy of a screen you already have.',
     groups: [
       {
@@ -238,7 +238,7 @@ export const more: Record<'deck' | 'display' | 'panel', Sheet> = {
     needs: [{ text: 'Nothing else.' }],
   },
   panel: {
-    title: 'Panel, in detail.',
+    title: 'Panel in detail',
     text: 'The panel of PhoneBox on your display: clock, weather, music, how busy your PC is, and buttons. It needs neither a deck nor an extra monitor.',
     groups: [
       {
@@ -276,10 +276,10 @@ export const more: Record<'deck' | 'display' | 'panel', Sheet> = {
 export const details = {
   /** The app as it is, not in 3D: tests/window.mjs makes the pictures from its own files. */
   app: {
-    title: 'The real app.',
+    title: 'The real app',
     text: 'From here on, nothing is 3D. This is the HubMods window on your PC.',
     window: { name: 'window-deck', says: 'The HubMods window with its three tabs. Deck is open: a preview of the display with 32 keys, and next to it six layouts to choose from.' },
-    recording: { name: 'deck', says: 'Recording: a key is pressed, the keys change for another app, become larger, and give way to a dim clock.', title: 'And this is your display.', text: 'Recorded from the page that HubMods opens there. A key is pressed, the keys change with the app, they get bigger, and at night a dim clock takes over.' },
+    recording: { name: 'deck', says: 'Recording: a key is pressed, the keys change for another app, become larger, and give way to a dim clock.', title: 'The page on your display', text: 'Recorded from the page that HubMods opens there. A key is pressed, the keys change with the app, they get bigger, and at night a dim clock takes over.' },
     others: [
       { name: 'window-display', says: 'The Display tab: use the display as an extra monitor, or as a copy of your screen.', text: 'Display: an extra monitor, or a copy of the one you have.' },
       { name: 'window-panel', says: 'The Panel tab: a preview with clock, music and readings, and settings for clock and size.', text: 'Panel: clock, music and readings, drawn by PhoneBox.' },
@@ -287,7 +287,7 @@ export const details = {
     note: 'Photographed from version 0.12.2, with sample data.',
   },
   needs: {
-    title: 'What it needs.',
+    title: 'What you need',
     rows: [
       { name: 'Windows', text: site.download.systems + '.' },
       { name: 'A screen', text: 'A display with Google Cast, or anything with a browser, on the same network as your PC.' },
@@ -297,7 +297,7 @@ export const details = {
   },
   screens: {
     picture: 'From left to right: Echo Show 15, a laptop with Chrome, a tablet, Nest Hub Max, Lenovo Smart Display 8, Nest Hub, Echo Show 5 and a phone. All of them show HubMods.',
-    title: 'Which screens.',
+    title: 'Which screens work',
     text: 'HubMods is new, and was tried on few devices. This is what is known today.',
     head: ['Screen', 'How it opens', 'State'],
     /** From docs/SCREENS.md. "Tested" only if it was the real device. */
@@ -313,7 +313,7 @@ export const details = {
     note: '“By itself” means that you choose the display in HubMods once. In a browser, you open an address that HubMods shows, and allow it on your PC.',
   },
   questions: {
-    title: 'Questions.',
+    title: 'Questions',
     groups: [
       {
         title: 'About HubMods',
@@ -340,7 +340,7 @@ export const details = {
     ],
   },
   notes: {
-    title: 'What is new.',
+    title: 'What is new',
     /** From the history of the app, newest first. */
     rows: [
       { name: '0.12', text: 'Your display draws the panel itself, so swiping is smooth. The preview in the window sleeps and wakes with the display.' },
