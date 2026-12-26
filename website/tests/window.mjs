@@ -1,0 +1,89 @@
+// The real app for the page below the film: node tests/window.mjs
+//   public/app/window-*.webp   its window, from its own files in ../ui, with sample settings. Nothing of an
+//                              installed HubMods is asked or changed: its address on this PC is never called
+//   public/app/deck.mp4        its page on the display, made smaller from the recording in reference/
+import fs from 'node:fs';
+import http from 'node:http';
+import path from 'node:path';
+import sharp from 'sharp';
+import { chromium } from 'playwright-core';
+
+const UI = path.resolve('../ui');
+const TYPES = { '.html': 'text/html', '.css': 'text/css', '.js': 'text/javascript', '.ico': 'image/x-icon' };
+const data = async (file, width) => `data:image/png;base64,${(await sharp(file).resize(width).png().toBuffer()).toString('base64')}`;
+/** What the preview in the window shows: recordings of the real pages, and for Display a sample desktop. */
+const SHOWN = { deck: 'reference/deck-vscode.png', display: 'public/textures/hub-display.webp', panel: 'reference/panel-home.png' };
+const state = (mode) => ({
+  settings: { hub: { host: '192.168.1.30', name: 'Desk display', id: '' }, mode, show: true, layout: 'xl', custom: [6, 3], gap: 12, radius: 14, background: '#000000', clock: { when: 'night', after: 5, from: '23:00', to: '07:00' }, display: { monitor: 'virtual', touch: true, quality: 85, button: true }, panel: { zoom: 125, button: true, direct: true }, setup_done: true },
+  status: { ready: true, hub: 'showing', hub_app: '', hub_slow: false, app: true, address: '192.168.1.20', relay_problem: '', wsl_missing: false, screens: { address: '192.168.1.20:8765', waiting: [], known: [] } },
+  problem: '', autostart: true, stream_deck: true, version: '0.12.2',
+});
+fs.mkdirSync('public/app', { recursive: true });
+const browser = await chromium.launch({ channel: 'chrome', headless: true });
+
+async function windowOf(mode) {
+  const tab = await (await browser.newContext({ viewport: { width: 1080, height: 700 }, deviceScaleFactor: 2, colorScheme: 'dark' })).newPage();
+  tab.on('pageerror', (error) => console.log(mode, error.message));
+  await tab.route('**/*', (route) => {
+    const url = new URL(route.request().url());
+    const file = path.join(UI, url.pathname);
+    if (url.host === '127.0.0.1:8765') return route.fulfill({ contentType: 'text/html', body: '' });
+    if (url.host !== 'hubmods.window' || !file.startsWith(UI) || !fs.existsSync(file)) return route.abort();
+    return route.fulfill({ contentType: TYPES[path.extname(file)], body: fs.readFileSync(file) });
+  });
+  await tab.addInitScript((known) => {
+    const answers = { state: known, monitors: { extra: 'ready', monitors: [{ device: 'one', width: 3440, height: 1440, main: true }] }, panel: { state: 'running', counts_to_12: false }, usage: { pc: {}, screens: [], uptime: null }, app_keys: { apps: [], problem: '' }, search: [] };
+    if (window.top === window) window.pywebview = { api: new Proxy({}, { get: (_, name) => (name === 'then' ? undefined : async () => structuredClone(answers[name] ?? '')) }) };
+  }, state(mode));
+  await tab.goto('http://hubmods.window/index.html');
+  await tab.waitForTimeout(1200);
+  tab.removeAllListeners('pageerror'); // from here on it is only a picture, and the app misses its preview
+  await tab.evaluate((from) => { const picture = Object.assign(new Image(), { src: from }); picture.style = 'position:absolute;inset:0;width:100%;height:100%'; document.getElementById('preview').replaceWith(picture); return picture.decode(); }, await data(SHOWN[mode], 1400));
+  const inside = await tab.screenshot();
+  // The frame that Windows puts around it, with the app's own icon.
+  await tab.setContent(`<body style="margin:0;width:1080px;height:32px;background:#1f2228;color:#eceae5;font:12px 'Segoe UI';display:flex;align-items:center;gap:9px;padding:0 10px;box-sizing:border-box"><img src="data:image/x-icon;base64,${fs.readFileSync(path.join(UI, 'icon.ico')).toString('base64')}" width="16" height="16">HubMods<svg style="margin-left:auto" width="114" height="12" viewBox="0 0 114 12" fill="none" stroke="#c3c5ca"><path d="M0 6h10M50.500 1.500h9v9h-9zM100 1l10 10m0-10-10 10"/></svg></body>`);
+  await tab.waitForTimeout(200);
+  const bar = await tab.screenshot({ clip: { x: 0, y: 0, width: 1080, height: 32 } });
+  const { size } = await sharp({ create: { width: 2160, height: 1464, channels: 3, background: '#16181c' } }).composite([{ input: bar, left: 0, top: 0 }, { input: inside, left: 0, top: 64 }]).webp({ quality: 86 }).toFile(`public/app/window-${mode}.webp`);
+  console.log(`window-${mode}`, Math.round(size / 1024), 'KB');
+}
+
+/** Plays the recording once and writes it down again, smaller. */
+async function clip() {
+  const server = http.createServer((ask, answer) => { if (ask.url === '/v') return fs.createReadStream('reference/deck.webm').pipe(answer); answer.setHeader('content-type', 'text/html'); answer.end('<body></body>'); });
+  await new Promise((done) => server.listen(0, '127.0.0.1', done));
+  const tab = await browser.newPage();
+  await tab.goto(`http://127.0.0.1:${server.address().port}/`);
+  const made = await tab.evaluate(async () => {
+    const video = Object.assign(document.createElement('video'), { muted: true, src: URL.createObjectURL(await (await fetch('/v')).blob()) });
+    await new Promise((done) => { video.onloadeddata = done; });
+    const canvas = Object.assign(document.createElement('canvas'), { width: 1280, height: 750 });
+    const pen = canvas.getContext('2d');
+    pen.imageSmoothingQuality = 'high';
+    const draw = () => { pen.drawImage(video, 0, 0, 1280, 750); };
+    draw();
+    const type = 'video/mp4;codecs=avc1.640028';
+    if (!MediaRecorder.isTypeSupported(type)) throw new Error('no H.264 here');
+    const recorder = new MediaRecorder(canvas.captureStream(30), { mimeType: type, videoBitsPerSecond: 1.6e6 });
+    const parts = [];
+    recorder.ondataavailable = (event) => parts.push(event.data);
+    const end = new Promise((done) => { recorder.onstop = done; });
+    recorder.start();
+    const each = () => { draw(); if (!video.ended) video.requestVideoFrameCallback(each); };
+    video.requestVideoFrameCallback(each);
+    await video.play();
+    await new Promise((done) => { video.onended = done; });
+    recorder.stop();
+    await end;
+    const bytes = new Uint8Array(await new Blob(parts).arrayBuffer());
+    let text = '';
+    for (let i = 0; i < bytes.length; i += 30000) text += String.fromCharCode(...bytes.subarray(i, i + 30000));
+    return btoa(text);
+  });
+  fs.writeFileSync('public/app/deck.mp4', Buffer.from(made, 'base64'));
+  const { size } = await sharp('reference/deck-chrome.png').resize(1280).webp({ quality: 84 }).toFile('public/app/deck.webp');
+  console.log('deck.mp4', Math.round(fs.statSync('public/app/deck.mp4').size / 1024), 'KB, its first picture', Math.round(size / 1024), 'KB');
+  server.close();
+}
+await Promise.all([...['deck', 'display', 'panel'].map(windowOf), clip()]);
+await browser.close();
