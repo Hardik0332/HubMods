@@ -63,7 +63,7 @@ function Paper() {
 export function Window({ done, tick, place = WINDOW, hold }: { done: readonly boolean[]; tick?: (i: number) => void; place?: Rect; hold?: React.HTMLAttributes<HTMLElement> }) {
   return (
     <div className="hub-window" style={at(place)}>
-      <header {...hold}><span>Today</span><Icon name="ChevronDown" size={20} /><Icon name="Square" size={16} /><Icon name="X" size={20} /></header>
+      <header {...hold}><span>To do</span><Icon name="ChevronDown" size={20} /><Icon name="Square" size={16} /><Icon name="X" size={20} /></header>
       <ul>
         {TASKS.map(([name], i) => {
           const inside = <><Icon name={done[i] ? 'CircleCheck' : 'Circle'} size={27} stroke={2} />{name}</>;
@@ -85,15 +85,6 @@ export function Display({ children, go }: { children?: React.ReactNode; go?: (ta
   );
 }
 
-function Art() {
-  return (
-    <svg viewBox="0 0 100 100" width="100%" height="100%" style={{ stroke: 'none' }}>
-      <defs><linearGradient id="hub-art" x2="0" y2="1"><stop stopColor="#f2c48c" /><stop offset=".62" stopColor="#d9824f" /><stop offset="1" stopColor="#7c3b2c" /></linearGradient></defs>
-      <rect width="100" height="100" fill="url(#hub-art)" /><circle cx="50" cy="47" r="21" fill="#fbe9cf" />
-      <path d="M0 60q25-13 50-3t50-5v48H0z" fill="#a9523a" /><path d="M0 72q30-12 56-2t44-4v34H0z" fill="#6b2f27" /><path d="M0 85q28-9 52-2t48-3v20H0z" fill="#3a1c1c" />
-    </svg>
-  );
-}
 const clock = (s: number) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`;
 /** Without `readings` the places of the numbers stay empty: the 3D screen draws them itself. */
 export function Panel({ readings, plays = true, second = 78, play, go, ways = true }: { ways?: boolean; readings?: React.Ref<HTMLCanvasElement>; plays?: boolean; second?: number; play?: () => void; go?: (tab: Tab) => void }) {
@@ -112,11 +103,11 @@ export function Panel({ readings, plays = true, second = 78, play, go, ways = tr
         </div>
       </div>
       <div className="hub-card" style={at(music)}>
-        <div style={{ position: 'absolute', left: 24, top: 24, width: 190, height: 190, borderRadius: 18, overflow: 'hidden' }}><Art /></div>
+        <div style={{ position: 'absolute', left: 24, top: 24, width: 190, height: 190, borderRadius: 18, overflow: 'hidden' }}>{/* eslint-disable-next-line @next/next/no-img-element */}<img src="/textures/cover.webp" alt="" width={190} height={190} /></div>
         <div style={{ position: 'absolute', left: 238, top: 76 }}>
           <div className="hub-label" style={{ color: '#e39b62' }}>NOW PLAYING</div>
-          <div style={{ fontSize: 31, fontWeight: 650, letterSpacing: '-0.02em', margin: '7px 0 4px' }}>First Light</div>
-          <div style={{ fontSize: 19, color: '#a5a5aa' }}>Demo artist</div>
+          <div style={{ fontSize: 31, fontWeight: 650, letterSpacing: '-0.02em', margin: '7px 0 4px' }}>Gymnopédie No. 1</div>
+          <div style={{ fontSize: 19, color: '#a5a5aa' }}>Erik Satie</div>
         </div>
         <div className="hub-bar" style={{ position: 'absolute', left: 24, right: 24, top: 238 }}><i style={{ width: `${(second / 216) * 100}%` }} /></div>
         <div style={{ position: 'absolute', left: 24, right: 24, top: 252, display: 'flex', justifyContent: 'space-between', fontSize: 14, color: '#a5a5aa', fontVariantNumeric: 'tabular-nums' }}><span>{clock(second)}</span><span>3:36</span></div>

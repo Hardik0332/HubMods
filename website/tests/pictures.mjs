@@ -26,7 +26,7 @@ try {
         if (await tab.waitForSelector('#picture > *', { timeout: 3000 }).catch(() => null)) break;
         if (again > 4) throw new Error(`no ${names[i]}: ${await tab.locator('body').innerHTML()}`.slice(0, 600));
       }
-      await tab.evaluate(() => document.fonts.ready);
+      await tab.evaluate(() => Promise.all([document.fonts.ready, ...[...document.images].map((each) => each.decode())]));
       await tab.addStyleTag({ content: 'nextjs-portal { display: none }' });
       const png = await tab.locator('#picture > *').screenshot({ omitBackground: true });
       const { size, width, height } = await sharp(png).webp({ quality: 90, alphaQuality: 90, smartSubsample: true }).toFile(`public/textures/${names[i]}.webp`);

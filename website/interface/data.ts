@@ -114,7 +114,7 @@ export const keyAt = (i: number): Rect => ({ x: GAP + (i % 8) * (KEY + GAP), y: 
 export const WINDOW: Rect = { x: 212, y: 76, w: 600, h: 420 };
 /** Around its picture there is room for its shadow. */
 export const WINDOW_EDGE = 70;
-export const TASKS = [['Write the tests', true], ['Check the colours', true], ['Update the readme', false], ['Send it to Mira', false]] as const;
+export const TASKS = [['Run the installer', true], ['Choose the screen', true], ['Pick the keys', false], ['Put it under the monitor', false]] as const;
 export const taskAt = (i: number): Rect => ({ x: WINDOW.x + 26, y: WINDOW.y + 60 + i * 56, w: WINDOW.w - 52, h: 56 });
 
 export const PANEL = {

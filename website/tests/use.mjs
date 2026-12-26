@@ -90,7 +90,7 @@ const jobs = {
     await page.getByRole('button', { name: 'Code' }).click();
     check('an app key changes the keys', await page.getByRole('button', { name: 'Terminal' }).isVisible(), await said());
     await page.getByRole('button', { name: 'Display' }).click();
-    const task = page.getByRole('button', { name: 'Send it to Mira' });
+    const task = page.getByRole('button', { name: 'Put it under the monitor' });
     await task.click();
     check('a task can be ticked', (await task.getAttribute('aria-pressed')) === 'true', await said());
     const head = page.locator('.hub-window header'); const from = await head.boundingBox();
