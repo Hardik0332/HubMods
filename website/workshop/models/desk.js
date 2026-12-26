@@ -183,7 +183,7 @@ export function used(m) {
   const mug = group('mug',
     mesh('mug_coaster', slab({ w: mm(98), h: mm(98), d: mm(5), r: mm(48.9), e: mm(1), corner: 18, edge: 2 }), m.black, [0, mm(2.5), 0], [FLAT, 0, 0]),
     mesh('mug_body', wall, m.glaze, [0, mm(5), 0]),
-    mesh('mug_coffee', new THREE.CircleGeometry(mm(39), 48), m.coffee, [0, mm(74), 0], [FLAT, 0, 0]),
+    mesh('mug_coffee', new THREE.CircleGeometry(mm(39), 48), m.black, [0, mm(74), 0], [FLAT, 0, 0]),
     mesh('mug_handle', tube([[mm(39), mm(76), 0], [mm(58), mm(74), 0], [mm(67), mm(56), 0], [mm(63), mm(34), 0], [mm(41), mm(24), 0]], mm(5.2), { along: 36, round: 12 }), m.glaze, [0, mm(5), 0]));
   mug.position.set(0.335, 0, -0.01);
   mug.rotation.y = -0.6;
@@ -194,7 +194,7 @@ export function used(m) {
     mesh('notebook_front', cover(), m.card, [0, mm(14), 0], [FLAT, 0, 0]),
     mesh('notebook_band', slab({ w: mm(6), h: mm(207.4), d: mm(16.4), r: mm(1), e: mm(0.5), corner: 2, edge: 1 }), m.black, [mm(56), mm(7.7), 0], [FLAT, 0, 0]),
     mesh('pen_body', turned([[0, 0], [mm(1), 0], [mm(4.4), mm(13)], [mm(4.8), mm(16)], [mm(4.8), mm(128)], [mm(3.8), mm(134)], [0, mm(134)]], 20), m.black, [mm(-62), mm(20), mm(38)], [0, 0.5, -Math.PI / 2 + 0.02]),
-    mesh('pen_clip', slab({ w: mm(2.6), h: mm(36), d: mm(1.2), r: mm(1), e: mm(0.4), corner: 2, edge: 1 }), m.aluminium, [mm(36), mm(25.4), mm(-15.5)], [FLAT, 0, 0.5 - Math.PI / 2]));
+    mesh('pen_clip', slab({ w: mm(2.6), h: mm(36), d: mm(1.2), r: mm(1), e: mm(0.4), corner: 2, edge: 1 }), m.black, [mm(36), mm(25.4), mm(-15.5)], [FLAT, 0, 0.5 - Math.PI / 2]));
   notebook.position.set(-0.55, 0, 0.272);
   notebook.rotation.y = 0.2;
   return group('used', mug, notebook);

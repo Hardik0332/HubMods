@@ -76,7 +76,7 @@ function bulb(m, [x, y, z], n) {
     mesh(`bulb_glow_${n}`, mergeGeometries(threads), m.light_bulb),
     mesh('bulb_stem', turned([[0, mm(62)], [mm(3), mm(62)], [mm(3), mm(104)], [mm(9), long]], 12), m.aluminium, [x, y, z]),
     mesh('bulb_socket', turned([[0, 0], [mm(17), 0], [mm(18), mm(3)], [mm(18), mm(38)], [mm(14), mm(48)], [mm(5), mm(56)], [0, mm(56)]], 28), m.black, [x, neck - mm(8), z]),
-    mesh('bulb_ring', turned([[mm(18.2), 0], [mm(19), mm(1.5)], [mm(18.2), mm(3)]], 28), m.copper, [x, neck + mm(5), z]),
+    mesh('bulb_ring', turned([[mm(18.2), 0], [mm(19), mm(1.5)], [mm(18.2), mm(3)]], 28), m.black, [x, neck + mm(5), z]),
     mesh('bulb_cord', new THREE.CylinderGeometry(mm(2.6), mm(2.6), 2.6 - neck, 6, 12), m.rubber, [x, neck + (2.6 - neck) / 2, z]));
 }
 
@@ -184,9 +184,9 @@ const books = (m, all, left, y, z) => {
 function things(m) {
   const [x, y, z] = [-MIDDLE - mm(2), PANEL.high + mm(33), WALL + mm(92)];
   return group('things',
-    mesh('globe_foot', turned([[0, 0], [mm(40), 0], [mm(42), mm(3)], [mm(42), mm(16)], [mm(36), mm(22)], [0, mm(22)]], 40), m.walnut_side, [x, y, z]),
+    mesh('globe_foot', turned([[0, 0], [mm(40), 0], [mm(42), mm(3)], [mm(42), mm(16)], [mm(36), mm(22)], [0, mm(22)]], 40), m.walnut, [x, y, z]),
     mesh('globe_glow', new THREE.SphereGeometry(mm(62), 40, 26), m.light_white, [x, y + mm(80), z]),
-    books(m, [['keycap', 24, 176, 122], ['black', 31, 188, 128], ['cloth_green', 19, 170, 118], ['card', 27, 182, 124], ['graphite_soft', 22, 164, 120, 0.2]], -MIDDLE - mm(262), y, z));
+    books(m, [['paper', 24, 176, 122], ['black', 31, 188, 128], ['cloth_green', 19, 170, 118], ['card', 27, 182, 124], ['graphite_soft', 22, 164, 120, 0.2]], -MIDDLE - mm(262), y, z));
 }
 
 /** What stands on the right shelf: a framed photograph that leans on the wall, two books that lie, and a small camera. */
@@ -198,7 +198,7 @@ function keepsakes(m) {
     mesh('frame_print', new THREE.PlaneGeometry(mm(164), mm(114)), m.print, [0, 0, mm(8.9)]));
   frame.position.set(x - mm(40), y + mm(93), z - mm(18));
   frame.rotation.x = -0.12;
-  const lying = [['card', 168, 26, 118, 0.12], ['keycap', 150, 20, 104, -0.08]].map(([material, w, h, d, turn], i) => mesh(`lying_${i}`, slab({ w: mm(w), h: mm(h), d: mm(d), r: mm(3), e: mm(1), corner: 2, edge: 2, grid: 0.05 }), m[material], [x + mm(170), y + mm(i ? 36 : 13), z + mm(18)], [0, turn, 0]));
+  const lying = [['card', 168, 26, 118, 0.12], ['paper', 150, 20, 104, -0.08]].map(([material, w, h, d, turn], i) => mesh(`lying_${i}`, slab({ w: mm(w), h: mm(h), d: mm(d), r: mm(3), e: mm(1), corner: 2, edge: 2, grid: 0.05 }), m[material], [x + mm(170), y + mm(i ? 36 : 13), z + mm(18)], [0, turn, 0]));
   const camera = group('camera',
     mesh('camera_body', slab({ w: mm(118), h: mm(66), d: mm(36), r: mm(9), e: mm(3), corner: 6, edge: 3 }), m.black, [0, mm(33), 0]),
     mesh('camera_top', slab({ w: mm(116), h: mm(14), d: mm(34), r: mm(5), e: mm(2), corner: 5, edge: 3 }), m.aluminium, [0, mm(70), 0]),
@@ -214,7 +214,7 @@ function notes(m) {
   const lines = (n) => mergeGeometries(Array.from({ length: n }, (_, i) => tube(Array.from({ length: 9 }, (_, k) => [mm(-26 + k * (6.4 - (i === n - 1 ? 2.4 : 0))), mm(17 - i * 12) + Math.sin(k * 2.3 + i * 5) * mm(1.6), mm(0.9)]), mm(0.45), { along: 24, round: 3 })));
   return group('notes', [[0.492, 0.4, 0.05, 4], [0.503, 0.305, -0.08, 3]].map(([x, y, turn, n], i) => {
     const sheet = surface((u, v) => [(u - 0.5) * mm(74), (v - 0.5) * mm(74), mm(0.4) + (1 - v) ** 3 * mm(9 + i * 5)], 6, 10, { size: [0.074, 0.074] });
-    const made = group(`note_${i}`, mesh(`note_sheet_${i}`, sheet, m.note), mesh(`note_ink_${i}`, lines(n), m.ink));
+    const made = group(`note_${i}`, mesh(`note_sheet_${i}`, sheet, m.note), mesh(`note_ink_${i}`, lines(n), m.black));
     made.position.set(x, y, WALL + mm(0.8));
     made.rotation.z = turn;
     return made;

@@ -56,13 +56,11 @@ const SURFACES = {
   // The PC's case: painted metal, and the same inside, a little lighter.
   case_black: { color: '#36373b', roughness: 0.62, metalness: 0.25, bumps: ['paint_normal', 0.05, 0.75], rough: USED },
   case_inner: { color: '#85878a', roughness: 0.7, metalness: 0.1, bumps: ['paint_normal', 0.05, 0.75], rough: USED },
-  // What people leave on a desk and on a shelf: glazed clay, coffee, paper, card, and a photograph.
+  // What people leave on a desk and on a shelf: glazed clay, paper, card, and a photograph.
   glaze: { color: '#3d5a63', roughness: 0.34, clearcoat: 0.6, clearcoatRoughness: 0.3, bumps: ['paint_normal', 0.05, 0.5], rough: USED },
-  coffee: { color: '#1d0f08', roughness: 0.12, bumps: ['paint_normal', 0.2, 0.05] },
   paper: { color: '#e9e5da', roughness: 0.92, bumps: ['wall_normal', 0.5, 0.12] },
   note: { color: '#e8c04a', roughness: 0.9, bumps: ['wall_normal', 0.5, 0.12] },
   card: { color: '#8b4a32', roughness: 0.85, bumps: ['leather_normal', 0.05, 0.5] },
-  ink: { color: '#2b3040', roughness: 0.8, bumps: ['grain_normal', 0.03, 0.1] },
   print: { colour: ['frame_photo', 1], roughness: 0.6, own: true },
   leather: { color: '#262423', roughness: 1, bumps: ['leather_normal', 0.16, 2.4], rough: ['leather_rough', 0.16], sheen: 0.25, sheenRoughness: 0.5, own: true },
   braid: { color: '#2b2c2f', colour: ['braid_colour', 0.007], bumps: ['braid_normal', 0.007, 1], roughness: 0.75, own: true },
