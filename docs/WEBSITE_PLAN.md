@@ -549,7 +549,7 @@ Until 2026-12-26 the 3D loaded the pictures of all chapters right after the star
 
 On a real phone everything looked blurred. The 3D was drawn with 1.5 points for each one of the page, and on a slow phone with 1, while its screen has 2.6 to 3.
 
-- `stepsFor` in `experience/Stage.tsx`: a phone starts with every point its screen has (2.6 if it has three). A slow one gets fewer for what is behind the hub first, and never fewer than 1.75 for the hub itself. Computers are as before.
+- `stepsFor` in `experience/Stage.tsx`: a phone starts with every point its screen has (2.6 if it has three). A slow one gets fewer for what is behind the hub, but only while the picture moves: standing still, it is as clear as on a fast phone. The hub itself never gets fewer than 1.75. Computers are as before.
 - What the hub shows is 1536 instead of 1024 points wide on phones (`tests/pictures.mjs phone`).
 - In upright windows the lens is half as wide open, so the background is softer than the hub, but not lost.
 - The start pictures and the film as pictures have more points for phones.
