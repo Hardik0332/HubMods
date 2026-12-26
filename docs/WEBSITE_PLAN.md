@@ -544,3 +544,14 @@ Until 2026-12-26 the 3D loaded the pictures of all chapters right after the star
 - `experience/fetch-picture.ts` lets the browser unpack a picture beside the page and gives the graphics card one at a time. Without that, scrolling stopped for up to 0.1 s.
 - The recording gets its first picture only when it is near. The screenshots below the film waited already.
 - `tests/use.mjs lazy` checks what is not loaded, and that every chapter has its pictures in time with 10 Mbit/s and on a phone with 4G. `tests/speed.mjs ... fresh` scrolls while it is still loading. The other tests ask for everything first.
+
+## 25. Sharp on phones
+
+On a real phone everything looked blurred. The 3D was drawn with 1.5 points for each one of the page, and on a slow phone with 1, while its screen has 2.6 to 3.
+
+- `stepsFor` in `experience/Stage.tsx`: a phone starts with every point its screen has (2.6 if it has three). A slow one gets fewer for what is behind the hub first, and never fewer than 1.75 for the hub itself. Computers are as before.
+- What the hub shows is 1536 instead of 1024 points wide on phones (`tests/pictures.mjs phone`).
+- In upright windows the lens is half as wide open, so the background is softer than the hub, but not lost.
+- The start pictures and the film as pictures have more points for phones.
+
+Intel UHD 770 with the phone set: 77 pictures a second, 154 before. Start on a phone: 3.2 MB, as before.
