@@ -212,8 +212,21 @@ function inPicture(camera: THREE.PerspectiveCamera, middle: THREE.Vector3, size:
   return z < 1 && Math.abs(x) < 1 + (size * scale[0]) / far && Math.abs(y) < 1 + (size * scale[5]) / far;
 }
 
-type Held = { line: React.RefObject<HTMLDivElement | null>; fade: React.RefObject<HTMLCanvasElement | null>; most: number; sharpen: (to: number) => void };
-function Film({ line, fade, most, sharpen }: Held) {
+/** How sharp it is drawn, best first: points for each point of the page, for the hub and for what is behind it.
+ *  A slower device takes a later step. On a phone the hub stays sharp in every step: its screen has two or three
+ *  points for each one of the page, and with fewer everything looks blurred there. */
+type Step = readonly [hub: number, behind: number];
+function stepsFor(): Step[] {
+  const own = devicePixelRatio;
+  if (!isPhone()) {
+    const steps: Step[] = [];
+    for (let hub = Math.min(own, 2); ; hub = Math.max(1, hub - 0.25)) { steps.push([hub, Math.max(1, hub * 0.75)]); if (hub <= 1) return steps; }
+  }
+  const full = own <= 2.85 ? own : 2.6; // exactly the points of the screen, if it can be
+  return ([[full, 1.75], [full, 1.25], [2, 1.25], [2, 1], [1.75, 0.8]] as Step[]).map(([hub, behind]) => [Math.min(hub, own), Math.min(behind, own)] as const);
+}
+type Held = { line: React.RefObject<HTMLDivElement | null>; fade: React.RefObject<HTMLCanvasElement | null>; steps: Step[]; step: number; sharpen: (to: number) => void };
+function Film({ line, fade, steps, step, sharpen }: Held) {
   const { world, extra, shadows, pictures, shine, loading, ask } = useWorld();
   const numbers = useReadings();
   const keys = useTiles(world);
@@ -223,7 +236,7 @@ function Film({ line, fade, most, sharpen }: Held) {
   useEffect(() => () => { blur.dispose(); pool.dispose(); }, [blur, pool]);
   const { gl, scene, size, invalidate } = useThree();
   const sharpness = useThree((state) => state.viewport.dpr);
-  useEffect(() => { blur.fit(gl); pool.fit(gl); }, [blur, pool, gl, size, sharpness]);
+  useEffect(() => { blur.fit(gl, steps[step][1]); pool.fit(gl); }, [blur, pool, gl, size, sharpness, steps, step]);
   const camera = useThree((state) => state.camera) as THREE.PerspectiveCamera;
   const [way, middle, still, tall] = useMemo(() => { const shape = shapeOf(size.width, size.height); return [wayFor(size.width / size.height, shape), middleOf(shape), calm(), shape === 'tall'] as const; }, [size]);
   const kept = useRef({ pose: newPose(), lamps: newLamps(), old: newLamps(), before: newLamps(), slow: 0, waits: [] as number[], low: 0, sure: false, last: 0, point: new THREE.Vector3(), points: new THREE.Vector2(), key: '', at: 0, seen: true, turns: 0, turned: false });
@@ -433,11 +446,11 @@ function Film({ line, fade, most, sharpen }: Held) {
       }
       gl.setScissorTest(false);
     } else {
-      const open = openAt(story.view);
+      const open = openAt(story.view) * (tall ? 0.5 : 1); // on a small upright screen, a strong blur looks like a fault
       const veiled = tall || document.documentElement.dataset.bare ? [0, 0] : veilAt(progress); // `bare`: for the pictures of tests/stills.mjs
       blur.veil.sides.set(veiled[0], veiled[1]);
       blur.veil.colour.lerpColors(VEIL[0], VEIL[1], dark);
-      if (open > 0) blur.draw(gl, scene, camera, focus, open, sharpness < most, Math.floor(progress * 40000) % 211);
+      if (open > 0) blur.draw(gl, scene, camera, focus, open, step > 0, Math.floor(progress * 40000) % 211);
       else gl.render(scene, camera);
     }
     if (line.current && !useStore.getState().warm) {
@@ -483,16 +496,15 @@ function Film({ line, fade, most, sharpen }: Held) {
     if (now.low) {
       if (now.waits.length < 18) return;
       now.sure = true;
-      if (usual() > now.low * 1.2) sharpen(1);
+      if (usual() > now.low * 1.2) sharpen(steps.length - 1);
     } else if (now.slow > 14) {
-      const ratio = gl.getPixelRatio();
       const wait = usual();
-      if (ratio > 1) sharpen(Math.max(1, ratio - 0.25));
+      if (step < steps.length - 1) sharpen(step + 1);
       else {
         // As low as it goes, and still slow. Perhaps the browser itself shows fewer pictures, as
         // phones do to save power. Then full sharpness is just as fast: a short try tells.
         now.low = wait;
-        sharpen(most);
+        sharpen(0);
       }
     } else return;
     invalidate();
@@ -503,21 +515,21 @@ function Film({ line, fade, most, sharpen }: Held) {
 
 export default function Stage({ line }: Pick<Held, 'line'>) {
   const fade = useRef<HTMLCanvasElement>(null);
-  const [most, setMost] = useState(0);
-  const [sharp, sharpen] = useState(0); // held here: the canvas goes back to what it is told whenever its place changes
-  useEffect(() => { const to = Math.min(devicePixelRatio, isPhone() ? 1.5 : 2); setMost(to); sharpen(to); }, []);
-  if (!most) return null;
+  const [steps, setSteps] = useState<Step[] | null>(null);
+  const [step, sharpen] = useState(0); // held here: the canvas goes back to what it is told whenever its place changes
+  useEffect(() => setSteps(stepsFor()), []);
+  if (!steps) return null;
   return (
     <>
       <Canvas
         aria-hidden
         frameloop="demand"
-        dpr={sharp}
+        dpr={steps[step][0]}
         camera={{ near: 0.03, far: 14 }}
         gl={{ antialias: true, powerPreference: 'high-performance', toneMapping: THREE.ACESFilmicToneMapping }}
         fallback={null}
       >
-        <Film line={line} fade={fade} most={most} sharpen={sharpen} />
+        <Film line={line} fade={fade} steps={steps} step={step} sharpen={sharpen} />
       </Canvas>
       {calm() && <canvas ref={fade} aria-hidden className="pointer-events-none absolute inset-0 size-full opacity-0" />}
     </>

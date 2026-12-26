@@ -10,7 +10,6 @@ import { light } from './materials/stored-light';
 
 /** What stays sharp is on this layer, everything else on layer 0. */
 export const SHARP = 1;
-const LEAST = 0.75; // sharper screens draw it with fewer points: more would be lost in the blur
 const HALF = 2; // the blur is made with this part of the points in each direction
 const MOST = 26; // the widest blur, as a radius in points of the smaller picture
 
@@ -100,10 +99,13 @@ export function makeBlur(phone: boolean) {
   const size = new THREE.Vector2();
   const pass = (gl: THREE.WebGLRenderer, material: THREE.Material, to: THREE.WebGLRenderTarget | null) => { sheet.material = material; gl.setRenderTarget(to); gl.render(paper, eye); };
 
-  /** Makes the pictures as large as this canvas needs them. */
-  const fit = (gl: THREE.WebGLRenderer) => {
+  /** Makes the pictures as large as this canvas needs them. points: how many for each point of the page.
+   *  Sharper screens draw what is behind the hub with fewer: more would be lost in the blur. */
+  let points = 1;
+  const fit = (gl: THREE.WebGLRenderer, wanted = points) => {
+    points = wanted;
     gl.getDrawingBufferSize(size);
-    const share = Math.min(1, Math.max(1 / gl.getPixelRatio(), LEAST));
+    const share = Math.min(1, points / gl.getPixelRatio());
     const [wide, high] = [Math.round(size.x * share), Math.round(size.y * share)];
     if (behind.width === wide && behind.height === high) return;
     behind.setSize(wide, high);
