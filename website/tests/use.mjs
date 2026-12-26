@@ -495,6 +495,22 @@ const jobs = {
     check('a browser with few pictures: goes back to full sharpness when less does not help', (await ratio()) === 2.6, `seen ${[...seen].join(', ')}, at the end ${await ratio()}`);
     check('a slow phone: the hub never gets fewer than 1.75 points for each one of the page', Math.min(...seen) >= 1.75, `least ${Math.min(...seen)}`);
     await browser.close();
+    // The slowest step, standing still, against the first: what is behind the hub is as clear.
+    const clear = async (slow) => {
+      const { browser, tab } = await open('about:blank', { width: 390, height: 844, scale: 3, touch: true });
+      if (slow) await tab.addInitScript(() => { let next = 0; window.requestAnimationFrame = (act) => { const now = performance.now(); next = Math.max(next, now); const at = Math.ceil(next / 33.3) * 33.3; return setTimeout(() => act(performance.now()), Math.max(0, at - now)); }; });
+      await tab.goto(site.address); await settled(tab);
+      const width = () => tab.evaluate(() => document.querySelector('#film canvas').width / innerWidth);
+      for (let i = 0; slow && i < 300 && (await width()) > 1.8; i++) { await tab.evaluate((i) => scrollBy(0, i % 200 < 100 ? 12 : -12), i); await tab.waitForTimeout(40); }
+      const step = await width();
+      await place(tab, restOf(indexOf('setup'))); await tab.waitForTimeout(1600);
+      const { data, info } = await sharp(await tab.screenshot({ clip: { x: 150, y: 330, width: 220, height: 200 } })).greyscale().raw().toBuffer({ resolveWithObject: true });
+      let edges = 0; for (let i = 1; i < data.length; i++) if (i % info.width) edges += Math.abs(data[i] - data[i - 1]);
+      await browser.close();
+      return { step, edges: edges / data.length };
+    };
+    const [slow, fast] = [await clear(true), await clear(false)];
+    check('a slow phone: standing still, the monitor is as clear as on a fast one', slow.edges > fast.edges * 0.85, `${slow.edges.toFixed(2)} at ${slow.step.toFixed(2)} points, ${fast.edges.toFixed(2)} at ${fast.step.toFixed(2)}`);
     const own = await open(site.address, { width: 412, height: 860, scale: 2.625, touch: true });
     await own.tab.waitForSelector('html[data-awake=yes]', { state: 'attached' });
     const wide = await own.tab.evaluate(() => document.querySelector('#film canvas').width);
