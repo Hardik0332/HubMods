@@ -29,8 +29,8 @@ const LEVELS: [RegExp, number][] = [[/^wall_strip/, 6.5], [/^desk_strip/, 4], [/
 const VEIL = ['rgb(236, 235, 232)', 'rgb(5, 4, 4)'].map((each) => new THREE.Color().setStyle(each, THREE.LinearSRGBColorSpace));
 /** The lamps low enough to be mirrored in the desk. */
 const LOWEST = /_strip/;
-const FIRST = ['hub-deck-browser', 'monitor-browser'];
-const LATER = ['hub-idle', 'monitor-before', 'hub-deck-code', 'monitor-code', 'monitor-document', 'hub-deck-document', 'monitor-desktop', 'hub-display-empty', 'window', 'window-held', 'hub-display', 'hub-panel', 'hub-panel-ways', 'hub-browser'];
+const FIRST = ['hub-deck-browser', 'monitor-app'];
+const LATER = ['monitor-browser', 'hub-idle', 'monitor-before', 'hub-deck-code', 'monitor-code', 'monitor-document', 'hub-deck-document', 'monitor-desktop', 'hub-display-empty', 'window', 'window-held', 'hub-display', 'hub-panel', 'hub-panel-ways', 'hub-browser'];
 
 function useWorld() {
   const gl = useThree((state) => state.gl);

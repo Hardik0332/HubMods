@@ -45,7 +45,7 @@ const ROW: Lights = {
 };
 
 export type HubPicture = 'deck-browser' | 'deck-code' | 'deck-document' | 'display-empty' | 'display' | 'panel' | 'panel-ways' | 'idle';
-export type MonitorPicture = 'browser' | 'code' | 'document' | 'desktop' | 'before';
+export type MonitorPicture = 'app' | 'browser' | 'code' | 'document' | 'desktop' | 'before';
 
 export type Chapter = {
   id: ChapterId;
@@ -88,7 +88,7 @@ export const chapters: Chapter[] = [
   {
     id: 'arrival', length: 120, stands: 'left', light: FIRST, lens: 3.5, rest: [0, 0.5], text: [0, 0.62],
     view: START, tall: START_TALL,
-    hub: [[0, 'deck-browser']], monitor: [[0, 'browser']],
+    hub: [[0, 'deck-browser']], monitor: [[0, 'app']],
   },
   {
     id: 'setup', length: 130, stands: 'top', light: WIDE, lens: 16,
@@ -150,7 +150,7 @@ export const chapters: Chapter[] = [
     id: 'how', length: 190, stands: 'top', light: WIDE, lens: 16, rest: [0.42, 0.8], text: [0.36, 0.86],     view: { eye: [0.5, 0.5, 1.62], look: [-0.24, 0.16, -0.02], wide: 1.95, shift: [0, -0.2] },
     tall: { eye: [0.35, 0.55, 1.7], look: [-0.24, 0.16, 0], wide: 0.8, shift: [0, -0.22] },
     flat: { eye: [0.46, 0.46, 1.5], look: [-0.2, 0.19, -0.02], wide: 1.9, shift: [0.17, -0.04] },
-    hub: [[0.1, 'deck-browser']], monitor: [[0.1, 'browser']],
+    hub: [[0.1, 'deck-browser']], monitor: [[0.1, 'app']],
   },
   {
     id: 'download', length: 130, stands: 'top', light: WIDE, lens: 20, rest: [0.4, 1], text: [0.34, 1.6],
