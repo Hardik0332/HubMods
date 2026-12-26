@@ -489,10 +489,17 @@ const jobs = {
     await tab.goto(site.address); await settled(tab);
     const ratio = () => tab.evaluate(() => +(document.querySelector('#film canvas').width / innerWidth).toFixed(2));
     const seen = new Set([await ratio()]);
+    let lowest = null;
     let now = 0; // until it has tried the lowest and is back, with time for a busy computer
-    for (let i = 0; i < 300 && !(seen.has(1) && now === 1.5 && i > 90); i++) { await tab.evaluate((i) => scrollBy(0, i % 200 < 100 ? 12 : -12), i); await tab.waitForTimeout(40); now = await ratio(); seen.add(now); }
-    check('a browser with few pictures: goes back to full sharpness when less does not help', (await ratio()) === 1.5, `seen ${[...seen].join(', ')}, at the end ${await ratio()}`);
+    for (let i = 0; i < 300 && !(seen.has(1.75) && now === 2.6 && i > 90); i++) { await tab.evaluate((i) => scrollBy(0, i % 200 < 100 ? 12 : -12), i); await tab.waitForTimeout(40); now = await ratio(); seen.add(now); if (now === 1.75 && !lowest) lowest = await tab.screenshot({ path: 'tests/shots/lowest.png' }); }
+    check('a browser with few pictures: goes back to full sharpness when less does not help', (await ratio()) === 2.6, `seen ${[...seen].join(', ')}, at the end ${await ratio()}`);
+    check('a slow phone: the hub never gets fewer than 1.75 points for each one of the page', Math.min(...seen) >= 1.75, `least ${Math.min(...seen)}`);
     await browser.close();
+    const own = await open(site.address, { width: 412, height: 860, scale: 2.625, touch: true });
+    await own.tab.waitForSelector('html[data-awake=yes]', { state: 'attached' });
+    const wide = await own.tab.evaluate(() => document.querySelector('#film canvas').width);
+    check('a phone starts with every point its screen has', Math.abs(wide - 412 * 2.625) < 2, `${wide} of ${412 * 2.625}`);
+    await own.browser.close();
   },
   async lost() {
     // The graphics card takes everything back: the film goes on as pictures, and the 3D returns.
