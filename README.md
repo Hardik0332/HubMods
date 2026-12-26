@@ -89,9 +89,7 @@ HubMods also makes **ready keys for 22 apps**, such as Chrome, VS Code, Word, Ex
 
 ## Get started
 
-There is no public download yet. [Build the installer](#build-it), then:
-
-1. Run **`HubMods-Setup-<version>.exe`**. Windows warns because the installer is not signed: choose **More info**, then **Run anyway**.
+1. Download **`HubMods-Setup-<version>.exe`** from the [releases](https://github.com/Hardik0332/HubMods/releases) and run it. Windows warns because the installer is not signed: choose **More info**, then **Run anyway**.
 2. Choose your screen. It has to be in the same network as your PC.
 3. Choose what it should show. That's all.
 
