@@ -12,6 +12,8 @@ export const useStore = create<State>(() => ({ chapter: 0, beat: 0, front: 0, re
 export const live = {
   /** How far the film is scrolled, 0 to 1. */
   progress: 0,
+  /** The chapter a click leads to, or -1: its pictures are loaded first. */
+  goal: -1,
   /** How far the line of Before / After was moved by hand, in parts of the width. */
   moved: 0,
   /** The power of the two screens, which wake when everything is loaded. */

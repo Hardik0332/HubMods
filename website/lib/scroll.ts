@@ -20,6 +20,7 @@ function follow() {
   const seen = calm() || now.failed ? chapterAt(stillAt(live.progress).progress).at : at;
   const front = monitor.filter(([from]) => seen >= from).length;
   if (now.chapter !== index || now.beat !== beat || now.front !== front || now.reading !== reading) useStore.setState({ chapter: index, beat, front, reading });
+  if (index === live.goal) live.goal = -1;
   if (live.bar) live.bar.style.transform = `scaleX(${live.progress.toFixed(4)})`;
   live.draw();
 }
@@ -67,6 +68,8 @@ const soft = (t: number) => (t < 0.5 ? 4 * t ** 3 : 1 - (-2 * t + 2) ** 3 / 2);
 /** Goes to where a chapter can be read. */
 export function goTo(index: number, then?: () => void) {
   const to = placeOf(restOf(index));
+  live.goal = index;
+  live.draw();
   const screens = Math.abs(to - scrollY) / innerHeight;
   if (lenis) lenis.scrollTo(to, { duration: Math.min(3.2, 1 + screens * 0.16), easing: soft, onComplete: then });
   else { scrollTo({ top: to }); then?.(); }
