@@ -4,7 +4,7 @@
 //   workshop/out/app.png       the same window for the monitor in the 3D scene, with the keys that the hub shows there
 //   workshop/out/site.png      a part of this website, for the browser on that monitor
 //   public/app/deck.mp4        its page on the display, made smaller from the recording in reference/
-// With `monitor` behind it, only the two for the monitor.
+// With `monitor` behind it, only the two for the monitor, and with `deck`, `display` or `panel` only that window.
 import fs from 'node:fs';
 import http from 'node:http';
 import path from 'node:path';
@@ -101,5 +101,6 @@ async function website() {
   site.close();
 }
 const forMonitor = Promise.all([windowOf('deck', 'public/textures/hub-deck-browser.webp', 'workshop/out/app.png'), website()]);
-await (process.argv.includes('monitor') ? forMonitor : Promise.all([forMonitor, ...['deck', 'display', 'panel'].map((mode) => windowOf(mode)), clip()]));
+const only = Object.keys(SHOWN).filter((mode) => process.argv.includes(mode));
+await (only.length ? Promise.all([forMonitor, ...only.map((mode) => windowOf(mode))]) : process.argv.includes('monitor') ? forMonitor : Promise.all([forMonitor, ...['deck', 'display', 'panel'].map((mode) => windowOf(mode)), clip()]));
 await browser.close();
