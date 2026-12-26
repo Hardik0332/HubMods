@@ -22,6 +22,8 @@ export const live = {
   words: null as ((seen: number[], where: (i: number) => [number, number]) => void) | null,
   /** Shows how busy the PC is, 0 to 1, as numbers beside the hub. */
   load: null as ((load: number) => void) | null,
+  /** The line that shows how far the film is. */
+  bar: null as HTMLElement | null,
   /** The page on the hub, laid on the glass by the stage. */
   page: null as HTMLElement | null,
   /** 0 is the light mode: the sun shines. 1 is the dark mode: the lamps are on. */

@@ -20,6 +20,7 @@ function follow() {
   const seen = calm() || now.failed ? chapterAt(stillAt(live.progress).progress).at : at;
   const front = monitor.filter(([from]) => seen >= from).length;
   if (now.chapter !== index || now.beat !== beat || now.front !== front || now.reading !== reading) useStore.setState({ chapter: index, beat, front, reading });
+  if (live.bar) live.bar.style.transform = `scaleX(${live.progress.toFixed(4)})`;
   live.draw();
 }
 

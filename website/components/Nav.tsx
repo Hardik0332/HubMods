@@ -3,7 +3,7 @@ import { useEffect, useRef, useState } from 'react';
 import { nav, site, texts, tour } from '@/content/site';
 import { chapters } from '@/experience/chapters';
 import { goTo } from '@/lib/scroll';
-import { useStore } from '@/lib/store';
+import { live, useStore } from '@/lib/store';
 import { stopTour } from '@/lib/tour';
 import { DownloadButton } from './DownloadButton';
 import { ThemeButton } from './ThemeButton';
@@ -96,7 +96,11 @@ export function Steps() {
         </button>
       )}
       {!touring && arrow(chapter - 1, '‹', 'Previous')}
-      <p className="min-w-32 text-center text-fine tabular-nums low:min-w-6"><span className="sr-only">Chapter </span>{String(chapter).padStart(2, '0')}<span className="low:sr-only"> / {name(chapter)}</span></p>
+      <div className="grid w-32 justify-items-center gap-1.5 low:w-14">
+        <p className="text-fine low:sr-only">{name(chapter)}</p>
+        {/* How far the film is. scroll.ts moves it. */}
+        <i aria-hidden className="block h-0.5 w-20 overflow-hidden rounded-round bg-ink/20 low:w-full"><i ref={(bar) => { live.bar = bar; }} className="block size-full origin-left bg-ink" style={{ transform: 'scaleX(0)' }} /></i>
+      </div>
       {!touring && arrow(chapter + 1, '›', 'Next')}
     </div>
   );
