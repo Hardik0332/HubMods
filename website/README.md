@@ -49,7 +49,7 @@ The website is made for Cloudflare Pages, free plan, project `hubmods`, address 
 ```powershell
 node publish.mjs            # makes out/ with the installer of this version in it, checks it, uploads nothing
 npx wrangler login          # once: opens the browser, to sign in at Cloudflare
-npx wrangler pages project create hubmods --production-branch main   # once
+npx wrangler pages project create hubmods --production-branch main   # once, done on 2026-12-26
 node publish.mjs upload     # the same, and then puts it online
 ```
 
