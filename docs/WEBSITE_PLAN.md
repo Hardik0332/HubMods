@@ -530,3 +530,17 @@ A push to `main` that changes the website puts it online by itself, with `.githu
 - `docs/TERMS.md` is finished. It names India, and describes the app of today: no parts under the LGPL any more, the driver of the extra monitor, what the log holds, and what comes from the internet. No lawyer has checked it.
 - The page `/terms` shows that file, so there is only one text. `tests/audit.mjs` looks at it too.
 - `publish.mjs` lets the contact address through, and still stops at any other private address.
+
+## 24. Lazy loading
+
+Until 2026-12-26 the 3D loaded the pictures of all chapters right after the start. Now `experience/ahead.ts` reads from the story which pictures each chapter shows, and `experience/Stage.tsx` loads them while the visitor moves towards them: two chapters ahead, one back, and first the chapter a click in the menu leads to.
+
+| Without scrolling | Before | Now |
+|---|---|---|
+| Computer | 9.9 MB | 5.6 MB |
+| Phone | 5.0 MB | 3.2 MB |
+
+- The sideboard stands at the edge of the picture from the end of the start on. So its model comes with the first movement, and only in upright windows later. The pictures on its eight screens always come later.
+- `experience/fetch-picture.ts` lets the browser unpack a picture beside the page and gives the graphics card one at a time. Without that, scrolling stopped for up to 0.1 s.
+- The recording gets its first picture only when it is near. The screenshots below the film waited already.
+- `tests/use.mjs lazy` checks what is not loaded, and that every chapter has its pictures in time with 10 Mbit/s and on a phone with 4G. `tests/speed.mjs ... fresh` scrolls while it is still loading. The other tests ask for everything first.
