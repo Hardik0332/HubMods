@@ -18,9 +18,10 @@ await Promise.all([['wide', 1600, 1000, 1], ['tall', 430, 932, 1.8]].flatMap(([s
   const end = `-${shape}${dark ? '-evening' : ''}`;
   await tab.evaluate(() => { document.documentElement.dataset.bare = 'yes'; });
   await tab.addStyleTag({ content: HIDE });
+  await place(tab, spans[1].from + spans[1].size * 0.5); // away from the start, so that it is drawn again without the veil
+  await tab.waitForTimeout(300);
   let after;
   for (const { key, progress } of stills) {
-    if (key === 'download') continue; // the view of the start
     await place(tab, progress);
     await tab.waitForTimeout(700);
     if (!key.startsWith('compare')) { await keep(await tab.screenshot(), `${key}${end}`); continue; }

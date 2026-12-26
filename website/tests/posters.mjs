@@ -9,8 +9,9 @@ await Promise.all([...VIEWS, ...VIEWS.map(([name, ...how]) => [`${name}-evening`
   const { browser, tab } = await open(site.address, { width, height, scale, touch: /tall|flat/.test(name), dark });
   await settled(tab);
   await tab.addStyleTag({ content: 'header, #film > :not(:first-child), #film [role=status], #film picture { visibility: hidden !important; } .z-10, #words { display: none; }' });
+  // Without the veil behind the text: until the 3D is there, the page draws it itself.
+  await tab.evaluate(() => { document.documentElement.dataset.bare = 'yes'; });
   if (name.startsWith('row')) { // all devices on the sideboard, for the details below the film
-    await tab.evaluate(() => { document.documentElement.dataset.bare = 'yes'; });
     const { from, size } = spans[chapters.findIndex(({ id }) => id === 'anywhere')];
     await place(tab, from + size * 0.82);
     await tab.waitForTimeout(900);
@@ -18,7 +19,10 @@ await Promise.all([...VIEWS, ...VIEWS.map(([name, ...how]) => [`${name}-evening`
     console.log(name, Math.round(bytes / 1024), 'KB');
     return browser.close();
   }
-  await tab.waitForTimeout(600);
+  await place(tab, spans[1].from); // away and back, so that it is drawn again without the veil
+  await tab.waitForTimeout(300);
+  await place(tab, 0);
+  await tab.waitForTimeout(700);
   const picture = sharp(await tab.screenshot());
   // The one that others show when they link to the site has a fixed size, and not all of them read webp.
   const { size } = name === 'share' ? await picture.resize(1200).jpeg({ quality: 88 }).toFile('public/posters/share.jpg') : await picture.webp({ quality: 82, smartSubsample: true }).toFile(`public/posters/${name}.webp`);

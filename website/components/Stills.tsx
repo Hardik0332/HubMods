@@ -12,7 +12,6 @@ import { live, useStore } from '@/lib/store';
 
 /** Width and height of the pictures. Phones on their side use the wide ones. */
 const SIZE = { wide: [1600, 1000], tall: [430, 932] } as const;
-const nameOf = (key: string) => (key === 'download' ? 'arrival' : key); // the same view
 
 function Picture({ name, className = '' }: { name: string; className?: string }) {
   return (['', '-evening'] as const).map((when) => (
@@ -73,7 +72,7 @@ export function Stills({ line }: { line: React.RefObject<HTMLDivElement | null> 
     <div ref={all} className="absolute inset-0">
       {keys.map((key, i) => (
         <div key={key} className={i ? 'still' : ''}>
-          <Picture name={key.startsWith('compare') ? 'compare-after' : nameOf(key)} />
+          <Picture name={key.startsWith('compare') ? 'compare-after' : key} />
           {key.startsWith('compare') && failed && <div className="absolute inset-0" style={{ clipPath: 'inset(0 calc(100% - var(--old, 0%)) 0 0)' }}><Picture name="compare-before" /></div>}
         </div>
       ))}
