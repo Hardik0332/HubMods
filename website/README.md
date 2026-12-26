@@ -47,13 +47,14 @@ node tests/serve.mjs               # serves out/ on this PC, for an Android emul
 The website is made for Cloudflare Pages, free plan, project `hubmods`, address `https://hubmods.pages.dev`.
 
 ```powershell
-node publish.mjs            # makes out/ with the installer of this version in it, checks it, uploads nothing
+node publish.mjs            # makes out/, checks it and the installer on GitHub, uploads nothing
 npx wrangler login          # once: opens the browser, to sign in at Cloudflare
 npx wrangler pages project create hubmods --production-branch main   # once, done on 2026-12-26
 node publish.mjs upload     # the same, and then puts it online
 ```
 
-- `publish.mjs` stops when the app (`../rust/Cargo.toml`), the page (`download` in `content/site.ts`) and the installer in `../dist/` are not the same version. After a new version, change `version`, `size`, `url` and the notes in `content/site.ts`.
+- The download buttons lead to the installer in the release on GitHub, so make the release first: tag `v<version>`, file `HubMods-Setup-<version>.exe`.
+- `publish.mjs` stops when the app (`../rust/Cargo.toml`), the page (`download` in `content/site.ts`) and the installer in `../dist/` are not the same version, or when the file on GitHub is another one. After a new version, change `version`, `size`, `url` and the notes in `content/site.ts`.
 - If the name `hubmods` is taken, or with a domain of its own, change `address` in `content/site.ts`, and the project name in `publish.mjs`.
 - `public/_headers` tells Cloudflare how long browsers may keep each file.
 - The page `/terms` shows `../docs/TERMS.md`. Change the text there, then publish again.
