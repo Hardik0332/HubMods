@@ -165,7 +165,7 @@ const lamps = {
     ...parts.filter(({ name }) => name.startsWith('bulb_glow_')).map(({ name }) => ball(name, 3, 0.017)),
     ...parts.filter(({ name }) => name.startsWith('stick_glow_')).map(({ name }) => ball(name, 3, 0.0042)),
     ball('spring_glow', 3, 0.009), ball('sign_glow', 4, 0.007),
-    ...['left', 'right'].map((side) => { const { middle, size } = find(`tiles_glow_${side}`); return square([middle[0], middle[1], middle[2] + 0.012], new THREE.Vector3(0, 0, 1), size[0] * 0.7, size[1] * 0.7, 3, 3, 0.07); }),
+    ...['left'].map((side) => { const { middle, size } = find(`tiles_glow_${side}`); return square([middle[0], middle[1], middle[2] + 0.012], new THREE.Vector3(0, 0, 1), size[0] * 0.7, size[1] * 0.7, 3, 3, 0.07); }),
   ],
   case: [
     { spots: Array.from({ length: 6 }, (_, i) => [strip.middle[0] + (i / 5 - 0.5) * 0.14, strip.middle[1] - 0.012, strip.middle[2] - 0.02]), way: [0, -1, 0], ball: true, power: 0.034 },

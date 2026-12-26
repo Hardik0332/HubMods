@@ -1,4 +1,4 @@
-// Keyboard, mouse, headphones, mat and table top.
+// Keyboard, mouse, headphones, mat and table top, and what somebody has left on it.
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { group, measured, mesh, mm, rod, slab, surface, tube, turned } from '../shape.js';
@@ -175,4 +175,27 @@ export function lamp(m) {
     mesh('lamp_head', turned([[0, 0], [mm(80), 0], [mm(82), mm(-2)], [mm(82), mm(-14)], [mm(80), mm(-16)], [mm(76), mm(-16)], [mm(76), mm(-12)], [0, mm(-12)]].reverse(), 80), m.white, head),
     mesh('lamp_light', new THREE.CircleGeometry(mm(75), 64), m.lamp_light, [head[0], head[1] - mm(12.5), 0], [Math.PI / 2, 0, 0]),
     mesh('lamp_switch', turned([[0, 0], [mm(9), 0], [mm(9), mm(2)], [0, mm(2)]], 28), m.aluminium, [0, mm(14), mm(42)]));
+}
+
+/** What somebody has left on the desk: a mug of coffee on a coaster, and a notebook with a pen on it. */
+export function used(m) {
+  const wall = turned([[0, mm(6)], [mm(33), mm(6)], [mm(37), mm(12)], [mm(39), mm(40)], [mm(39.5), mm(88)], [mm(41), mm(91)], [mm(41.6), mm(89)], [mm(42), mm(40)], [mm(40), mm(8)], [mm(34), mm(1)], [0, mm(1)]].reverse(), 56);
+  const mug = group('mug',
+    mesh('mug_coaster', slab({ w: mm(98), h: mm(98), d: mm(5), r: mm(48.9), e: mm(1), corner: 18, edge: 2 }), m.black, [0, mm(2.5), 0], [FLAT, 0, 0]),
+    mesh('mug_body', wall, m.glaze, [0, mm(5), 0]),
+    mesh('mug_coffee', new THREE.CircleGeometry(mm(39), 48), m.coffee, [0, mm(74), 0], [FLAT, 0, 0]),
+    mesh('mug_handle', tube([[mm(39), mm(76), 0], [mm(58), mm(74), 0], [mm(67), mm(56), 0], [mm(63), mm(34), 0], [mm(41), mm(24), 0]], mm(5.2), { along: 36, round: 12 }), m.glaze, [0, mm(5), 0]));
+  mug.position.set(0.335, 0, -0.01);
+  mug.rotation.y = -0.6;
+  const cover = () => slab({ w: mm(142), h: mm(206), d: mm(2), r: mm(6), e: mm(0.6), corner: 5, edge: 2 });
+  const notebook = group('notebook',
+    mesh('notebook_back', cover(), m.card, [0, mm(1), 0], [FLAT, 0, 0]),
+    mesh('notebook_pages', slab({ w: mm(137), h: mm(202), d: mm(11), r: mm(4), corner: 4 }), m.paper, [mm(0.5), mm(7.5), 0], [FLAT, 0, 0]),
+    mesh('notebook_front', cover(), m.card, [0, mm(14), 0], [FLAT, 0, 0]),
+    mesh('notebook_band', slab({ w: mm(6), h: mm(207.4), d: mm(16.4), r: mm(1), e: mm(0.5), corner: 2, edge: 1 }), m.black, [mm(56), mm(7.7), 0], [FLAT, 0, 0]),
+    mesh('pen_body', turned([[0, 0], [mm(1), 0], [mm(4.4), mm(13)], [mm(4.8), mm(16)], [mm(4.8), mm(128)], [mm(3.8), mm(134)], [0, mm(134)]], 20), m.black, [mm(-62), mm(20), mm(38)], [0, 0.5, -Math.PI / 2 + 0.02]),
+    mesh('pen_clip', slab({ w: mm(2.6), h: mm(36), d: mm(1.2), r: mm(1), e: mm(0.4), corner: 2, edge: 1 }), m.aluminium, [mm(36), mm(25.4), mm(-15.5)], [FLAT, 0, 0.5 - Math.PI / 2]));
+  notebook.position.set(-0.55, 0, 0.272);
+  notebook.rotation.y = 0.2;
+  return group('used', mug, notebook);
 }

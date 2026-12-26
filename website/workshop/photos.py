@@ -47,6 +47,8 @@ else:
         ("wallpaper", "mossy_forest", 26, -2, 96, (3440, 1440)),
     ]:
         cut(photo, *how).save(f"{OUT}/photos/{name}.jpg", quality=95)
+    # The print in the frame on the shelf: black and white, and stretched to a square.
+    cut("cape_hill", -4, 5, 58, (1024, 712)).convert("L").point(lambda v: min(255, max(0, int((v - 40) * 1.25)))).convert("RGB").resize((512, 512), Image.LANCZOS).save(f"{OUT}/tex/frame_photo.png")
     # The hub shows the same wallpaper, as Windows does.
     small = cut("mossy_forest", 26, -2, 80, (2048, 1200))
     small.save("../public/textures/wallpaper.webp", quality=82, method=6)
