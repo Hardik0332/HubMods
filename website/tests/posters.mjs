@@ -3,7 +3,7 @@
 import sharp from 'sharp';
 import { chapters, open, place, serve, settled, spans } from './site.mjs';
 const site = await serve();
-const VIEWS = [['start', 2560, 1080, 1], ['start-middle', 1440, 900, 1.5], ['start-tall', 430, 932, 2], ['start-flat', 844, 390, 2], ['start-low', 1480, 760, 1.4]];
+const VIEWS = [['start', 2560, 1080, 1], ['start-middle', 1440, 900, 1.5], ['start-tall', 430, 932, 3], ['start-flat', 844, 390, 3], ['start-low', 1480, 760, 1.4]];
 // By day and in the evening. The picture for links shows the evening, which is seen best when it is small.
 await Promise.all([...VIEWS, ...VIEWS.map(([name, ...how]) => [`${name}-evening`, ...how, true]), ['share', 1604, 842, 1.5, true], ['row', 3000, 864, 1], ['row-evening', 3000, 864, 1, true]].map(async ([name, width, height, scale, dark]) => {
   const { browser, tab } = await open(site.address, { width, height, scale, touch: /tall|flat/.test(name), dark });
