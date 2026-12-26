@@ -14,7 +14,7 @@ function Words({ id, index }: { id: ChapterId; index: number }) {
   const beat = useStore((state) => (state.chapter === index ? state.beat : 0));
   const { stands } = chapters[index];
   const [top, right] = [stands === 'top', stands === 'right'];
-  const hero = index === 0 || id === 'download';
+  const hero = id === 'download';
   const quiet = top ? 'text-ink/80' : 'text-quiet-film';
   const Title = index === 0 ? 'h1' : 'h2';
   return (
@@ -65,9 +65,9 @@ function Words({ id, index }: { id: ChapterId; index: number }) {
         {hasMore(id) && <MoreButton id={id} className="mt-6 hidden wide:inline-flex low:hidden" />}
         {id === 'tabs' && <TourButton className="mt-6 hidden wide:inline-flex low:hidden" />}
         {index === 0 && (
-          <div className="mt-4 flex flex-col items-center gap-2.5 md:mt-5 flat:items-start low:mt-3">
-            <div className="flex flex-wrap items-center justify-center gap-3 flat:justify-start low:gap-2"><DownloadButton /><TourButton /></div>
-            <p className="text-fine text-ink/80 low:hidden">Version {site.download.version}, {site.download.size}. {site.download.systems}.</p>
+          <div className="mt-4 flex flex-col items-start gap-2.5 md:mt-6 low:mt-3">
+            <div className="flex flex-wrap items-center gap-3 low:gap-2"><DownloadButton /><TourButton /></div>
+            <p className={`text-fine low:hidden ${quiet}`}>Version {site.download.version}, {site.download.size}. {site.download.systems}.</p>
           </div>
         )}
         {id === 'download' && <Getting />}

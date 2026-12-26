@@ -282,7 +282,8 @@ export function veilAt(progress: number): [left: number, right: number] {
   const { index, at } = chapterAt(progress);
   const { stands, text = [1 / 3 - 0.1, 2 / 3 + 0.1], id } = chapters[index];
   if (stands === 'top' || id === 'dive') return [0, 0];
-  const seen = smooth(inside(text[0] - 0.06, text[0] + 0.02, at)) * (1 - smooth(inside(text[1] - 0.02, text[1] + 0.06, at)));
+  const seen = (index ? smooth(inside(text[0] - 0.06, text[0] + 0.02, at)) : 1) * // at the start it is there from the beginning
+    (1 - smooth(inside(text[1] - 0.02, text[1] + 0.06, at)));
   return stands === 'left' ? [seen, 0] : [0, seen];
 }
 

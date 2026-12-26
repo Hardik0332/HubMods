@@ -80,10 +80,14 @@ const ARRIVAL_FLAT: Free = { eye: [0, 0.46, 2.05], look: [0, 0.33, 0], wide: 1.9
 const SQUARE: Close = { fill: 0.5, high: 0.62, shift: [0.18, -0.02] };
 const SQUARE_TALL: Close = { fill: 0.88, shift: [0, 0.13] };
 
+/** The start: close to the hub, with the desk and the wall behind it. */
+const START: Close = { fill: 0.29, high: 0.5, yaw: -36, pitch: 3, fov: 58, shift: [0.11, -0.09] };
+const START_TALL: Close = { fill: 0.78, yaw: -17, pitch: 1, fov: 38, shift: [0.015, 0.17] };
+
 export const chapters: Chapter[] = [
   {
-    id: 'arrival', length: 120, stands: 'top', light: FIRST, lens: 20, rest: [0, 0.5], text: [0, 0.62],
-    view: ARRIVAL, tall: ARRIVAL_TALL, flat: ARRIVAL_FLAT,
+    id: 'arrival', length: 120, stands: 'left', light: FIRST, lens: 3.5, rest: [0, 0.5], text: [0, 0.62],
+    view: START, tall: START_TALL,
     hub: [[0, 'deck-browser']], monitor: [[0, 'browser']],
   },
   {

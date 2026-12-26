@@ -42,7 +42,7 @@ export const texts = {
     label: 'HubMods for Windows',
     title: 'Stream Deck keys on your smart display',
     text: 'It can also be a second screen for Windows, or show music and PC load.',
-    picture: 'A desk with a wide monitor, a PC with a glass side, a keyboard and a mouse. Under the monitor stands a small smart display with a grid of coloured keys. The wall behind has wooden slats, shelves, plants and lamps: off by day, on in dark mode.',
+    picture: 'A small white display with 32 colourful keys stands on a wooden desk, under a wide monitor. Then the whole desk comes into view.',
   },
   setup: {
     label: 'The setup',
