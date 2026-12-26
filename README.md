@@ -8,6 +8,8 @@
 
 A Windows app for the Nest Hub and other screens with a browser.
 
+**[Website and download](https://hubmods.pages.dev/)**
+
 ![Windows 10 and 11](https://img.shields.io/badge/Windows-10%20%7C%2011-2b6fd6)
 ![Made with Rust](https://img.shields.io/badge/made%20with-Rust-b7410e)
 ![Tested on a Nest Hub, 2nd gen](https://img.shields.io/badge/tested%20on-Nest%20Hub%202nd%20gen-2e9e6b)
@@ -89,7 +91,7 @@ HubMods also makes **ready keys for 22 apps**, such as Chrome, VS Code, Word, Ex
 
 ## Get started
 
-1. Download **`HubMods-Setup-<version>.exe`** from the [releases](https://github.com/Hardik0332/HubMods/releases) and run it. Windows warns because the installer is not signed: choose **More info**, then **Run anyway**.
+1. Download **`HubMods-Setup-<version>.exe`** from the [website](https://hubmods.pages.dev/) or the [releases](https://github.com/Hardik0332/HubMods/releases) and run it. Windows warns because the installer is not signed: choose **More info**, then **Run anyway**.
 2. Choose your screen. It has to be in the same network as your PC.
 3. Choose what it should show. That's all.
 
