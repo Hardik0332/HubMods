@@ -3,7 +3,7 @@ import gsap from 'gsap';
 import { ScrollTrigger } from 'gsap/ScrollTrigger';
 import Lenis from 'lenis';
 import { chapters } from '@/experience/chapters';
-import { chapterAt, restOf } from '@/experience/journey';
+import { chapterAt, restOf, stillAt } from '@/experience/journey';
 import { live, useStore } from './store';
 
 gsap.registerPlugin(ScrollTrigger);
@@ -12,11 +12,14 @@ export const calm = () => matchMedia('(prefers-reduced-motion: reduce)').matches
 
 function follow() {
   const { index, at } = chapterAt(live.progress);
-  const { text = [1 / 3 - 0.1, 2 / 3 + 0.1], beats = [0] } = chapters[index];
+  const { text = [1 / 3 - 0.1, 2 / 3 + 0.1], beats = [0], monitor = [] } = chapters[index];
   const beat = Math.max(0, beats.findLastIndex((from) => at >= from));
   const reading = at >= text[0] && at <= text[1];
   const now = useStore.getState();
-  if (now.chapter !== index || now.beat !== beat || now.reading !== reading) useStore.setState({ chapter: index, beat, reading });
+  // Where the picture stands still, it already shows how a beat ends.
+  const seen = calm() || now.failed ? chapterAt(stillAt(live.progress).progress).at : at;
+  const front = monitor.filter(([from]) => seen >= from).length;
+  if (now.chapter !== index || now.beat !== beat || now.front !== front || now.reading !== reading) useStore.setState({ chapter: index, beat, front, reading });
   live.draw();
 }
 

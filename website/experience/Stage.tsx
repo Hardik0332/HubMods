@@ -350,6 +350,7 @@ function Film({ line, fade, most, sharpen }: Held) {
       if (chosen.monitor) story.monitor = { now: chosen.monitor, next: chosen.monitor, mix: 1 };
     }
     numbers.draw(story.load);
+    live.load?.(story.load);
     screens.hub.gloss.value = 1 - story.plain;
 
     // The tiles, the window that moves from the monitor to the hub, and the finger.
