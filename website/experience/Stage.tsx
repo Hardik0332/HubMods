@@ -24,11 +24,11 @@ import { COUNT, newBuffers, placeTiles } from './tiles';
 type World = Awaited<ReturnType<typeof load>>;
 const isPhone = () => Math.min(innerWidth, innerHeight) < 600 || ((navigator as { deviceMemory?: number }).deviceMemory ?? 8) < 4;
 /** How brightly the lamps shine by themselves. */
-const LEVELS: [RegExp, number][] = [[/^wall_strip/, 6.5], [/^desk_strip/, 4], [/^bulb/, 14], [/^sign/, 3.4], [/^tiles/, 1.7], [/./, 3.4]];
+const LEVELS: [RegExp, number][] = [[/^wall_strip/, 6.5], [/^desk_strip/, 4], [/^bulb/, 44], [/^sign/, 3.4], [/^tiles/, 1.7], [/./, 1.9]];
 /** The colours of --veil-side in globals.css, by day and in the evening, as they are seen. */
 const VEIL = ['rgb(236, 235, 232)', 'rgb(5, 4, 4)'].map((each) => new THREE.Color().setStyle(each, THREE.LinearSRGBColorSpace));
 /** The lamps low enough to be mirrored in the desk. */
-const LOWEST = /_strip|^stick/;
+const LOWEST = /_strip/;
 const FIRST = ['hub-deck-browser', 'monitor-browser'];
 const LATER = ['hub-idle', 'monitor-before', 'hub-deck-code', 'monitor-code', 'monitor-document', 'hub-deck-document', 'monitor-desktop', 'hub-display-empty', 'window', 'window-held', 'hub-display', 'hub-panel', 'hub-panel-ways', 'hub-browser'];
 

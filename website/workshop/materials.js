@@ -73,7 +73,7 @@ const SURFACES = {
   leaf_light: { color: '#f4f7cf', colour: ['leaf_colour', 1], roughness: 0.46, bumps: ['leaf_normal', 1, 1], side: THREE.DoubleSide, own: true },
   cloth_green: { color: '#4b5d47', roughness: 0.9, bumps: ['linen_normal', 0.09, 0.8] },
   stem: { color: '#5d5a34', roughness: 0.8, bumps: ['grain_normal', 0.03, 0.4] },
-  bulb_glass: { color: '#000000', roughness: 0.04, transparent: true, opacity: 0.10, depthWrite: false },
+  bulb_glass: { color: '#2a1505', roughness: 0.04, transparent: true, opacity: 0.16, depthWrite: false },
   // Lamps: frosted white by day, and what they shine with in the evening.
   light_amber: { color: '#e9e3d8', roughness: 0.55, bumps: ['grain_normal', 0.03, 0.2], emissive: '#ffb552', emissiveIntensity: 1 },
   light_white: { color: '#ece7de', roughness: 0.55, bumps: ['grain_normal', 0.03, 0.2], emissive: '#ffc988', emissiveIntensity: 1 },

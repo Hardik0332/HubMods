@@ -90,7 +90,7 @@ const POOL_GLSL = `
 /** What the wood can mirror is on this layer: only large things, and of the wall only what is low, because
  *  the camera looks from low down. Each of them costs one more drawing. */
 export const MIRRORED = 2;
-const LOW = /^(wall$|wall_strip|(desk|side)_strip|stick_glow|backdrop_(walnut|black)|hub_(chalk|glass|base|screen)$|monitor_(screen|graphite|aluminium|dark_metal)$|pc_(white|black)$|lamp_white|headphones_graphite_soft|used_glaze$|potted|device)/;
+const LOW = /^(wall$|wall_strip|(desk|side)_strip|backdrop_(walnut|black)|hub_(chalk|glass|base|screen)$|monitor_(screen|graphite|aluminium|dark_metal)$|pc_(white|black)$|lamp_white|headphones_graphite_soft|used_glaze$|potted|device)/;
 
 /** While the lens is open, the picture keeps in its alpha how far out of focus each point is. */
 function focus(shader) {
@@ -252,7 +252,7 @@ export async function load(folder, { phone = false, manager } = {}) {
     for (; top; top = top.parent) inside ||= top.name === 'pc';
     if (!PICTURES.includes(each.name) && !each.geometry.attributes._light) { // shines by itself
       each.material = each.material.clone();
-      if (each.material.transparent) { clear(each.material, THREE.SrcAlphaFactor); each.renderOrder = 4; return; }
+      if (each.material.transparent) { clear(each.material, THREE.OneFactor); each.renderOrder = 4; return; } // the glass of the bulbs
       each.material.onBeforeCompile = focus;
       if (inside) shining.inside.add(each.material);
       if (each.name === 'lamp_light') shining.lamp.add(each.material);

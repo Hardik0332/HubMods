@@ -1,6 +1,5 @@
 // The wall behind the desk: two panels of wooden slats with strips of light between them, two shelves
-// that are not alike, hanging bulbs, a trailing plant, light tiles, a sign, two sticks of light on the
-// desk, and what people keep there.
+// that are not alike, two hanging bulbs, a trailing plant, light tiles, a sign, and what people keep there.
 //
 // Everything called *_glow, and the strips, is a lamp: bake.mjs follows its light, and the website
 // switches it on in the evening.
@@ -60,24 +59,25 @@ function shelf(m, side, x, long, top) {
   const plate = slab({ w, h: d, d: h, r: mm(4), e: mm(2), corner: 4, edge: 2, grid: 0.045 }).rotateX(-Math.PI / 2);
   const uv = plate.attributes.uv;
   for (let i = 0; i < uv.count; i++) uv.setXY(i, uv.getX(i) * w + (side > 0 ? 0.4 : 0), uv.getY(i) * d + 0.13);
+  const reach = side < 0 ? 0.26 : 0.18; // the irons sit on a slat, not before a strip of light
   const irons = [-1, 1].map((k) => group(`shelf_iron_${name}_${k}`,
-    mesh('iron_arm', slab({ w: mm(16), h: d - mm(30), d: mm(5), r: mm(2), e: mm(1), corner: 2, edge: 2, grid: 0.04 }), m.black, [x + k * w * 0.36, y - h / 2 - mm(2.5), WALL + mm(22) + (d - mm(30)) / 2], [-Math.PI / 2, 0, 0]),
-    mesh('iron_back', slab({ w: mm(16), h: mm(90), d: mm(5), r: mm(2), e: mm(1), corner: 2, edge: 2, grid: 0.04 }), m.black, [x + k * w * 0.36, y - h / 2 - mm(45), WALL + PANEL.deep + mm(8)])));
+    mesh('iron_arm', slab({ w: mm(16), h: d - mm(30), d: mm(5), r: mm(2), e: mm(1), corner: 2, edge: 2, grid: 0.04 }), m.black, [x + k * reach, y - h / 2 - mm(2.5), WALL + mm(22) + (d - mm(30)) / 2], [-Math.PI / 2, 0, 0]),
+    mesh('iron_back', slab({ w: mm(16), h: mm(90), d: mm(5), r: mm(2), e: mm(1), corner: 2, edge: 2, grid: 0.04 }), m.black, [x + k * reach, y - h / 2 - mm(45), WALL + PANEL.deep + mm(8)])));
   return group(`shelf_${name}`, mesh(`shelf_plate_${name}`, plate, m.walnut, [x, y, WALL + d / 2 + mm(1)]), irons);
 }
 
-/** A bulb with a visible wire, on its cord. `at` is its lower end. */
-function bulb(m, [x, y, z], n, long) {
-  const [r, neck] = [mm(17), y + long];
-  const wire = [];
-  const loops = 7;
-  for (let i = 0; i <= loops * 2; i++) wire.push([x + (i % 2 ? 1 : -1) * mm(5.5) * Math.cos(i * 1.1), y + mm(18) + ((long - mm(36)) * i) / (loops * 2), z + (i % 2 ? 1 : -1) * mm(5.5) * Math.sin(i * 1.1)]);
+/** A large clear bulb with four straight threads of light, on its cord. `at` is its lower end. */
+function bulb(m, [x, y, z], n) {
+  const [r, long] = [mm(47), mm(132)];
+  const neck = y + long;
+  const threads = Array.from({ length: 4 }, (_, i) => { const a = (i / 4) * 2 * Math.PI + 0.4; return tube([[x + Math.cos(a) * mm(7), y + mm(98), z + Math.sin(a) * mm(7)], [x + Math.cos(a) * mm(13), y + mm(66), z + Math.sin(a) * mm(13)], [x + Math.cos(a) * mm(19), y + mm(33), z + Math.sin(a) * mm(19)]], mm(1.5), { along: 8, round: 6 }); });
   return group(`bulb_${n}`,
-    mesh('bulb_glass', turned([[0, 0], [r * 0.5, mm(2)], [r * 0.87, mm(8)], [r, mm(17)], [r, long - mm(28)], [r * 0.8, long - mm(10)], [mm(10), long]], 20), m.bulb_glass, [x, y, z]),
-    mesh(`bulb_glow_${n}`, tube(wire, mm(0.8), { along: 90, round: 5 }), m.light_bulb),
-    mesh('bulb_socket', turned([[0, 0], [mm(15), 0], [mm(16), mm(3)], [mm(16), mm(26)], [mm(13), mm(36)], [mm(5), mm(44)], [0, mm(44)]], 24), m.black, [x, neck - mm(4), z]),
-    mesh('bulb_ring', turned([[mm(16.2), 0], [mm(17), mm(1.5)], [mm(16.2), mm(3)]], 24), m.copper, [x, neck + mm(5), z]),
-    mesh('bulb_cord', new THREE.CylinderGeometry(mm(2.2), mm(2.2), 2.6 - neck, 6, 12), m.rubber, [x, neck + (2.6 - neck) / 2, z]));
+    mesh('bulb_glass', new THREE.LatheGeometry(new THREE.SplineCurve([[0, 0], [r * 0.45, mm(4)], [r * 0.82, mm(18)], [r, mm(44)], [r * 0.9, mm(68)], [r * 0.6, mm(96)], [mm(15), mm(118)], [mm(14), long]].map((each) => new THREE.Vector2(...each))).getPoints(28), 56), m.bulb_glass, [x, y, z]),
+    mesh(`bulb_glow_${n}`, mergeGeometries(threads), m.light_bulb),
+    mesh('bulb_stem', turned([[0, mm(62)], [mm(3), mm(62)], [mm(3), mm(104)], [mm(9), long]], 12), m.aluminium, [x, y, z]),
+    mesh('bulb_socket', turned([[0, 0], [mm(17), 0], [mm(18), mm(3)], [mm(18), mm(38)], [mm(14), mm(48)], [mm(5), mm(56)], [0, mm(56)]], 28), m.black, [x, neck - mm(8), z]),
+    mesh('bulb_ring', turned([[mm(18.2), 0], [mm(19), mm(1.5)], [mm(18.2), mm(3)]], 28), m.copper, [x, neck + mm(5), z]),
+    mesh('bulb_cord', new THREE.CylinderGeometry(mm(2.6), mm(2.6), 2.6 - neck, 6, 12), m.rubber, [x, neck + (2.6 - neck) / 2, z]));
 }
 
 /** One leaf: a heart that is folded along its middle, with a soft wave in its edge. Its stem is at 0,
@@ -144,8 +144,9 @@ function tiles(m) {
   const corner = new THREE.Shape([[-side / 2, -high / 3], [side / 2, -high / 3], [0, (2 * high) / 3]].map(([x, y]) => new THREE.Vector2(x * 0.88, y * 0.88)));
   const one = new THREE.ExtrudeGeometry(corner, { depth: mm(5), bevelEnabled: true, bevelThickness: mm(1.5), bevelSize: mm(1.5), bevelSegments: 2 });
   const place = (cells, x, y) => cells.map(([i, j]) => { const up = (i + j) % 2 === 0; return one.clone().rotateZ(up ? 0 : Math.PI).translate(x + (i * side) / 2, y + j * high + (up ? 0 : high / 3), WALL + mm(1.6)); });
-  const left = place([[1, 0], [2, 0], [3, 0], [1, 1], [2, 1], [3, 1], [5, 1], [4, 2], [5, 2], [6, 2], [3, 2], [6, 1], [5, 3], [0, 2], [2, 3]], -1.95, 0.17);
-  return group('tiles', mesh('tiles_glow_left', mergeGeometries(left), m.light_white));
+  // Two whole hexagons, the second one step up.
+  const cells = [[1, 0], [2, 0], [3, 0], [1, 1], [2, 1], [3, 1], [4, 1], [5, 1], [6, 1], [4, 2], [5, 2], [6, 2]];
+  return group('tiles', mesh('tiles_glow_left', mergeGeometries(place(cells, -1.98, 0.16)), m.light_white));
 }
 
 /** The sign: a small display on its foot, with keys. */
@@ -179,15 +180,13 @@ const books = (m, all, left, y, z) => {
     return made;
   });
 };
-/** What stands on the left shelf: a lamp like a spring, and a few books, one of them leaning. */
+/** What stands on the left shelf: a round lamp on a wooden foot, and a few books, one of them leaning. */
 function things(m) {
-  const y = PANEL.high + mm(33);
-  const [x, z] = [-MIDDLE - mm(10), WALL + mm(88)];
-  const spring = Array.from({ length: 41 }, (_, i) => { const a = (i / 40) * 2 * Math.PI * 2.6; const r = mm(30) - mm(5) * (i / 40); return [x + Math.cos(a) * r, y + mm(18) + (mm(170) * i) / 40, z + Math.sin(a) * r]; });
-  const row = books(m, [['keycap', 24, 176, 122], ['black', 31, 188, 128], ['cloth_green', 19, 170, 118], ['card', 27, 182, 124], ['graphite_soft', 22, 164, 120, 0.2]], -MIDDLE - mm(262), y, z + mm(4));
+  const [x, y, z] = [-MIDDLE - mm(2), PANEL.high + mm(33), WALL + mm(92)];
   return group('things',
-    mesh('spring_foot', turned([[0, 0], [mm(38), 0], [mm(39), mm(2)], [mm(39), mm(12)], [mm(37), mm(14)], [0, mm(14)]], 36), m.black, [x, y, z]),
-    mesh('spring_glow', tube(spring, mm(4.2), { along: 110, round: 7 }), m.light_white), row);
+    mesh('globe_foot', turned([[0, 0], [mm(40), 0], [mm(42), mm(3)], [mm(42), mm(16)], [mm(36), mm(22)], [0, mm(22)]], 40), m.walnut_side, [x, y, z]),
+    mesh('globe_glow', new THREE.SphereGeometry(mm(62), 40, 26), m.light_white, [x, y + mm(80), z]),
+    books(m, [['keycap', 24, 176, 122], ['black', 31, 188, 128], ['cloth_green', 19, 170, 118], ['card', 27, 182, 124], ['graphite_soft', 22, 164, 120, 0.2]], -MIDDLE - mm(262), y, z));
 }
 
 /** What stands on the right shelf: a framed photograph that leans on the wall, two books that lie, and a small camera. */
@@ -222,23 +221,10 @@ function notes(m) {
   }));
 }
 
-/** Sticks of light with a wooden handle. They lie on the desk, behind the hub. */
-function sticks(m) {
-  return group('sticks', [[-0.255, -0.2, 0.42], [0.225, -0.245, -0.5]].map(([x, z, turn], i) => {
-    const handle = turned([[0, 0], [mm(9), 0], [mm(11), mm(2)], [mm(11), mm(108)], [mm(9.5), mm(112)], [0, mm(112)]], 20);
-    const uv = handle.attributes.uv;
-    for (let k = 0; k < uv.count; k++) uv.setXY(k, uv.getY(k) * 0.112 + i * 0.3, uv.getX(k) * 0.07);
-    const made = group(`stick_${i + 1}`, mesh('stick_handle', handle, m.walnut), mesh(`stick_glow_${i + 1}`, turned([[mm(9.6), 0], [mm(10.4), mm(2)], [mm(10.4), mm(96)], [mm(8), mm(104)], [0, mm(107)]], 20), m.light_white, [0, mm(112), 0]));
-    made.position.set(x, mm(11.2), z);
-    made.rotation.set(0, turn, Math.PI / 2 * (i ? -1 : 1));
-    return made;
-  }));
-}
-
 export const backdrop = (m) => group('backdrop', [-1, 1].map((side) => panel(m, side)),
   shelf(m, -1, -MIDDLE, wideOf(-1) + mm(50), PANEL.high + mm(33)), shelf(m, 1, PANEL.from + 0.23, 0.52, SHELF),
-  bulb(m, [-0.565, 0.585, WALL + mm(130)], 1, mm(120)), bulb(m, [-1.28, 0.7, WALL + mm(150)], 2, mm(120)),
-  plants(m), tiles(m), sign(m), things(m), keepsakes(m), notes(m), sticks(m),
+  bulb(m, [-0.55, 0.6, WALL + mm(228)], 1), bulb(m, [-1.33, 0.52, WALL + mm(170)], 2),
+  plants(m), tiles(m), sign(m), things(m), keepsakes(m), notes(m),
   // Lies behind the desk and shines up the wall.
   mesh('desk_strip', slab({ w: 1.02, h: mm(9), d: mm(9), r: mm(3), e: mm(1), corner: 2, edge: 1, grid: 0.05 }), m.light_amber, [0, mm(-3), WALL + mm(48)]),
   // The same behind the sideboard.

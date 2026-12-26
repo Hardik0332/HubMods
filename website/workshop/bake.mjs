@@ -162,9 +162,8 @@ const lamps = {
     ...parts.filter(({ name }) => name.startsWith('wall_strip_')).map(({ name }) => bar(name, [0, 1, 0], [0, 0, 1], 0.055)),
     bar('desk_strip', [1, 0, 0], [0, 0.78, -0.62], 0.03),
     bar('side_strip', [1, 0, 0], [0, 0.92, -0.39], 0.075),
-    ...parts.filter(({ name }) => name.startsWith('bulb_glow_')).map(({ name }) => ball(name, 3, 0.017)),
-    ...parts.filter(({ name }) => name.startsWith('stick_glow_')).map(({ name }) => ball(name, 3, 0.0042)),
-    ball('spring_glow', 3, 0.009), ball('sign_glow', 4, 0.007),
+    ...parts.filter(({ name }) => name.startsWith('bulb_glow_')).map(({ name }) => ball(name, 3, 0.024)),
+    ball('globe_glow', 1, 0.016), ball('sign_glow', 4, 0.007),
     ...['left'].map((side) => { const { middle, size } = find(`tiles_glow_${side}`); return square([middle[0], middle[1], middle[2] + 0.012], new THREE.Vector3(0, 0, 1), size[0] * 0.7, size[1] * 0.7, 3, 3, 0.07); }),
   ],
   case: [
