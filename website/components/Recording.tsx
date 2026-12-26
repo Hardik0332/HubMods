@@ -1,6 +1,6 @@
 'use client';
-// The recording of the real deck. It plays by itself while it can be seen, and only for people who like
-// things to move; everybody can stop it with its own buttons. It is not loaded before it is near.
+// The recording of the real deck: a moving picture without any buttons, over and over again. It plays while
+// it can be seen, stands still for people who like less motion, and is not loaded before it is near.
 import { useEffect, useRef } from 'react';
 import { calm } from '@/lib/scroll';
 
@@ -9,13 +9,10 @@ export function Recording({ name, says }: { name: string; says: string }) {
   useEffect(() => {
     const it = video.current!;
     if (calm()) return;
-    let stopped = false; // by the visitor
-    const seen = new IntersectionObserver(([{ isIntersecting }]) => {
-      if (isIntersecting && !stopped) it.play().catch(() => {});
-      else if (!isIntersecting) { stopped = it.paused && it.currentTime > 0; it.pause(); }
-    }, { threshold: 0.4 });
+    const seen = new IntersectionObserver(([{ isIntersecting }]) => { if (isIntersecting) it.play().catch(() => {}); else it.pause(); }, { threshold: 0.2 });
     seen.observe(it);
     return () => seen.disconnect();
   }, []);
-  return <video ref={video} src={`/app/${name}.mp4`} poster={`/app/${name}.webp`} aria-label={says} width={1280} height={750} muted loop playsInline controls preload="none" className="h-auto w-full rounded-2xl bg-coal ring-1 ring-ink/15" />;
+  // Some browsers lay buttons of their own over a video when the mouse is on it: it does not see the mouse.
+  return <video ref={video} src={`/app/${name}.mp4`} poster={`/app/${name}.webp`} aria-label={says} width={1280} height={750} muted loop playsInline disablePictureInPicture disableRemotePlayback preload="none" className="pointer-events-none h-auto w-full rounded-2xl bg-coal ring-1 ring-ink/15" />;
 }
