@@ -519,6 +519,8 @@ Online since 2026-12-26: https://hubmods.pages.dev. One full visit loads 7.6 MB 
 
 The installer (4.4 MB) lay beside the page at first. Chrome blocked it there as "suspicious", because it is new and not signed, but let the same file through from GitHub. So the repository is public since 2026-12-26, and the buttons lead to the release there. This is no promise: Chrome can still warn somebody. On a PC the header, the start and the end have download buttons; a phone gets "Try it yourself" and "Send to my PC". Beside the last button a link explains why Windows warns. `website/publish.mjs` checks that app, page and installer are the same version and that GitHub has the same file, and looks for private paths. The steps are in `website/README.md`.
 
+A push to `main` that changes the website puts it online by itself, with `.github/workflows/website.yml`.
+
 `tests/use.mjs` downloads the installer through all three buttons and compares it with the original.
 
 ## 23. Contact, free, and the terms

@@ -46,6 +46,17 @@ node tests/serve.mjs               # serves out/ on this PC, for an Android emul
 
 The website is made for Cloudflare Pages, free plan, project `hubmods`, address `https://hubmods.pages.dev`.
 
+**By itself:** a push to `main` that changes `website/` or `docs/TERMS.md` puts the website online. `.github/workflows/website.yml` builds it on GitHub's computers, checks it with `publish.mjs`, and uploads it. If a check fails, the website stays as it was. It does not run the tests in `tests/`, which need a graphics card: run them before the push. To start it by hand: Actions > Website > Run workflow.
+
+It needs two secrets in the repository (Settings > Secrets and variables > Actions). Without them it only builds and checks.
+
+| Secret | What it is |
+|---|---|
+| `CLOUDFLARE_API_TOKEN` | A token from Cloudflare that may only do Account > Cloudflare Pages > Edit, in this one account |
+| `CLOUDFLARE_ACCOUNT_ID` | The long number in the address of the Cloudflare dashboard |
+
+**From this PC:**
+
 ```powershell
 node publish.mjs            # makes out/, checks it and the installer on GitHub, uploads nothing
 npx wrangler login          # once: opens the browser, to sign in at Cloudflare
