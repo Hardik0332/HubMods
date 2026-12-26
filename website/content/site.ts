@@ -1,9 +1,10 @@
 // All texts, links and facts of the website. Nothing is written anywhere else.
 //
+// address        where the page is, for search engines and for the preview when somebody shares it
+// download.url   the installer, beside the page: publish.mjs puts it there. With null, the buttons say "Coming soon"
+//
 // TODO, waiting for facts:
-//   download.url   the installer has no public address yet, so the button says "Coming soon"
 //   contact        an address for questions, and the terms of use (docs/TERMS.md has gaps)
-//   address        the web address, for the preview when somebody shares the page
 
 export const site = {
   name: 'HubMods',
@@ -12,10 +13,10 @@ export const site = {
     'A Windows app that turns a smart display into a touch Stream Deck, a second monitor, or a panel with clock and music.',
   /** What the picture for links shows. */
   share: 'A desk in the evening: a monitor, a PC, and a small display with coloured keys, before a wall with strips of warm light.',
-  address: null as string | null,
+  address: 'https://hubmods.pages.dev' as string | null,
   contact: null as string | null,
   download: {
-    url: null as string | null,
+    url: '/HubMods-Setup-0.12.2.exe' as string | null,
     version: '0.12.2',
     size: '4.4 MB',
     systems: 'Windows 11, or Windows 10 version 2004 or later, 64-bit',

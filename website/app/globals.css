@@ -11,6 +11,10 @@
 /* A phone held sideways: also smaller texts. */
 @custom-variant low (@media (min-aspect-ratio: 4/5) and (max-height: 520px));
 
+/* A phone: small, and used with a finger. A narrow window on a PC is none. */
+@custom-variant phone (@media (pointer: coarse) and ((max-width: 767px) or (max-height: 520px)));
+@custom-variant pc (@media not ((pointer: coarse) and ((max-width: 767px) or (max-height: 520px))));
+
 /* The design system of DESIGN.md. The sizes above 24px, and the spaces above 11px, were measured on
    the page it was taken from, because the file ends there. */
 @theme {
@@ -25,9 +29,7 @@
   --color-room: #dedbd5; /* until the picture is there */
   --color-white: #ffffff;
   --color-coal: #1d1d1f; /* on white, in both modes */
-  --color-action: #0071e3; /* only as the fill of buttons */
-  --color-action-over: #0077ed;
-  --color-action-down: #006edb;
+  --color-action: #0071e3; /* only the ring around what the keyboard has reached */
 
   --text-fine: 12px; --text-fine--line-height: 16px;
   --text-small: 14px; --text-small--line-height: 20px;

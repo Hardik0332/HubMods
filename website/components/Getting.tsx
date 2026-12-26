@@ -29,7 +29,7 @@ export function Getting() {
       </div>
       <p className="min-h-5 text-small text-ink">{device && devices[device]}</p>
       <p className="text-fine text-ink low:hidden">Version {version}, {size}. {systems}.</p>
-      <p className="flex gap-5 text-fine text-ink"><a href="#notes" className="link">What is new</a><a href="#details" className="link">What you need</a></p>
+      <p className="flex gap-5 text-fine text-ink"><a href="#notes" className="link">What is new</a><a href="#details" className="link">What you need</a>{url && <a href="#questions" className="link phone:hidden">Why Windows warns you</a>}</p>
     </div>
   );
 }

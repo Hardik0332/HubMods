@@ -56,7 +56,7 @@ export function Nav() {
         <ul className="ml-auto hidden gap-6 md:flex">{items}</ul>
         <button ref={menu} type="button" aria-expanded={open} aria-controls="menu" onClick={() => setOpen(!open)} className="ml-auto h-11 px-2 text-small md:hidden">{open ? 'Close' : 'Menu'}</button>
         <ThemeButton />
-        {site.download.url && <DownloadButton size="small" />}
+        {site.download.url && <DownloadButton size="small" className="max-md:hidden" />}
       </nav>
       <ul id="menu" hidden={!open} className="relative bg-paper px-(--side) pb-4 md:hidden">{items}</ul>
     </header>
