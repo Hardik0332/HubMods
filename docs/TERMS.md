@@ -38,7 +38,7 @@ Pictures and touches travel between your PC and your screens inside your home ne
 
 Some things come from the internet. To open HubMods, a Google display loads the DashCast page, and a script from Google. The panel may load parts such as the weather. Whoever provides these can see your internet address, like any website you visit.
 
-The website https://hubmods.pages.dev has no tracking and no advertising. It only remembers in your browser whether you chose the light or the dark look. It is hosted by Cloudflare, which sees your internet address when you open it. If you write an email, your address and your message are used to answer you.
+The website https://hubmods.pages.dev has no tracking and no advertising. It only remembers in your browser whether you chose the light or the dark look. It is hosted by Cloudflare, and the download comes from GitHub. Each of them sees your internet address when you use it. If you write an email, your address and your message are used to answer you.
 
 ## 6. No guarantee
 
