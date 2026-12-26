@@ -1,12 +1,16 @@
 // The real app for the page below the film: node tests/window.mjs
 //   public/app/window-*.webp   its window, from its own files in ../ui, with sample settings. Nothing of an
 //                              installed HubMods is asked or changed: its address on this PC is never called
+//   workshop/out/app.png       the same window for the monitor in the 3D scene, with the keys that the hub shows there
+//   workshop/out/site.png      a part of this website, for the browser on that monitor
 //   public/app/deck.mp4        its page on the display, made smaller from the recording in reference/
+// With `monitor` behind it, only the two for the monitor.
 import fs from 'node:fs';
 import http from 'node:http';
 import path from 'node:path';
 import sharp from 'sharp';
 import { chromium } from 'playwright-core';
+import { open, serve } from './site.mjs';
 
 const UI = path.resolve('../ui');
 const TYPES = { '.html': 'text/html', '.css': 'text/css', '.js': 'text/javascript', '.ico': 'image/x-icon' };
@@ -21,7 +25,7 @@ const state = (mode) => ({
 fs.mkdirSync('public/app', { recursive: true });
 const browser = await chromium.launch({ channel: 'chrome', headless: true });
 
-async function windowOf(mode) {
+async function windowOf(mode, shown = SHOWN[mode], to = `public/app/window-${mode}.webp`) {
   const tab = await (await browser.newContext({ viewport: { width: 1080, height: 700 }, deviceScaleFactor: 2, colorScheme: 'dark' })).newPage();
   tab.on('pageerror', (error) => console.log(mode, error.message));
   await tab.route('**/*', (route) => {
@@ -38,14 +42,15 @@ async function windowOf(mode) {
   await tab.goto('http://hubmods.window/index.html');
   await tab.waitForTimeout(1200);
   tab.removeAllListeners('pageerror'); // from here on it is only a picture, and the app misses its preview
-  await tab.evaluate((from) => { const picture = Object.assign(new Image(), { src: from }); picture.style = 'position:absolute;inset:0;width:100%;height:100%'; document.getElementById('preview').replaceWith(picture); return picture.decode(); }, await data(SHOWN[mode], 1400));
+  await tab.evaluate((from) => { const picture = Object.assign(new Image(), { src: from }); picture.style = 'position:absolute;inset:0;width:100%;height:100%'; document.getElementById('preview').replaceWith(picture); return picture.decode(); }, await data(shown, 1400));
   const inside = await tab.screenshot();
   // The frame that Windows puts around it, with the app's own icon.
   await tab.setContent(`<body style="margin:0;width:1080px;height:32px;background:#1f2228;color:#eceae5;font:12px 'Segoe UI';display:flex;align-items:center;gap:9px;padding:0 10px;box-sizing:border-box"><img src="data:image/x-icon;base64,${fs.readFileSync(path.join(UI, 'icon.ico')).toString('base64')}" width="16" height="16">HubMods<svg style="margin-left:auto" width="114" height="12" viewBox="0 0 114 12" fill="none" stroke="#c3c5ca"><path d="M0 6h10M50.500 1.500h9v9h-9zM100 1l10 10m0-10-10 10"/></svg></body>`);
   await tab.waitForTimeout(200);
   const bar = await tab.screenshot({ clip: { x: 0, y: 0, width: 1080, height: 32 } });
-  const { size } = await sharp({ create: { width: 2160, height: 1464, channels: 3, background: '#16181c' } }).composite([{ input: bar, left: 0, top: 0 }, { input: inside, left: 0, top: 64 }]).webp({ quality: 86 }).toFile(`public/app/window-${mode}.webp`);
-  console.log(`window-${mode}`, Math.round(size / 1024), 'KB');
+  const made = sharp({ create: { width: 2160, height: 1464, channels: 3, background: '#16181c' } }).composite([{ input: bar, left: 0, top: 0 }, { input: inside, left: 0, top: 64 }]);
+  const { size } = await (to.endsWith('.png') ? made.png() : made.webp({ quality: 86 })).toFile(to);
+  console.log(to, Math.round(size / 1024), 'KB');
 }
 
 /** Plays the recording once and writes it down again, smaller. */
@@ -85,5 +90,16 @@ async function clip() {
   console.log('deck.mp4', Math.round(fs.statSync('public/app/deck.mp4').size / 1024), 'KB, its first picture', Math.round(size / 1024), 'KB');
   server.close();
 }
-await Promise.all([...['deck', 'display', 'panel'].map(windowOf), clip()]);
+/** A part of this website, for the browser on the monitor. Needs a finished build. */
+async function website() {
+  const site = await serve();
+  const { browser: other, tab } = await open(site.address, { width: 1720, height: 634, scale: 2, dark: true, reducedMotion: 'reduce' });
+  await tab.addStyleTag({ content: 'header, #film { display: none !important; }' });
+  await tab.evaluate(async () => { document.getElementById('screens').scrollIntoView(); scrollBy(0, 24); await new Promise((done) => setTimeout(done, 900)); });
+  await tab.screenshot({ path: 'workshop/out/site.png' });
+  await other.close();
+  site.close();
+}
+const forMonitor = Promise.all([windowOf('deck', 'public/textures/hub-deck-browser.webp', 'workshop/out/app.png'), website()]);
+await (process.argv.includes('monitor') ? forMonitor : Promise.all([forMonitor, ...['deck', 'display', 'panel'].map((mode) => windowOf(mode)), clip()]));
 await browser.close();

@@ -7,8 +7,9 @@ What the website uses from others. Everything else, including the shapes of the 
 | [Potted Plant 04](https://polyhaven.com/a/potted_plant_04), Poly Haven | The plant | James Ray Cock | CC0 |
 | [Black Walnut Veneer 02](https://polyhaven.com/a/black_walnut_veneer_02), Poly Haven, recoloured | The desk, slats, shelves and sideboard | Jenelle van Heerden | CC0 |
 | [Brown Photostudio 02](https://polyhaven.com/a/brown_photostudio_02), Poly Haven, made smaller | The room that glass and metal mirror | Sergej Majboroda | CC0 |
-| [Simon's Town Rocks](https://polyhaven.com/a/simons_town_rocks), [Secluded Beach](https://polyhaven.com/a/secluded_beach), [Cape Hill](https://polyhaven.com/a/cape_hill), Poly Haven, parts of them | Photographs on the monitor | Greg Zaal, Rico Cilliers | CC0 |
-| [Lakeside Sunrise](https://polyhaven.com/a/lakeside_sunrise), Poly Haven, parts of it | Photographs on the monitor | Greg Zaal, Jarod Guest | CC0 |
+| [Simon's Town Rocks](https://polyhaven.com/a/simons_town_rocks), Poly Haven, a part of it | A photograph on the monitor | Greg Zaal, Rico Cilliers | CC0 |
+| [Cape Hill](https://polyhaven.com/a/cape_hill), Poly Haven, a part of it in black and white | The framed photograph on the shelf | Greg Zaal, Rico Cilliers | CC0 |
+| [Lakeside Sunrise](https://polyhaven.com/a/lakeside_sunrise), Poly Haven, a part of it in black and white | The cover in the panel | Greg Zaal, Jarod Guest | CC0 |
 | [Mossy Forest](https://polyhaven.com/a/mossy_forest), Poly Haven, a part of it | The wallpaper of the monitor and the hub | Greg Zaal | CC0 |
 | [Rough Linen](https://polyhaven.com/a/rough_linen), Poly Haven, recoloured | The desk mat | colormass, Rico Cilliers | CC0 |
 | [Leather White](https://polyhaven.com/a/leather_white), Poly Haven, its surface only | The headphones | Rob Tuytel | CC0 |

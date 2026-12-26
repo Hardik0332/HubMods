@@ -17,7 +17,7 @@ const work = async () => {
     await page.waitForFunction(() => window.ready);
     const size = await page.evaluate((each) => window.draw(each), name);
     const png = await page.locator('#screen').screenshot({ path: `out/screens/${name}.png` });
-    const { size: bytes } = await sharp(png).webp({ quality: /browser|desktop/.test(name) ? 80 : 88, smartSubsample: true }).toFile(`../public/textures/${name}.webp`);
+    const { size: bytes } = await sharp(png).webp({ quality: /app/.test(name) ? 72 : /desktop/.test(name) ? 80 : 88, smartSubsample: true }).toFile(`../public/textures/${name}.webp`);
     console.log(name, size.join('x'), Math.round(bytes / 1024), 'KB');
     await page.close();
   }
