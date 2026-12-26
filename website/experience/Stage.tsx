@@ -214,7 +214,8 @@ function inPicture(camera: THREE.PerspectiveCamera, middle: THREE.Vector3, size:
 
 /** How sharp it is drawn, best first: points for each point of the page, for the hub and for what is behind it.
  *  A slower device takes a later step. On a phone the hub stays sharp in every step: its screen has two or three
- *  points for each one of the page, and with fewer everything looks blurred there. */
+ *  points for each one of the page, and with fewer everything looks blurred there. And it saves points behind the
+ *  hub only while the picture moves: as soon as it stands still, it is as sharp as in the first step. */
 type Step = readonly [hub: number, behind: number];
 function stepsFor(): Step[] {
   const own = devicePixelRatio;
@@ -223,7 +224,7 @@ function stepsFor(): Step[] {
     for (let hub = Math.min(own, 2); ; hub = Math.max(1, hub - 0.25)) { steps.push([hub, Math.max(1, hub * 0.75)]); if (hub <= 1) return steps; }
   }
   const full = own <= 2.85 ? own : 2.6; // exactly the points of the screen, if it can be
-  return ([[full, 1.75], [full, 1.25], [2, 1.25], [2, 1], [1.75, 0.8]] as Step[]).map(([hub, behind]) => [Math.min(hub, own), Math.min(behind, own)] as const);
+  return ([[full, 1.75], [full, 1.25], [2, 1.25], [2, 1], [1.75, 0.9]] as Step[]).map(([hub, behind]) => [Math.min(hub, own), Math.min(behind, own)] as const);
 }
 type Held = { line: React.RefObject<HTMLDivElement | null>; fade: React.RefObject<HTMLCanvasElement | null>; steps: Step[]; step: number; sharpen: (to: number) => void };
 function Film({ line, fade, steps, step, sharpen }: Held) {
@@ -236,10 +237,10 @@ function Film({ line, fade, steps, step, sharpen }: Held) {
   useEffect(() => () => { blur.dispose(); pool.dispose(); }, [blur, pool]);
   const { gl, scene, size, invalidate } = useThree();
   const sharpness = useThree((state) => state.viewport.dpr);
-  useEffect(() => { blur.fit(gl, steps[step][1]); pool.fit(gl); }, [blur, pool, gl, size, sharpness, steps, step]);
+  useEffect(() => { blur.fit(gl, steps[isPhone() ? 0 : step][1]); pool.fit(gl); }, [blur, pool, gl, size, sharpness, steps, step]);
   const camera = useThree((state) => state.camera) as THREE.PerspectiveCamera;
   const [way, middle, still, tall] = useMemo(() => { const shape = shapeOf(size.width, size.height); return [wayFor(size.width / size.height, shape), middleOf(shape), calm(), shape === 'tall'] as const; }, [size]);
-  const kept = useRef({ pose: newPose(), lamps: newLamps(), old: newLamps(), before: newLamps(), slow: 0, waits: [] as number[], low: 0, sure: false, last: 0, point: new THREE.Vector3(), points: new THREE.Vector2(), key: '', at: 0, seen: true, turns: 0, turned: false });
+  const kept = useRef({ pose: newPose(), lamps: newLamps(), old: newLamps(), before: newLamps(), slow: 0, waits: [] as number[], low: 0, sure: false, last: 0, point: new THREE.Vector3(), points: new THREE.Vector2(), key: '', at: 0, seen: true, turns: 0, turned: false, was: -1, moved: 0, rest: 0 });
 
   useEffect(() => {
     live.draw = invalidate;
@@ -447,10 +448,22 @@ function Film({ line, fade, steps, step, sharpen }: Held) {
       gl.setScissorTest(false);
     } else {
       const open = openAt(story.view) * (tall ? 0.5 : 1); // on a small upright screen, a strong blur looks like a fault
+      // A slow phone draws what is behind the hub with fewer points while it moves, and with all of them again as
+      // soon as it stands still.
+      let part = isPhone() ? steps[step][1] / steps[0][1] : 1;
+      if (part < 1) {
+        const here = performance.now();
+        if (progress !== now.was) {
+          [now.was, now.moved] = [progress, here];
+          clearTimeout(now.rest);
+          now.rest = window.setTimeout(() => { now.turned = true; invalidate(); }, 160);
+        }
+        if (here - now.moved > 150) part = 1;
+      }
       const veiled = tall || document.documentElement.dataset.bare ? [0, 0] : veilAt(progress); // `bare`: for the pictures of tests/stills.mjs
       blur.veil.sides.set(veiled[0], veiled[1]);
       blur.veil.colour.lerpColors(VEIL[0], VEIL[1], dark);
-      if (open > 0) blur.draw(gl, scene, camera, focus, open, step > 0, Math.floor(progress * 40000) % 211);
+      if (open > 0) blur.draw(gl, scene, camera, focus, open, step > 0 && !isPhone(), Math.floor(progress * 40000) % 211, part);
       else gl.render(scene, camera);
     }
     if (line.current && !useStore.getState().warm) {

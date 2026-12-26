@@ -121,10 +121,10 @@ export function makeBlur(phone: boolean) {
     veil: { colour: lay.uniforms.uVeil.value as THREE.Color, sides: lay.uniforms.uSides.value as THREE.Vector2 },
     /** Draws the scene. focus: how far away the hub is. open: how wide the lens is, both in metres.
      *  coarse: this computer is slow, so from close by, where everything behind the hub is soft anyway,
-     *  it gets fewer points. grain: a number that belongs to the place in the film, so that the same place always looks the same. */
-    draw(gl: THREE.WebGLRenderer, scene: THREE.Scene, camera: THREE.PerspectiveCamera, focus: number, open: number, coarse = false, grain = 0) {
+     *  it gets fewer points. part: how much of its width and height it is drawn on, without making it anew. grain: a number that belongs to the place in the film, so that the same place always looks the same. */
+    draw(gl: THREE.WebGLRenderer, scene: THREE.Scene, camera: THREE.PerspectiveCamera, focus: number, open: number, coarse = false, grain = 0, part = 1) {
       fit(gl);
-      uPart.value = coarse ? 0.68 + 0.32 * THREE.MathUtils.smoothstep(focus, 0.6, 1.1) : 1;
+      uPart.value = coarse ? 0.68 + 0.32 * THREE.MathUtils.smoothstep(focus, 0.6, 1.1) : part;
       behind.viewport.set(0, 0, Math.ceil(behind.width * uPart.value), Math.ceil(behind.height * uPart.value));
       // The formula of a thin lens, as a radius in points of the smaller picture.
       light.lens.value.set((open / (2 * Math.tan(THREE.MathUtils.degToRad(camera.fov / 2))) / 2) * small.height / MOST, 1 / focus);
