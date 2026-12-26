@@ -14,6 +14,7 @@ export async function serve(port = 0) {
   const server = http.createServer((ask, answer) => {
     let file = path.join(ROOT, decodeURIComponent(new URL(ask.url, 'http://x').pathname));
     if (file.endsWith(path.sep) || file === ROOT) file = path.join(file, 'index.html');
+    if (fs.existsSync(`${file}.html`)) file += '.html'; // /terms, as Cloudflare Pages does
     if (!file.startsWith(ROOT) || !fs.existsSync(file)) { answer.writeHead(404, { 'content-type': 'text/html' }); return fs.createReadStream(path.join(ROOT, '404.html')).pipe(answer); }
     answer.setHeader('content-type', TYPES[path.extname(file)] ?? 'application/octet-stream');
     // Texts are sent smaller, as every real host does.

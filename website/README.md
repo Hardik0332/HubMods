@@ -56,4 +56,4 @@ node publish.mjs upload     # the same, and then puts it online
 - `publish.mjs` stops when the app (`../rust/Cargo.toml`), the page (`download` in `content/site.ts`) and the installer in `../dist/` are not the same version. After a new version, change `version`, `size`, `url` and the notes in `content/site.ts`.
 - If the name `hubmods` is taken, or with a domain of its own, change `address` in `content/site.ts`, and the project name in `publish.mjs`.
 - `public/_headers` tells Cloudflare how long browsers may keep each file.
-- Missing: `contact` in `content/site.ts`, and the terms of use (`../docs/TERMS.md`).
+- The page `/terms` shows `../docs/TERMS.md`. Change the text there, then publish again.

@@ -19,6 +19,7 @@ await Promise.all([[1440, 900, false, false], [1440, 900, false, true], [390, 84
   await tab.keyboard.press('Escape');
   await tab.evaluate(() => document.getElementById('details').scrollIntoView()); await tab.waitForTimeout(700); await look('details');
   if (touch) { await tab.evaluate(() => scrollTo(0, 0)); await tab.waitForTimeout(500); await tab.getByRole('button', { name: 'Menu' }).click(); await tab.waitForTimeout(300); await look('menu'); }
+  await tab.goto(`${site.address}terms`); await tab.evaluate(axe); await look('terms');
   await browser.close();
 }));
 site.close();
