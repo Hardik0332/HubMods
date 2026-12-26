@@ -171,4 +171,4 @@ The desk and the devices are drawn on a computer. In the film, the keys and the 
 
 </details>
 
-© 2026 Hardik Rathod. All rights reserved. This source code is private and may not be used, copied or shared without permission. Parts from other projects stay under their own licences, listed in the third-party notices.
+© 2026 Hardik Rathod. All rights reserved. You may read this source code, but not use, copy or share it without permission. For the app itself, the [terms of use](docs/TERMS.md) apply. Parts from other projects stay under their own licences, listed in the third-party notices.

@@ -2,7 +2,7 @@
 
 A Windows app that turns a Google Nest Hub (2nd gen) into a touch Stream Deck. The **official Elgato Stream Deck app** sees the Hub as a real device.
 
-The source code is private. Other people will download the app from a website later, so it must install without using a terminal.
+The source code belongs to its author and is not open source. Other people will download the app from a website later, so it must install without using a terminal.
 
 Written 2026-12-18. Items marked **TEST** are assumptions that still have to be proved.
 
