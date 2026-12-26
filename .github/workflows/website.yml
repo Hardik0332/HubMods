@@ -1,0 +1,50 @@
+# Puts the website online after each push to main that changes it: https://hubmods.pages.dev
+# By hand: Actions > Website > Run workflow. How it works: website/README.md, "Publishing".
+name: Website
+on:
+  push:
+    branches: [main]
+    paths: ['website/**', 'docs/TERMS.md', '.github/workflows/website.yml']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+# Never two at once. A newer push waits until the one before it is online.
+concurrency: website
+
+jobs:
+  publish:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: website
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: website/package-lock.json
+      - name: Install the packages
+        run: npm ci
+      - name: Check the types
+        run: npx next typegen && npx tsc --noEmit
+      - name: Build and check
+        run: node publish.mjs
+      # Only this step sees the key.
+      - name: Put it online
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          WRANGLER_SEND_METRICS: 'false'
+        run: |
+          if [ -z "$CLOUDFLARE_API_TOKEN" ] || [ -z "$CLOUDFLARE_ACCOUNT_ID" ]; then
+            echo "::warning::Not put online: the secrets CLOUDFLARE_API_TOKEN and CLOUDFLARE_ACCOUNT_ID are missing."
+            exit 0
+          fi
+          npx --yes wrangler@4.177.0 pages deploy out --project-name hubmods --branch main
