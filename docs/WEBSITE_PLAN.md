@@ -461,3 +461,16 @@ Built on 2026-12-26. The user said: "it is still not looking like real like grap
 The programs for the graphics card are now made beside the page (`compileAsync`): the longest pause while loading fell from 1.4 to 0.14 seconds, and the 3D is there after 8.1 instead of 9.0 seconds at 10 Mbit/s.
 
 All 98 checks of `tests/use.mjs` passed twice in a row, and `tests/audit.mjs`, `tests/journey.mjs` and `workshop/check.mjs` found nothing. Not tested again since: the Pixel emulator, and as before a real phone, Firefox and Safari.
+
+## 20. Four corrections
+
+Made on 2026-12-26, after the user looked at section 19.
+
+| What the user saw | Cause | Now |
+|---|---|---|
+| The monitor is too bright | It shone at full power, and its glow lay over the text and the frame | Its brightness belongs to the light of a chapter (`monitor` in `experience/chapters.ts`): 0.7 by day, 0.4 in the evening |
+| The graphics card and a fan are in each other | The card was 318 mm long, and stood 38 mm in the front fans and 3 mm in the fan of the cooler | 268 mm long and 16 mm lower: 10 mm free in front, 12 mm above |
+| An error in the preview | A browser extension writes marks (`bis_skin_checked`) into the page before React looks at it. The finished site does not report that | A script takes them away, only in the preview |
+| The tour is too fast at first and then too slow | It rushed to the overview in 3 seconds, and then ran at three speeds | One pace from wherever it is started, `pace` in `experience/chapters.ts`. In the chapter Deck the lines are spread more evenly, so that each can still be read |
+
+By the user's wish the tests were not run after these changes, only at the end of all changes. `tests/use.mjs` and `tests/journey.mjs` already know the new pace.
