@@ -427,3 +427,37 @@ The emulator itself crashed several times while the page was loaded anew. Its re
 ### Before it goes online
 
 All in `content/site.ts`: the download address, a contact address, and the web address. And for `docs/TERMS.md`: the contact, the country, and whether HubMods is free, which the site does not say yet.
+
+## 19. More like a photograph, and the other screens
+
+Built on 2026-12-26. The user said: "it is still not looking like real like graphics. improve the textures more and more depth", and that the many devices HubMods works on were only written about, not shown.
+
+**What made it look drawn, and what replaced it**
+
+| Before | Now |
+|---|---|
+| One large soft lamp, its shadows stored in the models | A parallel sun through a window with panes (`experience/materials/sun.js`). Its shadows are drawn once by the graphics card and are sharp near a thing, softer farther away. A plant at the window, never seen, throws soft shadows of leaves on desk and hub. Stored in the models is only what comes back from other things |
+| Things mirrored a made-up studio | They mirror a photographed room (`room.webp`, 10 KB) |
+| The desk mirrored only the strips on the wall, by formula | The desk mirrors what stands on it, sharp at its foot and softer farther up (`experience/pool.ts`) |
+| Drawn landscapes on the monitor and the hub | Photographs (`workshop/photos.py`) |
+| Pale oak, tinted brown | A walnut scan of 1 m. Each slat has its own tone |
+| Leaves of nine corners in one green | Bent leaves with veins and spots, which the sun shines through |
+| Colours of a drawing | The curve of a film (ACES), a cool shade against a warm sun, a little glow around bright things, darker corners, and a trace of grain (`experience/blur.ts`) |
+| The veil under the text covered part of the keys | It lies behind the hub now |
+
+**The chapter "Your screens"** (`anywhere`, between "Try it yourself" and "How it works", and in the navigation as Screens). Left of the desk stands a sideboard with eight screens in their real sizes, from 5.5 to 15.6 inches: phone, Echo Show 5, Nest Hub, Lenovo Smart Display 8, Nest Hub Max, tablet, a laptop with Chrome, Echo Show 15. The camera passes along them, they wake one after the other, and under each stands what it is and whether it was tried. "Tested" is only said of the Nest Hub (2nd gen) and Chrome on Windows, as in [SCREENS.md](SCREENS.md); all others say "Should work". They carry no logos. The details below the film show the same row as a picture above the table. The sideboard is a file of its own (566 KB, phones 380 KB) that loads after everything else.
+
+**Measured**
+
+| | Limit | Now |
+|---|---|---|
+| First scene, desktop and phone | 5 and 2.5 MB | 4.77 and 2.38 MB |
+| Drawings for a picture | 150, except Before / After | at most 150, in the evening (`tests/calls.mjs`). Before / After 229 |
+| RTX 4060 Ti, 1440 x 900 | 60 a second | 180, sharpness 2 of 2 |
+| Intel UHD 770, 1440 x 900 | 60 a second | 114, 95 of 100 within 16.7 ms, sharpness 1.25 of 2 (1.5 before) |
+| Intel UHD 770, phone set | 30 a second | 167, sharpness 1.5 of 1.5 |
+| First text and largest part | 2.5 s | 0.42 to 0.69 s |
+
+The programs for the graphics card are now made beside the page (`compileAsync`): the longest pause while loading fell from 1.4 to 0.14 seconds, and the 3D is there after 8.1 instead of 9.0 seconds at 10 Mbit/s.
+
+All 98 checks of `tests/use.mjs` passed twice in a row, and `tests/audit.mjs`, `tests/journey.mjs` and `workshop/check.mjs` found nothing. Not tested again since: the Pixel emulator, and as before a real phone, Firefox and Safari.
