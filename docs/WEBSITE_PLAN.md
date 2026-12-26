@@ -474,3 +474,41 @@ Made on 2026-12-26, after the user looked at section 19.
 | The tour is too fast at first and then too slow | It rushed to the overview in 3 seconds, and then ran at three speeds | One pace from wherever it is started, `pace` in `experience/chapters.ts`. In the chapter Deck the lines are spread more evenly, so that each can still be read |
 
 By the user's wish the tests were not run after these changes, only at the end of all changes. `tests/use.mjs` and `tests/journey.mjs` already know the new pace.
+
+## 21. Less of a template
+
+Built on 2026-12-26. The user asked for a list of everything that looked generated, and went through its 16 points one at a time, keeping or refusing each.
+
+| # | Kept | What changed |
+|---|---|---|
+| 1 | Yes | The page below begins with the real app: its window, photographed from its own files (`tests/window.mjs`), and a recording of its page |
+| 2, 3 | Yes | The first sentence says what HubMods does. Headlines are plain sentences without a full stop |
+| 4 | Yes | The film begins close to the hub, which fills 30 % of the width instead of 9 % |
+| 5 | Yes | The first button works: "Try it yourself". "Coming soon" stands there once, as text. With a `download.url`, the download buttons come by themselves |
+| 6, 7 | Yes | Two different sides of the wall, things somebody uses, large bulbs, a round lamp, whole light tiles, no light sticks |
+| 8 | Yes | The monitor shows HubMods' own window, this website, its code and `docs/SCREENS.md`. The song exists. Invented are only the readings, the weather and the clock, and the panel says "Demo data" |
+| 9 | Yes | Each device on the sideboard shows another layout of the app |
+| 10 | Yes | A case of dark metal with wooden slats, no glowing rings |
+| 11 | No | A plain area instead of the soft veil behind the text |
+| 12 | Yes | No chapter has the form of the one before: app keys, live numbers, steps, one paragraph, one sentence. Nothing flies in |
+| 13 | No | The dark bar, amber buttons and another typeface |
+| 14 | Yes | The chip shows the name and a line for how far one is, no number |
+| 15 | Yes | The length stays. "Skip to details" goes past the film |
+| 16 | Yes | All texts checked against the app and the README, and made less stiff |
+
+**After that,** also asked for by the user: a header without a bar, in which the page goes out of focus step by step (`.edge` in `globals.css`), with the app's icon. The recording has no controls and repeats itself. The fans turn whenever one of them is in the picture, with about 30 pictures a second while nothing else moves, and no picture is drawn where none can be seen. The line of light from the PC to the hub is gone, because no cable is needed.
+
+**Measured at the end**
+
+| | Limit | Now |
+|---|---|---|
+| `tests/use.mjs` | | 98 of 98 |
+| Accessibility (axe-core, WCAG 2.2 AA) | | No faults, in both modes |
+| First scene, desktop and phone | 5 and 2.5 MB | 4.70 and 2.34 MB |
+| Drawings for a picture | 150, except Before / After | 149 at most. Before / After 228 |
+| RTX 4060 Ti, 1440 x 900 | 60 a second | 179, sharpness 2 of 2 |
+| Intel UHD 770, 1440 x 900 | 60 a second | 107, 95 of 100 within 16.8 ms, sharpness 1 of 2 |
+| Intel UHD 770, phone set | 30 a second | 160, sharpness 1.5 of 1.5 |
+| Largest part of the first view | 2.5 s | 0.49 s, and 0.73 s on slow 4G with a slow processor |
+
+Not tested: a real phone or laptop, Firefox and Safari.
