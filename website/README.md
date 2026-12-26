@@ -42,4 +42,18 @@ node tests/serve.mjs               # serves out/ on this PC, for an Android emul
 
 `out/` is the finished website. Build once more after `posters.mjs`, `pictures.mjs` and `stills.mjs`, so that it gets the new pictures.
 
-Before it goes online, three facts are missing at the top of `content/site.ts`: `download.url`, `contact` and `address`. Without `address`, search engines are asked to stay away.
+## Publishing
+
+The website is made for Cloudflare Pages, free plan, project `hubmods`, address `https://hubmods.pages.dev`.
+
+```powershell
+node publish.mjs            # makes out/ with the installer of this version in it, checks it, uploads nothing
+npx wrangler login          # once: opens the browser, to sign in at Cloudflare
+npx wrangler pages project create hubmods --production-branch main   # once
+node publish.mjs upload     # the same, and then puts it online
+```
+
+- `publish.mjs` stops when the app (`../rust/Cargo.toml`), the page (`download` in `content/site.ts`) and the installer in `../dist/` are not the same version. After a new version, change `version`, `size`, `url` and the notes in `content/site.ts`.
+- If the name `hubmods` is taken, or with a domain of its own, change `address` in `content/site.ts`, and the project name in `publish.mjs`.
+- `public/_headers` tells Cloudflare how long browsers may keep each file.
+- Missing: `contact` in `content/site.ts`, and the terms of use (`../docs/TERMS.md`).

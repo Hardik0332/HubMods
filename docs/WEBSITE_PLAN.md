@@ -512,3 +512,11 @@ Built on 2026-12-26. The user asked for a list of everything that looked generat
 | Largest part of the first view | 2.5 s | 0.49 s, and 0.73 s on slow 4G with a slow processor |
 
 Not tested: a real phone or laptop, Firefox and Safari.
+
+## 22. Ready for Cloudflare Pages
+
+Prepared on 2026-12-26, not uploaded. One full visit loads 7.6 MB on a computer and 4.2 MB on a phone. Cloudflare Pages does not limit that; the free plan of Firebase Hosting ends at 10 GB a month, about 1,300 visits.
+
+The installer (4.4 MB) lies beside the page, so the repository can stay private. On a PC the header, the start and the end have download buttons; a phone gets "Try it yourself" and "Send to my PC". Beside the last button a link explains why Windows warns. `website/publish.mjs` checks that app, page and installer are the same version, and looks for private paths. The steps are in `website/README.md`.
+
+`tests/use.mjs` downloads the installer through all three buttons and compares it with the original.
