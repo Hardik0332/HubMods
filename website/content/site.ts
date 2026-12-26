@@ -274,6 +274,18 @@ export const more: Record<'deck' | 'display' | 'panel', Sheet> = {
 // ---- the page below the film
 
 export const details = {
+  /** The app as it is, not in 3D: tests/window.mjs makes the pictures from its own files. */
+  app: {
+    title: 'The real app.',
+    text: 'From here on, nothing is 3D. This is the HubMods window on your PC.',
+    window: { name: 'window-deck', says: 'The HubMods window with its three tabs. Deck is open: a preview of the display with 32 keys, and next to it six layouts to choose from.' },
+    recording: { name: 'deck', says: 'Recording: a key is pressed, the keys change for another app, become larger, and give way to a dim clock.', title: 'And this is your display.', text: 'Recorded from the page that HubMods opens there. A key is pressed, the keys change with the app, they get bigger, and at night a dim clock takes over.' },
+    others: [
+      { name: 'window-display', says: 'The Display tab: use the display as an extra monitor, or as a copy of your screen.', text: 'Display: an extra monitor, or a copy of the one you have.' },
+      { name: 'window-panel', says: 'The Panel tab: a preview with clock, music and readings, and settings for clock and size.', text: 'Panel: clock, music and readings, drawn by PhoneBox.' },
+    ],
+    note: 'Photographed from version 0.12.2, with sample data.',
+  },
   needs: {
     title: 'What it needs.',
     rows: [

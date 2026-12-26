@@ -1,4 +1,6 @@
+/* eslint-disable @next/next/no-img-element */
 import { details, links, site } from '@/content/site';
+import { Recording } from './Recording';
 
 const line = 'border-t border-ink/15';
 
@@ -31,12 +33,27 @@ function Questions({ title, rows }: { title: string; rows: readonly { ask: strin
   );
 }
 
+/** The real window of the app. */
+const Shot = ({ name, says }: { name: string; says: string }) => <img src={`/app/${name}.webp`} alt={says} width={2160} height={1464} loading="lazy" className="h-auto w-full rounded-xl ring-1 ring-ink/10 shadow-[0_16px_50px_rgb(0_0_0/0.25)]" />;
+
 /** The normal page below the film: everything that has to be known before the download. */
 export function Details() {
-  const { needs, screens, questions, notes } = details;
+  const { app, needs, screens, questions, notes } = details;
   return (
     <div className="relative z-10 bg-paper px-(--side) pt-24 pb-10 md:pt-32">
       <div className="mx-auto grid max-w-[980px] gap-24 md:gap-32">
+        <Part id="app" title={app.title} text={app.text}>
+          <Shot {...app.window} />
+          <div className="mt-14 grid items-center gap-x-12 gap-y-6 md:mt-20 md:grid-cols-[1.5fr_1fr]">
+            <Recording name={app.recording.name} says={app.recording.says} />
+            <div><h3 className="text-intro font-semibold">{app.recording.title}</h3><p className="mt-2 text-body text-quiet">{app.recording.text}</p></div>
+          </div>
+          <div className="mt-14 grid gap-x-10 gap-y-10 md:mt-20 md:grid-cols-2">
+            {app.others.map(({ text, ...shot }) => <figure key={shot.name}><Shot {...shot} /><figcaption className="mt-4 text-body text-quiet">{text}</figcaption></figure>)}
+          </div>
+          <p className="mt-8 text-small text-quiet">{app.note}</p>
+        </Part>
+
         <Part id="details" title={needs.title}>
           <dl className="grid gap-x-12 gap-y-6 md:grid-cols-2">
             {needs.rows.map(({ name, text }) => (
@@ -49,7 +66,6 @@ export function Details() {
           {/* On phones it can be moved sideways, so that the screens stay large enough to see. */}
           <div tabIndex={0} role="group" aria-label={screens.picture} className="-mx-(--side) mb-10 overflow-x-auto px-(--side) md:mx-0 md:px-0">
             {(['', '-evening'] as const).map((when) => (
-              // eslint-disable-next-line @next/next/no-img-element
               <img key={when} src={`/posters/row${when}.webp`} alt="" width={1960} height={353} loading="lazy" className={`h-[150px] w-auto max-w-none rounded-2xl md:h-auto md:w-full ${when ? 'only-dark' : 'only-light'}`} />
             ))}
           </div>
