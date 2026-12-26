@@ -11,7 +11,7 @@ fs.rmSync('public/stills', { recursive: true, force: true });
 fs.mkdirSync('public/stills', { recursive: true });
 let [count, bytes] = [0, 0];
 const keep = async (png, name) => { const { size } = await sharp(png).webp({ quality: 74, smartSubsample: true }).toFile(`public/stills/${name}.webp`); count++; bytes += size; };
-await Promise.all([['wide', 1600, 1000, 1], ['tall', 430, 932, 1.8]].flatMap(([shape, width, height, scale]) => [false, true].map(async (dark) => {
+await Promise.all([['wide', 1600, 1000, 1], ['tall', 430, 932, 2.5]].flatMap(([shape, width, height, scale]) => [false, true].map(async (dark) => {
   // With less motion, the 3D shows exactly these moments.
   const { browser, tab } = await open(site.address, { width, height, scale, dark, touch: shape === 'tall', reducedMotion: 'reduce' });
   await settled(tab);
