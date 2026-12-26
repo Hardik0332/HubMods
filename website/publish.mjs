@@ -29,8 +29,8 @@ const files = fs.readdirSync('out', { recursive: true, withFileTypes: true }).fi
 if (files.length > 20000) stop(`${files.length} files, 20,000 are allowed`);
 const large = files.find((file) => fs.statSync(file).size > 25 * 1024 * 1024);
 if (large) stop(`${large} is larger than 25 MB`);
-for (const wanted of ['index.html', '404.html', '_headers', name]) if (!fs.existsSync(`out/${wanted}`)) stop(`${wanted} is missing in out/`);
-const private_ = files.filter((file) => /\.(html|js|css|txt|json)$/.test(file)).find((file) => /[A-Z]:\\\\?Users|StudioProjects|@gmail\.com/i.test(fs.readFileSync(file, 'utf8')));
+for (const wanted of ['index.html', '404.html', 'terms.html', '_headers', name]) if (!fs.existsSync(`out/${wanted}`)) stop(`${wanted} is missing in out/`);
+const private_ = files.filter((file) => /\.(html|js|css|txt|json)$/.test(file)).find((file) => /[A-Z]:\\\\?Users|StudioProjects|@gmail\.com/i.test(fs.readFileSync(file, 'utf8').replaceAll(site.contact ?? '-', '')));
 if (private_) stop(`${private_} has a private path or address in it`);
 const all = files.reduce((sum, file) => sum + fs.statSync(file).size, 0);
 console.log(`\nReady in out/: ${files.length} files, ${(all / 1e6).toFixed(1)} MB, with ${name}.`);
