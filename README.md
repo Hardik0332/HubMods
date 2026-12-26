@@ -156,7 +156,7 @@ The result is in `dist`. `HubMods.exe --data <folder>` runs next to an installed
 | [Implementation plan](docs/IMPLEMENTATION_PLAN.md) | How it works, and why |
 | [Screens](docs/SCREENS.md) | What works on which device |
 | [Move to Rust](docs/RUST_PLAN.md) | What was measured. Up to 0.3.0, HubMods was written in Python (last state: commit `53010bb`) |
-| [Terms](docs/TERMS.md) · [Third-party notices](THIRD_PARTY_NOTICES.md) | What applies, and what it builds on |
+| [Licence](LICENSE) · [Terms](docs/TERMS.md) · [Third-party notices](THIRD_PARTY_NOTICES.md) | What applies, and what it builds on |
 
 ## Status
 
@@ -171,4 +171,4 @@ The desk and the devices are drawn on a computer. In the film, the keys and the 
 
 </details>
 
-© 2026 Hardik Rathod. All rights reserved. You may read this source code, but not use, copy or share it without permission. For the app itself, the [terms of use](docs/TERMS.md) apply. Parts from other projects stay under their own licences, listed in the third-party notices.
+© 2026 Hardik Rathod. All rights reserved. You may read this source code, but not use, copy, change or share it without permission: see the [licence](LICENSE). For the app itself, the [terms of use](docs/TERMS.md) apply. Parts from other projects stay under their own licences, listed in the third-party notices.
