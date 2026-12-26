@@ -6,6 +6,7 @@ import { goTo, skipFilm } from '@/lib/scroll';
 import { live, useStore } from '@/lib/store';
 import { stopTour } from '@/lib/tour';
 import { DownloadButton } from './DownloadButton';
+import { Logo } from './Logo';
 import { ThemeButton } from './ThemeButton';
 
 const indexOf = (id: string) => chapters.findIndex((each) => each.id === id);
@@ -39,24 +40,25 @@ export function Nav() {
           href={`#${to}`}
           aria-current={here ? 'true' : undefined}
           onClick={(event) => { event.preventDefault(); setOpen(false); goTo(indexOf(to)); }}
-          className={`flex h-11 items-center text-small transition-colors duration-200 md:h-[52px] md:border-b md:text-fine ${here ? 'border-current' : 'border-transparent text-ink/75 hover:text-ink'}`}
+          className={`flex h-11 items-center text-small transition-colors duration-200 md:h-[52px] md:text-fine ${here ? '' : 'text-ink/80 hover:text-ink'}`}
         >
-          {name}
+          <span className={`border-b-[1.5px] py-0.5 ${here ? 'border-current' : 'border-transparent'}`}>{name}</span>
         </a>
       </li>
     );
   });
 
   return (
-    <header className="fixed inset-x-0 top-0 z-30 bg-bar text-ink backdrop-blur-xl backdrop-saturate-150 transition-colors duration-300">
-      <nav aria-label="Main" className="flex h-[52px] items-center gap-6 px-(--side)">
-        <a href="#arrival" onClick={(event) => { event.preventDefault(); setOpen(false); goTo(0); }} className="text-intro font-semibold">{site.name}</a>
+    <header className={`fixed inset-x-0 top-0 z-30 text-ink ${open ? 'max-md:bg-paper' : ''}`}>
+      <div aria-hidden className="edge"><i /><i /><i /><i /><i /></div>
+      <nav aria-label="Main" className="relative flex h-[52px] items-center gap-6 px-(--side)">
+        <a href="#arrival" onClick={(event) => { event.preventDefault(); setOpen(false); goTo(0); }} className="flex items-center gap-2.5 text-intro font-semibold"><Logo />{site.name}</a>
         <ul className="ml-auto hidden gap-6 md:flex">{items}</ul>
         <button ref={menu} type="button" aria-expanded={open} aria-controls="menu" onClick={() => setOpen(!open)} className="ml-auto h-11 px-2 text-small md:hidden">{open ? 'Close' : 'Menu'}</button>
         <ThemeButton />
         {site.download.url && <DownloadButton size="small" />}
       </nav>
-      <ul id="menu" hidden={!open} className="bg-bar px-(--side) pb-4 md:hidden">{items}</ul>
+      <ul id="menu" hidden={!open} className="relative bg-paper px-(--side) pb-4 md:hidden">{items}</ul>
     </header>
   );
 }

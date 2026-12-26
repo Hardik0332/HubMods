@@ -72,6 +72,16 @@ html.lenis, html.lenis body { height: auto; }
 @supports (height: 100lvh) { :root { --screen: 100lvh; } }
 @media (max-width: 767px) { :root { --part: 0.72; } }
 
+/* Behind the header, the page goes out of focus step by step towards the upper edge. Each layer blurs what
+   the ones before it have left, and reaches less far down. The last one is a tint for the text. */
+.edge, .edge > i { position: absolute; inset: 0 0 auto; pointer-events: none; }
+.edge > i { height: 108px; backdrop-filter: blur(var(--blur)); mask-image: linear-gradient(to bottom, #000 var(--full), transparent var(--none)); }
+.edge > i:nth-child(1) { --blur: 1px; --full: 62%; --none: 100%; }
+.edge > i:nth-child(2) { --blur: 2px; --full: 46%; --none: 84%; }
+.edge > i:nth-child(3) { --blur: 5px; --full: 30%; --none: 68%; }
+.edge > i:nth-child(4) { --blur: 10px; --full: 14%; --none: 54%; }
+.edge > i:nth-child(5) { --blur: 0; --full: 100%; --none: 100%; backdrop-filter: none; mask-image: none; background: linear-gradient(to bottom, color-mix(in srgb, var(--color-paper) 84%, transparent), color-mix(in srgb, var(--color-paper) 72%, transparent) 34%, color-mix(in srgb, var(--color-paper) 30%, transparent) 62%, transparent); }
+
 /* Text of a chapter. It is there when its chapter can be read, and nothing flies in. */
 .lines > * { opacity: 0; transition: opacity 160ms; }
 [data-read="true"] .lines > * { opacity: 1; }
