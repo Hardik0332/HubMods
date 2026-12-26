@@ -167,8 +167,8 @@ const lamps = {
     ...['left'].map((side) => { const { middle, size } = find(`tiles_glow_${side}`); return square([middle[0], middle[1], middle[2] + 0.012], new THREE.Vector3(0, 0, 1), size[0] * 0.7, size[1] * 0.7, 3, 3, 0.07); }),
   ],
   case: [
-    { spots: Array.from({ length: 6 }, (_, i) => [strip.middle[0] + (i / 5 - 0.5) * 0.14, strip.middle[1] - 0.012, strip.middle[2] - 0.02]), way: [0, -1, 0], ball: true, power: 0.034 },
-    { spots: Array.from({ length: 4 }, (_, i) => [strip.middle[0] - 0.02, 0.09, -0.24 + i * 0.09]), way: [0, 1, 0], ball: true, power: 0.007 },
+    { spots: Array.from({ length: 6 }, (_, i) => [strip.middle[0] + (i / 5 - 0.5) * 0.14, strip.middle[1] - 0.012, strip.middle[2] - 0.02]), way: [0, -1, 0], ball: true, power: 0.085 },
+    { spots: Array.from({ length: 4 }, (_, i) => [strip.middle[0] - 0.02, 0.09, -0.24 + i * 0.09]), way: [0, 1, 0], ball: true, power: 0.02 },
   ],
 };
 const next = new Int32Array(new SharedArrayBuffer(4));

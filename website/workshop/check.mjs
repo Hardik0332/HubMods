@@ -27,7 +27,7 @@ await Promise.all([false, true].map(async (phone) => {
       if ((m.map || m.normalMap) && !each.geometry.attributes.uv) faults.push(`${each.name} has no place for its texture`);
     });
     const fans = [1, 2, 3, 4, 5, 6, 7, 8].map((i) => `case_fan_0${i}`).concat(['card_fan_1', 'card_fan_2', 'card_fan_3']);
-    for (const name of ['hub_screen', 'hub_glass', 'hub_base', 'monitor_screen', 'case_light', 'lamp_light', 'case_glass_side', 'case_glass_front', 'desk_strip', 'sign_glow', ...[1, 2, 3, 4, 5].flatMap((i) => [`wall_strip_left_${i}`, `wall_strip_right_${i}`]), ...fans]) if (!names.has(name)) faults.push(`no ${name}`);
+    for (const name of ['hub_screen', 'hub_glass', 'hub_base', 'monitor_screen', 'case_light', 'lamp_light', 'case_glass_side', 'case_glass_front', 'desk_strip', 'sign_glow', ...[1, 2, 3, 4, 5].map((i) => `wall_strip_left_${i}`), ...[1, 2, 3].map((i) => `wall_strip_right_${i}`), ...fans]) if (!names.has(name)) faults.push(`no ${name}`);
     const box = (each) => { each.geometry.computeBoundingBox(); return each.geometry.boundingBox; };
     for (const name of fans) {
       const fan = all.getObjectByName(name);

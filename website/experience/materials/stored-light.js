@@ -90,7 +90,7 @@ const POOL_GLSL = `
 /** What the wood can mirror is on this layer: only large things, and of the wall only what is low, because
  *  the camera looks from low down. Each of them costs one more drawing. */
 export const MIRRORED = 2;
-const LOW = /^(wall$|wall_strip|(desk|side)_strip|backdrop_(walnut|black)|hub_(chalk|glass|base|screen)$|monitor_(screen|graphite|aluminium|dark_metal)$|pc_(white|black)$|lamp_white|headphones_graphite_soft|used_glaze$|potted|device)/;
+const LOW = /^(wall$|wall_strip|(desk|side)_strip|backdrop_(walnut|black)|hub_(chalk|glass|base|screen)$|monitor_(screen|graphite|aluminium|dark_metal)$|pc_(case_black|black)$|lamp_white|headphones_graphite_soft|used_glaze$|potted|device)/;
 
 /** While the lens is open, the picture keeps in its alpha how far out of focus each point is. */
 function focus(shader) {

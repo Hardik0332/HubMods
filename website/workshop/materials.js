@@ -53,6 +53,9 @@ const SURFACES = {
   keycap_dark: { color: '#515358', roughness: 0.88, bumps: ['grain_normal', 0.022, 0.8], rough: ['used_rough', 0.11] },
   board: { colour: ['board_colour', 1], rough: ['board_rough', 1], roughness: 1, metalness: 0.1, own: true },
   copper: { color: '#bd8c62', roughness: 0.42, metalness: 1, rough: USED },
+  // The PC's case: painted metal, and the same inside, a little lighter.
+  case_black: { color: '#36373b', roughness: 0.62, metalness: 0.25, bumps: ['paint_normal', 0.05, 0.75], rough: USED },
+  case_inner: { color: '#85878a', roughness: 0.7, metalness: 0.1, bumps: ['paint_normal', 0.05, 0.75], rough: USED },
   // What people leave on a desk and on a shelf: glazed clay, coffee, paper, card, and a photograph.
   glaze: { color: '#3d5a63', roughness: 0.34, clearcoat: 0.6, clearcoatRoughness: 0.3, bumps: ['paint_normal', 0.05, 0.5], rough: USED },
   coffee: { color: '#1d0f08', roughness: 0.12, bumps: ['paint_normal', 0.2, 0.05] },
@@ -83,7 +86,7 @@ const SURFACES = {
   side_glass: { color: '#000000', roughness: 0.05, transparent: true, opacity: 0.05, depthWrite: false, ...GLASS, prints: 0.42 },
   glow: { color: '#2a2927', roughness: 0.5, emissive: '#ffd9ae', emissiveIntensity: 0.6 },
   lamp_light: { color: '#fffaf0', roughness: 0.5, emissive: '#ffe9c9', emissiveIntensity: 1.4 },
-  fan: { color: '#c9c7c2', roughness: 0.75, bumps: ['grain_normal', 0.03, 0.7], rough: USED, side: THREE.DoubleSide },
+  fan: { color: '#8d8f93', roughness: 0.75, bumps: ['grain_normal', 0.03, 0.7], rough: USED, side: THREE.DoubleSide },
 };
 export async function materials() {
   return Object.fromEntries(await Promise.all(Object.entries(SURFACES).map(async ([name, options]) => [name, await make(name, options)])));

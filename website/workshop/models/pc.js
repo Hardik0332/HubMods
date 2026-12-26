@@ -1,4 +1,4 @@
-// A PC case with glass in front and on its right side. The origin is on the desk, below its middle.
+// A PC case of dark metal, with wooden slats and glass in front, and glass on its right side. The origin is on the desk, below its middle.
 // Each fan has a rotor of its own (case_fan_01 ...), which turns around its z axis.
 import * as THREE from 'three';
 import { mergeGeometries, toCreasedNormals } from 'three/addons/utils/BufferGeometryUtils.js';
@@ -18,7 +18,7 @@ function fanParts() {
   square.holes.push(new THREE.Path().absarc(0, 0, mm(56.5), 0, Math.PI * 2, true));
   const frame = new THREE.ExtrudeGeometry(square, { depth: mm(24), bevelEnabled: true, bevelSize: mm(0.5), bevelThickness: mm(0.5), bevelSegments: 1, curveSegments: 28 });
   frame.translate(0, 0, mm(-12));
-  const ring = new THREE.RingGeometry(mm(56.8), mm(58.6), 72).translate(0, 0, mm(12.7));
+  const screws = mergeGeometries([[-1, -1], [1, -1], [-1, 1], [1, 1]].map(([x, y]) => turned([[0, mm(-0.6)], [mm(1.6), mm(-0.6)], [mm(1.9), mm(0.3)], [mm(3.2), mm(0.5)], [mm(3.4), 0]].reverse(), 14).rotateX(SIDE).translate(x * mm(52.5), y * mm(52.5), mm(12.9))));
   const spokes = mergeGeometries([0, 1, 2, 3].map((i) => box(40, 4, 3).translate(mm(38), 0, mm(-10)).rotateZ((i * Math.PI) / 2 + 0.5)));
   const blade = (i) => surface((u, v) => {
     const out = mm(19 + 36.2 * v);
@@ -29,7 +29,18 @@ function fanParts() {
   }, 10, 8);
   const blades = mergeGeometries(Array.from({ length: 7 }, (_, i) => blade(i)));
   const hub = turned([[0, mm(10.5)], [mm(17), mm(10.5)], [mm(19.6), mm(8.5)], [mm(20), mm(6)], [mm(20), mm(-9)], [0, mm(-9)]].reverse(), 40).rotateX(SIDE);
-  return { frame: toCreasedNormals(frame, 0.7), ring, spokes, blades, hub, disc: new THREE.CircleGeometry(mm(12), 40).translate(0, 0, mm(10.6)) };
+  // A round cap over the middle: it looks the same when it turns, so it need not.
+  const cap = turned([[0, mm(11.6)], [mm(16.6), mm(11.6)], [mm(19.9), mm(9.4)], [mm(20.7), mm(5.5)]].reverse(), 44).rotateX(SIDE);
+  const line = new THREE.RingGeometry(mm(12.4), mm(13), 48).translate(0, 0, mm(11.75));
+  return { cap, line, frame: toCreasedNormals(frame, 0.7), screws, spokes, blades, hub, disc: new THREE.CircleGeometry(mm(12), 40).translate(0, 0, mm(10.6)) };
+}
+
+/** One slat of the front. Its grain runs along it, and each one is another piece of wood. */
+function slat(i) {
+  const made = box(9.6, 330, 9, 1.4, 1, 40);
+  const { position, uv } = made.attributes;
+  for (let k = 0; k < uv.count; k++) uv.setXY(k, position.getY(k) + i * 0.37, position.getX(k) + position.getZ(k) + i * 0.21);
+  return made.translate(mm((i - 2) * 14.4), 0, 0);
 }
 
 export function pc(m) {
@@ -39,7 +50,8 @@ export function pc(m) {
     const name = `case_fan_${String(number).padStart(2, '0')}`;
     const made = group(`${name}_housing`,
       mesh(`${name}_frame`, parts.frame, m.black),
-      mesh(`${name}_ring`, parts.ring, m.glow),
+      mesh(`${name}_screws`, parts.screws, m.dark_metal),
+      mesh(`${name}_middle`, parts.cap, m.black), mesh(`${name}_line`, parts.line, m.dark_metal),
       mesh(`${name}_spokes`, parts.spokes, m.black),
       group(name, mesh(`${name}_blades`, parts.blades, m.fan), mesh(`${name}_hub`, parts.hub, m.fan), mesh(`${name}_cap`, parts.disc, m.fan)));
     made.position.set(...place.map(mm));
@@ -48,16 +60,19 @@ export function pc(m) {
   };
 
   const shell = group('case_shell',
-    mesh('case_bottom', box(W, D, 16, 14, 2), m.white, [0, mm(18), 0], [FLAT, 0, 0]),
-    mesh('case_top', box(W, D, 14, 14, 2), m.white, [0, mm(H - 7), 0], [FLAT, 0, 0]),
+    mesh('case_bottom', box(W, D, 16, 14, 2), m.case_black, [0, mm(18), 0], [FLAT, 0, 0]),
+    mesh('case_top', box(W, D, 14, 14, 2), m.case_black, [0, mm(H - 7), 0], [FLAT, 0, 0]),
     mesh('case_top_slots', many(box(150, 5, 0.6, 2.4, 0, 9), Array.from({ length: 27 }, (_, i) => [40, (i - 13) * 13, 0])), m.black, [0, mm(H + 0.1), 0], [FLAT, 0, 0]),
-    mesh('case_left', box(D - 6, H - 38, 3, 3), m.white, [mm(-W / 2 + 2), mm(H / 2 + 6), 0], [0, -SIDE, 0]),
-    mesh('case_tray', box(D - 10, H - 38, 2, 1, 0.6, 0.011), m.white, [mm(-52), mm(H / 2 + 6), 0], [0, SIDE, 0]),
-    mesh('case_rear', box(W - 6, H - 38, 2, 1, 0.6, 0.013), m.white, [0, mm(H / 2 + 6), mm(-D / 2 + 3)]),
-    mesh('case_front', box(W / 2 - 54, H - 36, 4, 3, 1), m.white, [mm(-W / 2 + 46), mm(H / 2 + 6), mm(D / 2 - 4)]),
-    mesh('case_front_slots', many(box(5, 300, 0.6, 2.4, 0, 9), Array.from({ length: 5 }, (_, i) => [(i - 2) * 13, 0, 0])), m.black, [mm(-W / 2 + 46), mm(H / 2 - 16), mm(D / 2 - 1.9)]),
-    mesh('case_button', slab({ w: mm(15), h: mm(15), d: mm(2), r: mm(7.5), e: mm(0.6), corner: 16 }), m.aluminium, [mm(-W / 2 + 46), mm(H - 38), mm(D / 2 - 1.4)]),
-    mesh('case_ports', many(box(3.4, 9, 0.6, 1.6, 0), [[-9, 0, 0], [9, 0, 0]]), m.black, [mm(-W / 2 + 46), mm(H - 62), mm(D / 2 - 1.9)]),
+    mesh('case_left', box(D - 6, H - 38, 3, 3), m.case_black, [mm(-W / 2 + 2), mm(H / 2 + 6), 0], [0, -SIDE, 0]),
+    mesh('case_tray', box(D - 10, H - 38, 2, 1, 0.6, 0.011), m.case_inner, [mm(-52), mm(H / 2 + 6), 0], [0, SIDE, 0]),
+    mesh('case_rear', box(W - 6, H - 38, 2, 1, 0.6, 0.013), m.case_inner, [0, mm(H / 2 + 6), mm(-D / 2 + 3)]),
+    mesh('case_front', box(W / 2 - 54, H - 36, 4, 3, 1), m.case_black, [mm(-W / 2 + 46), mm(H / 2 + 6), mm(D / 2 - 4)]),
+    // Upright slats of wood before a dark opening, through which the air comes in.
+    mesh('case_front_dark', box(74, 330, 0.6, 3, 0, 40), m.black, [mm(-W / 2 + 46), mm(H / 2 - 14), mm(D / 2 - 1.9)]),
+    mesh('case_front_wood', mergeGeometries([0, 1, 2, 3, 4].map(slat)), m.walnut, [mm(-W / 2 + 46), mm(H / 2 - 14), mm(D / 2 + 2.4)]),
+    mesh('case_button', turned([[0, mm(0.8)], [mm(5), mm(0.8)], [mm(5.4), mm(0.4)], [mm(5.6), mm(-0.6)]].reverse(), 36).rotateX(SIDE), m.case_black, [mm(-W / 2 + 22), mm(H - 38), mm(D / 2 - 1.2)]),
+    mesh('case_button_edge', new THREE.RingGeometry(mm(5.7), mm(6.7), 48), m.dark_metal, [mm(-W / 2 + 22), mm(H - 38), mm(D / 2 - 1.8)]),
+    mesh('case_ports', many(box(9, 3.4, 0.6, 1.6, 0), [[-4, 0, 0], [12, 0, 0]]), m.black, [mm(-W / 2 + 56), mm(H - 38), mm(D / 2 - 1.8)]),
     ...[[-1, -1], [1, -1], [-1, 1], [1, 1]].map(([x, z], i) => mesh(`case_foot_${i + 1}`, turned([[0, 0], [mm(15), 0], [mm(16), mm(2)], [mm(16), mm(11)], [0, mm(11)]], 28), m.rubber, [x * mm(W / 2 - 34), 0, z * mm(D / 2 - 40)])));
   const glass = group('case_glass',
     mesh('case_glass_side', box(D - 4, H - 32, 4, 3, 0.8), m.side_glass, [mm(W / 2 - 2.2), mm(H / 2 + 6), 0], [0, SIDE, 0]),
@@ -80,7 +95,7 @@ export function pc(m) {
     mesh('board_plug', box(10, 52, 14, 1, 0.5), m.black, [mm(-114), mm(56), mm(8)]),
     ...[0, 1, 2, 3].map((i) => group(`memory_${i + 1}`,
       mesh(`memory_${i + 1}_body`, box(6.4, 133, 36, 1.4, 0.7), m.graphite_soft, [mm(-46 - i * 10), mm(58), mm(21)]),
-      mesh(`memory_${i + 1}_light`, box(4.4, 126, 5, 1.6, 1.2), m.glow, [mm(-46 - i * 10), mm(58), mm(41)]))));
+      mesh(`memory_${i + 1}_edge`, box(4.4, 126, 5, 1.6, 1.2), m.dark_metal, [mm(-46 - i * 10), mm(58), mm(41)]))));
 
   const cooler = group('cooler',
     mesh('cooler_foot', box(48, 48, 14, 4, 1), m.aluminium, [0, 0, mm(12)]),
