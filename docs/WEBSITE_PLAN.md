@@ -7,7 +7,7 @@
 | # | Missing | Why it matters | If nothing comes |
 |---|---|---|---|
 | 1 | Done: a recording of HubMods | Made on 2026-12-25 from HubMods' own page and PhoneBox's public demo, in `website/reference/` | |
-| 2 | **Download address** | The repository is private, so there is no public link | A disabled "Coming soon" button |
+| 2 | Done: download address | The release on GitHub, see section 22 | |
 | 3 | **Larger text sizes than `DESIGN.md` has** | See section 3 | The sizes measured on Apple's page |
 | 4 | Done: contact address, and the country for the terms | See section 23 | |
 | 5 | Web address and host | Needed for the share image and page metadata | A placeholder, marked `TODO` |
@@ -517,7 +517,7 @@ Not tested: a real phone or laptop, Firefox and Safari.
 
 Online since 2026-12-26: https://hubmods.pages.dev. One full visit loads 7.6 MB on a computer and 4.2 MB on a phone. Cloudflare Pages does not limit that; the free plan of Firebase Hosting ends at 10 GB a month, about 1,300 visits.
 
-The installer (4.4 MB) lies beside the page, so the repository can stay private. On a PC the header, the start and the end have download buttons; a phone gets "Try it yourself" and "Send to my PC". Beside the last button a link explains why Windows warns. `website/publish.mjs` checks that app, page and installer are the same version, and looks for private paths. The steps are in `website/README.md`.
+The installer (4.4 MB) lay beside the page at first. Chrome blocked it there as "suspicious", because it is new and not signed, but let the same file through from GitHub. So the repository is public since 2026-12-26, and the buttons lead to the release there. This is no promise: Chrome can still warn somebody. On a PC the header, the start and the end have download buttons; a phone gets "Try it yourself" and "Send to my PC". Beside the last button a link explains why Windows warns. `website/publish.mjs` checks that app, page and installer are the same version and that GitHub has the same file, and looks for private paths. The steps are in `website/README.md`.
 
 `tests/use.mjs` downloads the installer through all three buttons and compares it with the original.
 
