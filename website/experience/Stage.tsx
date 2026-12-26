@@ -17,6 +17,8 @@ import { aim, hubFar, lampsAt, middleOf, mixLamps, newLamps, newPose, oldLamps, 
 import { forScreen, light, load, MIRRORED, readings, screens } from './materials/stored-light';
 import { roomLight } from './materials/room';
 import { makeShade } from './materials/sun';
+import { FIRST, LATER, SIDEBOARD, wantedAt } from './ahead';
+import { meanOf, pictureWhileMoving } from './fetch-picture';
 import { makeTiles, makeTouch } from './materials/tiles';
 import { makePool } from './pool';
 import { COUNT, newBuffers, placeTiles } from './tiles';
@@ -29,8 +31,6 @@ const LEVELS: [RegExp, number][] = [[/^wall_strip/, 6.5], [/^desk_strip/, 4], [/
 const VEIL = ['rgb(236, 235, 232)', 'rgb(5, 4, 4)'].map((each) => new THREE.Color().setStyle(each, THREE.LinearSRGBColorSpace));
 /** The lamps low enough to be mirrored in the desk. */
 const LOWEST = /_strip/;
-const FIRST = ['hub-deck-browser', 'monitor-app'];
-const LATER = ['monitor-browser', 'hub-idle', 'monitor-before', 'hub-deck-code', 'monitor-code', 'monitor-document', 'hub-deck-document', 'monitor-desktop', 'hub-display-empty', 'window', 'window-held', 'hub-display', 'hub-panel', 'hub-panel-ways', ...ROW.map(({ shows }) => shows)].filter((name, i, all) => all.indexOf(name) === i && !FIRST.includes(name));
 
 function useWorld() {
   const gl = useThree((state) => state.gl);
@@ -41,23 +41,33 @@ function useWorld() {
   const pictures = useRef(new Map<string, THREE.Texture>());
   const shine = useRef(new Map<string, THREE.Color>());
   const shadows = useRef<ReturnType<typeof makeShade> | null>(null);
+  const loading = useRef(0);
+  const ask = useRef(() => {});
   useEffect(() => {
     let gone = false;
     const manager = new THREE.LoadingManager();
     manager.onProgress = (_, done, all) => useStore.setState({ loaded: done / Math.max(all, 8) });
     const loader = new THREE.TextureLoader(manager);
-    const fetchPicture = async (name: string, by = loader) => {
-      const texture = forScreen(await by.loadAsync(`/textures/${name}${isPhone() ? '-phone' : ''}.webp`));
+    const address = (name: string) => `/textures/${name}${isPhone() ? '-phone' : ''}.webp`;
+    const keep = (name: string, texture: THREE.Texture, mean: THREE.Color) => {
       if (gone) return texture.dispose();
       pictures.current.set(name, texture);
-      shine.current.set(name, meanOf(texture.image));
-      gl.initTexture(texture); // now, not in the middle of a scroll
+      shine.current.set(name, mean);
+      for (const { id, shows } of ROW) if (shows === name) screens.row[id].now.value = screens.row[id].next.value = texture;
       live.draw();
     };
+    const first = async (name: string) => {
+      const texture = forScreen(await loader.loadAsync(address(name)));
+      if (!gone) gl.initTexture(texture);
+      keep(name, texture, meanOf(texture.image));
+    };
+    const later = async (name: string) => { const { texture, mean } = await pictureWhileMoving(gl, address(name)); keep(name, texture, mean); };
     let room: THREE.Texture | null = null;
+    let all = () => {};
+    const moved = () => live.progress > 0.002 || live.goal > 0;
     const shade = shadows.current = makeShade(isPhone());
     (async () => {
-      const [made, around] = await Promise.all([load('', { phone: isPhone(), manager }), roomLight(gl, '/textures/room.webp', manager), ...FIRST.map((name) => fetchPicture(name))]);
+      const [made, around] = await Promise.all([load('', { phone: isPhone(), manager }), roomLight(gl, '/textures/room.webp', manager), ...FIRST.map(first)]);
       if (gone) return around.dispose();
       document.documentElement.dataset.veil = 'drawn'; // no longer by the page
       scene.environment = room = around;
@@ -68,28 +78,52 @@ function useWorld() {
       if (gone) return;
       shade.draw(gl, scene, 0);
       setWorld(made);
-      const quiet = new THREE.TextureLoader();
-      for (const name of LATER) await fetchPicture(name, quiet).catch(() => {});
-      const more = await made.more().catch(() => null);
-      if (gone) return;
-      if (more) {
+      const asked = new Map<string, Promise<unknown>>();
+      const fetchOnce = (name: string): Promise<unknown> => {
+        if (FIRST.includes(name)) return Promise.resolve();
+        if (!asked.has(name)) asked.set(name, name === SIDEBOARD ? sideboard() : later(name).catch(() => {}));
+        return asked.get(name)!;
+      };
+      const sideboard = async () => {
+        const more = await made.more().catch(() => null);
+        if (gone) return;
+        if (!more) { document.documentElement.dataset.row = 'none'; return; }
         for (const { id, shows } of ROW) {
-          const screen = screens.row[id];
-          const picture = pictures.current.get(shows);
-          if (picture) screen.now.value = screen.next.value = picture;
-          screen.panel.value.setScalar(+(shows === 'hub-panel'));
-          screen.power.value = 0;
+          screens.row[id].panel.value.setScalar(+(shows === 'hub-panel'));
+          screens.row[id].power.value = 0;
         }
         more.updateMatrixWorld(true);
         await gl.compileAsync(more, camera, scene);
         if (gone) return;
         setExtra(more);
-      } else document.documentElement.dataset.row = 'none';
-      document.documentElement.dataset.pictures = 'all';
+      };
+      // Three at a time, always what is needed next from where the visitor is now.
+      let everything = false;
+      ask.current = () => {
+        while (!gone && loading.current < 3) {
+          const name = (everything ? LATER : moved() ? wantedAt(useStore.getState().chapter, live.goal, innerWidth / innerHeight < 0.8) : []).find((each) => !asked.has(each));
+          if (!name) break;
+          loading.current++;
+          fetchOnce(name).finally(() => {
+            if (gone) return;
+            loading.current--;
+            if (LATER.every((each) => asked.has(each)) && !loading.current) document.documentElement.dataset.pictures = 'all';
+            ask.current();
+          });
+        }
+      };
+      document.documentElement.dataset.asks = 'yes';
+      all = () => { everything = true; ask.current(); };
+      addEventListener('hubmods-load-all', all); // for the tests, which photograph every chapter
+      ask.current();
     })().catch(() => useStore.setState({ failed: true }));
     const [own] = [pictures.current];
     return () => {
       gone = true;
+      removeEventListener('hubmods-load-all', all);
+      ask.current = () => {};
+      loading.current = 0;
+      delete document.documentElement.dataset.asks;
       delete document.documentElement.dataset.veil;
       own.forEach((texture) => texture.dispose());
       own.clear();
@@ -98,21 +132,7 @@ function useWorld() {
       scene.environment = null;
     };
   }, [gl, scene, camera]);
-  return { world, extra, shadows, pictures, shine };
-}
-
-/** The light a screen sends out with this picture: its mean colour. */
-function meanOf(image: HTMLImageElement) {
-  const canvas = document.createElement('canvas');
-  [canvas.width, canvas.height] = [24, 12];
-  const pen = canvas.getContext('2d', { willReadFrequently: true })!;
-  pen.imageSmoothingQuality = 'high';
-  pen.drawImage(image, 0, 0, 24, 12);
-  const { data } = pen.getImageData(0, 0, 24, 12);
-  const sum = new THREE.Color(0, 0, 0);
-  const each = new THREE.Color();
-  for (let i = 0; i < data.length; i += 4) sum.add(each.setRGB(data[i] / 255, data[i + 1] / 255, data[i + 2] / 255, THREE.SRGBColorSpace));
-  return sum.multiplyScalar(4 / data.length);
+  return { world, extra, shadows, pictures, shine, loading, ask };
 }
 
 /** The numbers of the panel, on a canvas of their own that is drawn anew only when they change. */
@@ -194,7 +214,7 @@ function inPicture(camera: THREE.PerspectiveCamera, middle: THREE.Vector3, size:
 
 type Held = { line: React.RefObject<HTMLDivElement | null>; fade: React.RefObject<HTMLCanvasElement | null>; most: number; sharpen: (to: number) => void };
 function Film({ line, fade, most, sharpen }: Held) {
-  const { world, extra, shadows, pictures, shine } = useWorld();
+  const { world, extra, shadows, pictures, shine, loading, ask } = useWorld();
   const numbers = useReadings();
   const keys = useTiles(world);
   const air = useAir(world);
@@ -294,6 +314,7 @@ function Film({ line, fade, most, sharpen }: Held) {
 
   function paint(progress: number, passed: number) {
     const now = kept.current;
+    ask.current();
     const story: Scene = sceneAt(progress, live.moved, middle);
     way(viewAt(progress), now.pose, slidAt(progress));
     aim(camera, now.pose);
@@ -453,7 +474,7 @@ function Film({ line, fade, most, sharpen }: Held) {
     const between = time - now.last;
     now.last = time;
     if (ownTurn) return; // it was asked for late, so it says nothing about the strength
-    if (now.sure || between >= 120 || pictures.current.size <= LATER.length) return;
+    if (now.sure || between >= 120 || loading.current) return;
     now.waits.push(between);
     if (now.waits.length > 60) now.waits.splice(0, 40);
     // Before / After draws the desk twice, but the camera stands still there: it may take longer.
