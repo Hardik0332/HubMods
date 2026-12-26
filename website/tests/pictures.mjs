@@ -1,8 +1,18 @@
-// Photographs the hub's interface for the 3D screens, so that both are the same: node tests/pictures.mjs
+// Photographs the hub's interface for the 3D screens, so that both are the same: node tests/pictures.mjs [phone]
 import { spawn } from 'node:child_process';
 import fs from 'node:fs';
 import sharp from 'sharp';
 import { chromium } from 'playwright-core';
+
+/** Smaller ones for phones, which have less memory for pictures. What the hub itself shows fills the whole
+ *  width of a phone, which has about 1,100 points across: with half the size its keys would be blurred. */
+async function forPhones() {
+  const LARGE = /^hub-(deck|display|panel)/;
+  const all = fs.readdirSync('public/textures').filter((file) => /^(hub|monitor|window)[a-z-]*\.webp$/.test(file) && !file.includes('-phone'));
+  const sizes = await Promise.all(all.map(async (file) => { const picture = sharp(`public/textures/${file}`); const { width } = await picture.metadata(); return (await picture.resize(width * (LARGE.test(file) ? 0.75 : 0.5)).webp({ quality: 84, alphaQuality: 90, smartSubsample: true }).toFile(`public/textures/${file.replace('.webp', '-phone.webp')}`)).size; }));
+  console.log(all.length, 'for phones,', Math.round(sizes.reduce((a, b) => a + b, 0) / 1024), 'KB');
+}
+if (process.argv[2] === 'phone') { await forPhones(); process.exit(); } // only these, from the pictures that are there
 
 const PORT = 3217;
 const server = spawn(process.execPath, ['node_modules/next/dist/bin/next', 'dev', '--port', String(PORT)], { env: { ...process.env, PICTURES: '1' }, stdio: 'pipe' });
@@ -34,8 +44,5 @@ try {
     }
   }));
   await browser.close();
-  // Half the size for phones, which have less memory for pictures.
-  const all = fs.readdirSync('public/textures').filter((file) => /^(hub|monitor|window)[a-z-]*\.webp$/.test(file) && !file.includes('-phone'));
-  const sizes = await Promise.all(all.map(async (file) => { const picture = sharp(`public/textures/${file}`); const { width } = await picture.metadata(); return (await picture.resize(width / 2).webp({ quality: 84, alphaQuality: 90, smartSubsample: true }).toFile(`public/textures/${file.replace('.webp', '-phone.webp')}`)).size; }));
-  console.log(all.length, 'for phones,', Math.round(sizes.reduce((a, b) => a + b, 0) / 1024), 'KB');
 } finally { server.kill(); }
+await forPhones();
