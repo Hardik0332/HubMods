@@ -1,7 +1,7 @@
 // All texts, links and facts of the website. Nothing is written anywhere else.
 //
 // address        where the page is, for search engines and for the preview when somebody shares it
-// download.url   the installer, beside the page: publish.mjs puts it there. With null, the buttons say "Coming soon"
+// download.url   the installer in the release on GitHub. publish.mjs compares it with the one in ../dist. With null, the buttons say "Coming soon"
 // contact        the address for questions. The page /terms shows ../docs/TERMS.md
 
 export const site = {
@@ -14,7 +14,7 @@ export const site = {
   address: 'https://hubmods.pages.dev' as string | null,
   contact: 'hardikrathod.dev@gmail.com' as string | null,
   download: {
-    url: '/HubMods-Setup-0.12.2.exe' as string | null,
+    url: 'https://github.com/Hardik0332/HubMods/releases/download/v0.12.2/HubMods-Setup-0.12.2.exe' as string | null,
     version: '0.12.2',
     size: '4.4 MB',
     systems: 'Windows 11, or Windows 10 version 2004 or later, 64-bit',

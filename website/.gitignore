@@ -8,5 +8,5 @@ workshop/out/
 next-env.d.ts
 *.tsbuildinfo
 tests/shots/
-# publish.mjs copies the installer here
+# The installer is in the release on GitHub, not here
 /public/*.exe
