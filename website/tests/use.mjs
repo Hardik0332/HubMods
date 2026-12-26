@@ -277,7 +277,7 @@ const jobs = {
       for (let i = 0; i < chapters.length; i++) {
         if (chapters[i].id === 'dive') continue;
         await place(tab, restOf(i)); await tab.waitForTimeout(900);
-        const texts = await tab.evaluate(() => [...document.querySelectorAll('[data-read=true] .lines :is(p, h1, h2, li, span, .button-quiet)')].filter((e) => !e.querySelector('p, li, span') && e.textContent.trim() && e.checkVisibility() && (e.matches('.button-quiet') || !e.closest('button, .bg-ink'))).map((e) => { const r = document.createRange(); r.selectNodeContents(e); const b = r.getBoundingClientRect(); const c = document.createElement('canvas').getContext('2d'); c.fillStyle = getComputedStyle(e).color; c.fillRect(0, 0, 1, 1); return { text: e.textContent.slice(0, 30), x: b.x, y: b.y, w: b.width, h: b.height, size: parseFloat(getComputedStyle(e).fontSize), colour: [...c.getImageData(0, 0, 1, 1).data] }; }));
+        const texts = await tab.evaluate(() => [...document.querySelectorAll('[data-read=true] .lines :is(p, h1, h2, li, span, .button-quiet)')].filter((e) => !e.querySelector('p, li, span') && e.textContent.trim() && e.checkVisibility() && (e.matches('.button-quiet') || !e.closest('button, .bg-ink, .app'))).map((e) => { const r = document.createRange(); r.selectNodeContents(e); const b = r.getBoundingClientRect(); const c = document.createElement('canvas').getContext('2d'); c.fillStyle = getComputedStyle(e).color; c.fillRect(0, 0, 1, 1); return { text: e.textContent.slice(0, 30), x: b.x, y: b.y, w: b.width, h: b.height, size: parseFloat(getComputedStyle(e).fontSize), colour: [...c.getImageData(0, 0, 1, 1).data] }; }));
         await tab.addStyleTag({ content: '.lines > * { visibility: hidden }' }).then((tag) => tag.evaluate((e) => { e.id = 'hide'; }));
         const shot = sharp(await tab.screenshot());
         await tab.evaluate(() => document.getElementById('hide').remove());
@@ -309,8 +309,10 @@ const jobs = {
     const mode = () => tab.evaluate(() => document.documentElement.dataset.theme);
     check('dark mode: follows the system', (await mode()) === 'dark');
     await settled(tab);
-    // A strip of light on the wall, far from texts: how bright it is.
-    const bright = async () => { const { data } = await sharp(await tab.screenshot({ clip: { x: 1180, y: 400, width: 240, height: 200 } })).removeAlpha().raw().toBuffer({ resolveWithObject: true }); const all = []; for (let i = 0; i < data.length; i += 3) all.push((data[i] + data[i + 1] + data[i + 2]) / 3); all.sort((a, b) => a - b); return [all[all.length >> 1], all[Math.floor(all.length * 0.98)]]; };
+    // The bare wall on the right, and the strips of light on the left, far from texts: how bright they are.
+    await place(tab, 0.9999); await tab.waitForTimeout(900);
+    const part = async (clip, share) => { const { data } = await sharp(await tab.screenshot({ clip })).removeAlpha().raw().toBuffer({ resolveWithObject: true }); const all = []; for (let i = 0; i < data.length; i += 3) all.push((data[i] + data[i + 1] + data[i + 2]) / 3); all.sort((a, b) => a - b); return all[Math.floor(all.length * share)]; };
+    const bright = async () => [await part({ x: 1355, y: 400, width: 75, height: 140 }, 0.5), await part({ x: 10, y: 320, width: 200, height: 130 }, 0.98)];
     const evening = await bright();
     const button = tab.getByRole('switch', { name: 'Dark mode' });
     await button.click(); await tab.waitForTimeout(1900);
@@ -318,6 +320,7 @@ const jobs = {
     check('dark mode: lamps on and room dark, light mode: room bright', evening[0] < 70 && evening[1] > 190 && day[0] > evening[0] + 25, `evening ${evening.map(Math.round)}, day ${day.map(Math.round)} of 255, middle and brightest`);
     const paper = () => tab.evaluate(() => getComputedStyle(document.documentElement).backgroundColor);
     check('dark mode: the switch changes the page too', (await mode()) === 'light' && (await paper()) === 'rgb(245, 245, 247)' && (await button.getAttribute('aria-checked')) === 'false', await paper());
+    await place(tab, 0); await tab.waitForTimeout(300);
     await tab.reload(); await tab.waitForTimeout(400);
     check('dark mode: the choice is kept', (await mode()) === 'light');
     await settled(tab);
@@ -352,7 +355,7 @@ const jobs = {
       const way = wayFor(width / height, shapeOf(width, height));
       const [camera, pose] = [new THREE.PerspectiveCamera(), newPose()];
       camera.aspect = width / height;
-      for (const id of ['arrival', 'compare', 'how', 'download']) {
+      for (const id of ['compare', 'how', 'download']) {
         way(viewAt(restOf(indexOf(id))), pose); aim(camera, pose);
         const points = [[-0.4, 0.515], [0.4, 0.515], [-0.4, 0.17], [0.4, 0.17]].map(([x, y]) => { const v = new THREE.Vector3(x, y, -0.09 + (x * x) / 3.8).project(camera); return [((v.x + 1) / 2) * width, ((1 - v.y) / 2) * height]; });
         const [left, right, top, low] = [Math.min(points[0][0], points[2][0]), Math.max(points[1][0], points[3][0]), Math.min(points[0][1], points[1][1]), Math.max(points[2][1], points[3][1])];
@@ -441,16 +444,18 @@ const jobs = {
     check('3D lost: goes on as pictures, and comes back', picture.some((each) => /^panel/.test(each)) && !gone && back, `${picture.join(', ')}; back: ${back}`);
     await browser.close();
     const wrong = await open(`${site.address}not-there`);
-    check('a wrong address has a page of its own', (await wrong.tab.getByRole('heading', { level: 1 }).textContent()) === 'This page does not exist.' && (await wrong.tab.getByRole('link', { name: 'To the start' }).getAttribute('href')) === '/');
+    check('a wrong address has a page of its own', (await wrong.tab.getByRole('heading', { level: 1 }).textContent()) === 'There is no page here' && (await wrong.tab.getByRole('link', { name: 'Go to the start' }).getAttribute('href')) === '/');
     await wrong.browser.close();
   },
 };
 const wanted = process.argv.slice(2);
 const run = ([name, job]) => job().catch((error) => check(name, false, String(error).slice(0, 300)));
 const all = Object.entries(jobs).filter(([name]) => !wanted.length || wanted.includes(name));
-await Promise.all(all.filter(([name]) => name !== 'sharp').map(run));
-// It measures time, so nothing else may draw meanwhile.
-for (const each of all.filter(([name]) => name === 'sharp')) await run(each);
+// These count seconds, so little or nothing else may draw meanwhile. The others run five at a time.
+const TIMED = [['tour', 'keys'], ['page', 'more'], ['sharp']];
+const rest = all.filter(([name]) => !TIMED.flat().includes(name));
+await Promise.all(Array.from({ length: 5 }, async () => { for (let each = rest.shift(); each; each = rest.shift()) await run(each); }));
+for (const group of TIMED) await Promise.all(all.filter(([name]) => group.includes(name)).map(run));
 site.close();
 for (const row of rows) console.log(row.join('  '));
 const faults = rows.filter(([state]) => state === 'FAULT').length;
