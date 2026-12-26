@@ -208,7 +208,7 @@ const jobs = {
     for (const [name, good, more] of said) check(`download: what ${name} is told`, good, more);
     if (facts.url) {
       // The three buttons of a PC give the installer itself, and on a phone they lead to the end of the film.
-      const own = createHash('sha256').update(fs.readFileSync(`../dist${facts.url}`)).digest('hex');
+      const own = createHash('sha256').update(fs.readFileSync(`../dist/${facts.url.split('/').pop()}`)).digest('hex');
       const { browser, tab } = await open(site.address);
       await settled(tab);
       for (const [where, id] of [['header', 'arrival'], ['#arrival', 'arrival'], ['#download', 'download']]) {
@@ -217,7 +217,7 @@ const jobs = {
         if (others) check('download: on a PC there is one main button', false, 'also “Try it yourself”');
         const [got] = await Promise.all([tab.waitForEvent('download'), tab.locator(`${where} a[href="${facts.url}"]`).click()]);
         const same = createHash('sha256').update(fs.readFileSync(await got.path())).digest('hex') === own;
-        check(`download: the button in ${where} gives the installer`, same && got.suggestedFilename() === facts.url.slice(1), got.suggestedFilename());
+        check(`download: the button in ${where} gives the installer`, same && got.suggestedFilename() === facts.url.split('/').pop(), got.suggestedFilename());
       }
       await browser.close();
       const phone = await open(site.address, { width: 390, height: 844, touch: true });
