@@ -275,6 +275,13 @@ const jobs = {
     const top = await tab.locator('#notes').evaluate((e) => e.getBoundingClientRect().top);
     check('the links below the button lead to the details', top > 40 && top < 200, `${top.toFixed(0)} points from the top`);
     const links = await tab.locator('a[target=_blank]').evaluateAll((all) => all.map((e) => e.href));
+    for (const width of [768, 820, 1024]) {
+      const own = await open(site.address, { width, height: 900 });
+      const [broken, right] = await own.tab.evaluate(() => [[...document.querySelectorAll('header nav ul span')].filter((e) => e.getBoundingClientRect().height > 30).length, innerWidth - [...document.querySelectorAll('header nav a')].at(-1).getBoundingClientRect().right]);
+      check(`the header fits in one line at ${width} px`, !broken && right > 16, `${broken} broken, ${right.toFixed(0)} px to the edge`);
+      await own.browser.close();
+    }
+    check('HubMods and its maker on GitHub are linked', ['https://github.com/Hardik0332/HubMods', 'https://github.com/Hardik0332'].every((each) => links.includes(each)));
     check('links to others are safe addresses', links.length >= 4 && links.every((each) => each.startsWith('https://')), [...new Set(links)].join(', '));
     await browser.close();
   },
