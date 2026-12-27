@@ -2,6 +2,7 @@
 name = "relay"
 version = "0.12.2"
 edition = "2024"
+license = "MIT"
 publish = false
 description = "The part of HubMods that runs inside WSL"
 

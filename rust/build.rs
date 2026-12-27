@@ -23,6 +23,6 @@ fn main() {
         .set("FileDescription", "HubMods")
         .set("ProductName", "HubMods")
         .set("OriginalFilename", "HubMods.exe")
-        .set("LegalCopyright", "© 2026 Hardik Rathod. All rights reserved.");
+        .set("LegalCopyright", "© 2026 Hardik Rathod. MIT License.");
     about.compile().expect("the Windows SDK has what it takes");
 }

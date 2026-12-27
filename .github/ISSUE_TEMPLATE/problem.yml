@@ -1,0 +1,39 @@
+name: Problem
+description: Something does not work
+labels: [bug]
+body:
+  - type: textarea
+    id: what
+    attributes:
+      label: What happens?
+      description: What did you do, what did you expect, and what happened instead? Pictures help.
+    validations:
+      required: true
+  - type: dropdown
+    id: part
+    attributes:
+      label: Where?
+      options: [Deck, Display, Panel, Installing or connecting, The HubMods window, The website, Something else]
+    validations:
+      required: true
+  - type: input
+    id: screen
+    attributes:
+      label: Your screen
+      placeholder: Nest Hub (2nd gen)
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: Version of HubMods
+      description: In the app under Settings.
+      placeholder: 0.12.2
+    validations:
+      required: true
+  - type: textarea
+    id: log
+    attributes:
+      label: Lines from the log, if you like
+      description: In the app under Settings, "Open the log". It holds names of your devices and addresses in your home network. Everyone can read what you write here, so remove what you do not want to share.
+      render: text

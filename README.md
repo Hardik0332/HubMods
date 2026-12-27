@@ -8,15 +8,18 @@
 
 A Windows app for the Nest Hub and other screens with a browser.
 
-**[Website and download](https://hubmods.pages.dev/)**
+**[Website and download](https://hubmods.pages.dev/)** · **[Report a problem](https://github.com/Hardik0332/HubMods/issues/new?template=problem.yml)** · **[Share an idea](https://github.com/Hardik0332/HubMods/issues/new?template=idea.yml)**
 
 ![Windows 10 and 11](https://img.shields.io/badge/Windows-10%20%7C%2011-2b6fd6)
+[![MIT License](https://img.shields.io/badge/licence-MIT-8a63d2)](LICENSE)
 ![Made with Rust](https://img.shields.io/badge/made%20with-Rust-b7410e)
 ![Tested on a Nest Hub, 2nd gen](https://img.shields.io/badge/tested%20on-Nest%20Hub%202nd%20gen-2e9e6b)
 
 <a href="docs/media/hubmods.mp4"><img src="docs/media/film.webp" width="100%" alt="A Nest Hub on a desk. It shows a deck of keys, then a Windows desktop, then a panel with clock and music."></a>
 
 <sub>Click the film to open it as a video in full quality.</sub>
+
+⭐ **Do you like HubMods? Please give it a star.** It helps other people find it.
 
 </div>
 
@@ -154,7 +157,19 @@ The result is in `dist`. `HubMods.exe --data <folder>` runs next to an installed
 | Read more | |
 |---|---|
 | [Screens](docs/SCREENS.md) | What works on which device |
-| [Licence](LICENSE) · [Terms](docs/TERMS.md) · [Third-party notices](THIRD_PARTY_NOTICES.md) | What applies, and what it builds on |
+| [MIT License](LICENSE) · [Terms](docs/TERMS.md) · [Third-party notices](THIRD_PARTY_NOTICES.md) | What applies, and what it builds on |
+
+## Problems and ideas
+
+HubMods gets better with what you tell us. You only need a GitHub account:
+
+- 🐞 **Something does not work?** [Report a problem](https://github.com/Hardik0332/HubMods/issues/new?template=problem.yml)
+- 💡 **Something is missing?** [Share an idea](https://github.com/Hardik0332/HubMods/issues/new?template=idea.yml)
+- 📱 **You have another screen?** [Tell us whether it works](https://github.com/Hardik0332/HubMods/issues/new?template=screen.yml). So far, only the Nest Hub (2nd gen) was tested.
+
+You can also change the code yourself and send a pull request. For larger changes, please open an issue first. By sending one, you agree that your change is under the MIT License, too.
+
+And if HubMods is useful to you, [⭐ star it on GitHub](https://github.com/Hardik0332/HubMods).
 
 ## Status
 
@@ -169,4 +184,6 @@ The desk and the devices are drawn on a computer. In the film, the keys and the 
 
 </details>
 
-© 2026 Hardik Rathod. All rights reserved. You may read this source code, but not use, copy, change or share it without permission: see the [licence](LICENSE). For the app itself, the [terms of use](docs/TERMS.md) apply. Parts from other projects stay under their own licences, listed in the third-party notices.
+## Licence
+
+HubMods is open source under the [MIT License](LICENSE), © 2026 Hardik Rathod. Parts from other projects stay under their own licences, listed in the [third-party notices](THIRD_PARTY_NOTICES.md).

@@ -2,6 +2,7 @@
 name = "hubmods"
 version = "0.12.2"
 edition = "2024"
+license = "MIT"
 publish = false
 description = "Turns a smart display into a touch Stream Deck, a second screen or a desk panel"
 

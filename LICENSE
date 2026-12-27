@@ -1,69 +1,21 @@
-HubMods Licence
+MIT License
 
-Copyright (c) 2026 Hardik Rathod. All rights reserved.
+Copyright (c) 2026 Hardik Rathod
 
-This is not an open-source licence.
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
 
-1. What it covers
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
 
-This licence covers everything in this repository that was made for HubMods:
-the source code, the documents, the texts, the pictures, the film, the 3D
-models, the website and the design (together "the Material").
-
-2. What you may do
-
-You may read the Material on GitHub. GitHub's Terms of Service also let its
-users view and fork public repositories on GitHub. This licence gives no
-permission beyond that, for a fork neither.
-
-You may install and use the finished HubMods app, free of charge, under the
-terms of use in docs/TERMS.md.
-
-3. What you may not do
-
-Without written permission from Hardik Rathod, you may not, in whole or in
-part:
-
-- use the Material in another program, website, product or service
-- copy it, except as section 2 allows
-- change it, translate it, or make anything based on it
-- publish, share, sell, rent, lend or sublicense it
-- build the app or the website from it, for yourself or for others
-- use it to train, test or improve software that generates code, text or
-  pictures
-- remove or change notices about who owns it, or present it as your own
-
-4. Parts made by others
-
-Some parts come from other projects. Their own licences apply to those parts
-and come before this one. They are listed in THIRD_PARTY_NOTICES.md, in
-driver/LICENSE.txt, in installer/licences and in website/CREDITS.md. Nothing
-here takes away a right that those licences give you.
-
-5. Names
-
-This licence gives no right to use the name HubMods or its logo.
-
-6. Contributions
-
-If you offer a change, such as a pull request, you confirm that it is your own
-work, and you allow Hardik Rathod to use, change and publish it as part of
-HubMods, without payment and without a time limit.
-
-7. Ending
-
-Any permission ends at once if you break this licence. You then have to delete
-all copies.
-
-8. No guarantee, no liability
-
-THE MATERIAL IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
-IMPLIED. AS FAR AS THE LAW ALLOWS, HARDIK RATHOD IS NOT LIABLE FOR ANY CLAIM OR
-DAMAGE THAT COMES FROM THE MATERIAL OR ITS USE. Rights that the law gives you
-and that cannot be excluded stay as they are.
-
-9. Law and contact
-
-The law of India applies.
-
-To ask for permission: hardikrathod.dev@gmail.com
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.

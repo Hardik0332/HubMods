@@ -1,26 +1,22 @@
 # HubMods: terms of use
 
-In effect since 26 December 2026.
+In effect since 27 December 2026.
 
-**In short:** you may use HubMods for free on your own PCs. You may not copy, sell or change it. It comes without a guarantee. It is not made or approved by Elgato, Google or Amazon.
-
-By installing or using HubMods you agree to these terms. If you do not agree, do not install it, or uninstall it.
+**In short:** HubMods is free and open source under the MIT License. You may use, copy, change and share it. It comes without a guarantee. It is not made or approved by Elgato, Google or Amazon.
 
 ## 1. What you may do
 
-HubMods belongs to Hardik Rathod. You get permission to install it and use it, free of charge, on PCs that you own or look after, at home or at work. This permission is personal, cannot be passed on, and does not make you an owner of HubMods.
+HubMods is made by Hardik Rathod. You may use it free of charge, at home and at work, and you may copy, change, share and sell it, as the MIT License says. Its text and the source code are at https://github.com/Hardik0332/HubMods. If anything here differs from the MIT License, the MIT License counts.
 
-## 2. What you may not do
+## 2. What to keep in mind
 
-- Share, upload, sell, rent or lend HubMods or its installer. Send people to https://hubmods.pages.dev instead.
-- Change HubMods, or make another product from it.
-- Take HubMods apart to get at its source code, except where the law gives you that right.
-- Remove notices about who owns it.
-- Use HubMods for anything illegal, or to control devices without the permission of their owner.
+- If you pass on HubMods or a larger part of it, keep the copyright notice and the text of the MIT License with it.
+- The safe place to download it is https://hubmods.pages.dev or the page on GitHub. Nobody checks copies from elsewhere.
+- Only control devices that are yours, or whose owner agrees.
 
 ## 3. Parts made by others
 
-HubMods contains open-source parts, listed in its `licenses` folder. Their own licences apply to them and come before these terms. One of them is the Virtual Display Driver. HubMods installs it only when you add the extra monitor, and removes it when you remove that monitor.
+HubMods contains open-source parts, listed in its `licenses` folder. Their own licences apply to them. One of them is the Virtual Display Driver. HubMods installs it only when you add the extra monitor, and removes it when you remove that monitor.
 
 HubMods also works with things it does not contain, such as the Stream Deck app, PhoneBox, Windows Subsystem for Linux, WebView2, and the DashCast page that opens HubMods on a Google display. The terms of their makers apply to those.
 
@@ -52,12 +48,14 @@ As far as the law allows, Hardik Rathod is not liable for damage that comes from
 
 ## 8. Changes and ending
 
-New versions can come with new terms, which are shown on https://hubmods.pages.dev/terms. They apply once you install such a version.
+New versions can come with new terms, which are shown on https://hubmods.pages.dev/terms. What you received under the MIT License stays under it.
 
-Your permission ends if you break these terms. You then have to uninstall HubMods. You can end it yourself at any time by uninstalling it.
+You can stop using HubMods at any time by uninstalling it.
 
 ## 9. Law and contact
 
 The law of India applies, as well as the consumer protection of the country you live in.
+
+Problems and ideas: https://github.com/Hardik0332/HubMods/issues
 
 Questions: hardikrathod.dev@gmail.com
