@@ -165,7 +165,7 @@ HubMods gets better with what you tell us. You only need a GitHub account:
 
 - 🐞 **Something does not work?** [Report a problem](https://github.com/Hardik0332/HubMods/issues/new?template=problem.yml)
 - 💡 **Something is missing?** [Share an idea](https://github.com/Hardik0332/HubMods/issues/new?template=idea.yml)
-- 📱 **You have another screen?** [Tell us whether it works](https://github.com/Hardik0332/HubMods/issues/new?template=screen.yml). So far, only the Nest Hub (2nd gen) was tested.
+- 📱 **You have another screen?** [Tell us whether it works](https://github.com/Hardik0332/HubMods/issues/new?template=screen.yml). Of all smart displays, only the Nest Hub (2nd gen) was tested so far.
 
 You can also change the code yourself and send a pull request. For larger changes, please open an issue first. By sending one, you agree that your change is under the MIT License, too.
 
