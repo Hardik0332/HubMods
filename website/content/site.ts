@@ -159,6 +159,9 @@ export type Sheet = { title: string; text: string; groups: { title: string; rows
 export const links = {
   streamDeck: 'https://www.elgato.com/s/stream-deck-app',
   phoneBox: 'https://github.com/ersinkoc/phonebox/releases/latest',
+  /** HubMods itself, and who made it. */
+  gitHub: 'https://github.com/Hardik0332/HubMods',
+  maker: 'https://github.com/Hardik0332',
 } as const;
 
 const SWITCH = 'With the small buttons at the top of the display, you switch between Deck, Display and Panel. You choose which ones you want there.';
@@ -355,7 +358,7 @@ export const details = {
     current: 'Version 0.12.2 is from 25 December 2026.',
   },
   small: 'HubMods is an unofficial, personal project. It is not made, approved or supported by Elgato, Google, Amazon or Microsoft. Stream Deck, Nest Hub, Echo Show and Windows are trademarks of their owners.',
-  owner: '© 2026 Hardik Rathod',
+  owner: 'Hardik Rathod',
 } as const;
 
 /** Under the large button, for the device the visitor uses. */

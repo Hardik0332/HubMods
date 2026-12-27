@@ -1,11 +1,12 @@
 'use client';
 import { useEffect, useRef, useState } from 'react';
-import { nav, site, skip, texts, tour } from '@/content/site';
+import { links, nav, site, skip, texts, tour } from '@/content/site';
 import { chapters } from '@/experience/chapters';
 import { goTo, skipFilm } from '@/lib/scroll';
 import { live, useStore } from '@/lib/store';
 import { stopTour } from '@/lib/tour';
 import { DownloadButton } from './DownloadButton';
+import { GitHubMark } from './GitHubMark';
 import { Logo } from './Logo';
 import { ThemeButton } from './ThemeButton';
 
@@ -51,14 +52,18 @@ export function Nav() {
   return (
     <header className={`fixed inset-x-0 top-0 z-30 text-ink ${open ? 'max-md:bg-paper' : ''}`}>
       <div aria-hidden className="edge"><i /><i /><i /><i /><i /></div>
-      <nav aria-label="Main" className="relative flex h-[52px] items-center gap-6 px-(--side)">
+      <nav aria-label="Main" className="relative flex h-[52px] items-center gap-6 px-(--side) md:gap-5 lg:gap-6">
         <a href="#arrival" onClick={(event) => { event.preventDefault(); setOpen(false); goTo(0); }} className="flex items-center gap-2.5 text-intro font-semibold"><Logo />{site.name}</a>
-        <ul className="ml-auto hidden gap-6 md:flex">{items}</ul>
+        <ul className="ml-auto hidden gap-6 whitespace-nowrap md:flex md:gap-4 lg:gap-6">{items}</ul>
         <button ref={menu} type="button" aria-expanded={open} aria-controls="menu" onClick={() => setOpen(!open)} className="ml-auto h-11 px-2 text-small md:hidden">{open ? 'Close' : 'Menu'}</button>
+        <a href={links.gitHub} target="_blank" rel="noopener" aria-label="HubMods on GitHub (opens in a new tab)" title="HubMods on GitHub" className="-mx-3 hidden size-11 flex-none place-content-center rounded-round transition-colors duration-100 hover:bg-ink/8 active:bg-ink/15 lg:grid"><GitHubMark /></a>
         <ThemeButton />
         {site.download.url && <DownloadButton size="small" className="max-md:hidden" />}
       </nav>
-      <ul id="menu" hidden={!open} className="relative bg-paper px-(--side) pb-4 md:hidden">{items}</ul>
+      <ul id="menu" hidden={!open} className="relative bg-paper px-(--side) pb-4 md:hidden">
+        {items}
+        <li><a href={links.gitHub} target="_blank" rel="noopener" onClick={() => setOpen(false)} className="flex h-11 items-center gap-2.5 text-small text-ink/80"><GitHubMark size={16} />GitHub<span className="sr-only"> (opens in a new tab)</span></a></li>
+      </ul>
     </header>
   );
 }

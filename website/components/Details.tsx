@@ -98,6 +98,7 @@ export function Details() {
 
         <footer className={`${line} grid gap-4 pt-6 text-fine text-quiet`}>
           <ul className="flex flex-wrap gap-x-6 gap-y-2 text-ink">
+            <li><a href={links.gitHub} target="_blank" rel="noopener" className="link">HubMods on GitHub<span className="sr-only"> (opens in a new tab)</span></a></li>
             <li><a href={links.streamDeck} target="_blank" rel="noopener" className="link">Stream Deck app<span className="sr-only"> (opens in a new tab)</span></a></li>
             <li><a href={links.phoneBox} target="_blank" rel="noopener" className="link">PhoneBox<span className="sr-only"> (opens in a new tab)</span></a></li>
             {site.contact && <li><a href={`mailto:${site.contact}`} className="link">{site.contact}</a></li>}
@@ -105,7 +106,7 @@ export function Details() {
             <li><a href="#arrival" className="link">Back to the start</a></li>
           </ul>
           <p className="max-w-[680px]">{details.small}</p>
-          <p>{details.owner}. Version {site.download.version}.</p>
+          <p>© 2026 <a href={links.maker} target="_blank" rel="noopener" className="link text-ink">{details.owner}<span className="sr-only"> on GitHub (opens in a new tab)</span></a>. Version {site.download.version}.</p>
         </footer>
       </div>
     </div>
