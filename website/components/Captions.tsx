@@ -7,7 +7,7 @@ import { readingsAt } from '@/interface/readings';
 import { goTo } from '@/lib/scroll';
 import { live, useStore } from '@/lib/store';
 import { Getting } from './Getting';
-import { FirstButton } from './DownloadButton';
+import { FirstButtons } from './DownloadButton';
 import { hasMore, MoreButton } from './Sheets';
 import { TourButton } from './TourButton';
 
@@ -60,8 +60,8 @@ function Words({ id, index }: { id: ChapterId; index: number }) {
         {id === 'tabs' && <TourButton className="mt-3 md:mt-5 low:mt-2 low:h-8" />}
         {index === 0 && (
           <div className="mt-4 flex flex-col items-start gap-2.5 md:mt-6 low:mt-3">
-            <div className="flex flex-wrap items-center gap-3 low:gap-2"><FirstButton /><TourButton className="low:h-9 low:px-3.5" /></div>
-            <p className={`text-fine text-balance ${quiet}`}>{site.download.url ? `${site.download.price}. Version ${site.download.version}, ${site.download.size}. ` : `${site.download.waiting} for `}{site.download.systems}.</p>
+            <div className="flex flex-wrap items-center gap-3 low:gap-2"><FirstButtons /></div>
+            <p className={`text-fine text-balance! ${quiet}`}>{site.download.url ? `${site.download.price}. Version ${site.download.version}, ${site.download.size}. ` : `${site.download.waiting} for `}{site.download.systems}.</p>
           </div>
         )}
         {id === 'download' && <Getting />}
