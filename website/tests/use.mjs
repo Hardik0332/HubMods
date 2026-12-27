@@ -254,12 +254,17 @@ const jobs = {
       await settled(tab);
       for (const [where, id] of [['header', 'arrival'], ['#arrival', 'arrival'], ['#download', 'download']]) {
         await place(tab, restOf(indexOf(id))); await tab.waitForTimeout(700);
-        const others = await tab.locator('#arrival a[href="#try"]').isVisible();
-        if (others) check('download: on a PC there is one main button', false, 'also “Try it yourself”');
         const [got] = await Promise.all([tab.waitForEvent('download'), tab.locator(`${where} a[href="${facts.url}"]`).click()]);
         const same = createHash('sha256').update(fs.readFileSync(await got.path())).digest('hex') === own;
         check(`download: the button in ${where} gives the installer`, same && got.suggestedFilename() === facts.url.split('/').pop(), got.suggestedFilename());
       }
+      // Beside the download, one press leads to the display that can be used right away.
+      await place(tab, 0); await tab.waitForTimeout(500);
+      const tries = tab.locator('#arrival a[href="#try"]').filter({ visible: true });
+      check('start: on a PC there is one main button, and a quiet one to try the display', (await tries.count()) === 1 && /button-quiet/.test(await tries.getAttribute('class')));
+      await tries.click();
+      await tab.waitForFunction(() => { const page = document.querySelector('#hub-page'); return page && getComputedStyle(page).visibility === 'visible' && getComputedStyle(page).opacity > 0.9; }, null, { timeout: 8000 }).catch(() => {});
+      check('start: it leads to the display that can be used', inRest(await progress(tab), 'try') && (await tab.locator('#try').getByRole('heading', { name: 'Try the display right here' }).isVisible()), `${(await progress(tab)).toFixed(3)}`);
       await browser.close();
       const phone = await open(site.address, { width: 390, height: 844, touch: true });
       await settled(phone.tab);
