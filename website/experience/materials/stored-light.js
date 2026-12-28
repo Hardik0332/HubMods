@@ -4,7 +4,11 @@ import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
 import { ROW } from '../row.js';
-import { CASTS, shade, sunlight, WAY } from './sun.js';
+import { airTime, CASTS, shade, sunlight, WAY } from './sun.js';
+import { surfaceFor } from './surfaces.js';
+import { shutter } from './motion.js';
+import { hardware } from './hardware.js';
+import { BEZEL, GLASS, finish, trim } from './finishes.js';
 import { READINGS_GLSL } from './tiles.js';
 
 const RANGE = 'vec4(1.25, .6, 2.5, 1.25)'; // as in bake.mjs
@@ -40,6 +44,7 @@ export const light = {
   /** How much a bright room throws back into its dark corners. */
   lift: { value: 0 },
   shape: { value: 0 },
+  sweep: { value: .17 },
 };
 const picture = () => ({ value: /** @type {THREE.Texture} */ (BLACK) });
 /** What the numbers of the panel are drawn on, and where they belong. The tiles use the same. */
@@ -73,16 +78,16 @@ const POOL_GLSL = `
   vec3 inPool(vec2 bumps, float rough) {
     vec2 at = gl_FragCoord.xy * uPoolAt;
     at.x = 1. - at.x;
-    at += bumps * vec2(-.01, .022);
+    at += bumps * vec2(-.005, .009);
     // How far away is it? First roughly, then where it is that far away.
     float hit = 1. / max((1. - textureLod(uPool, at, 3.).a) * uPoolHow.x, .08);
-    float wide = clamp(hit - vViewPosition.z, 0., 1.6) * rough * rough * .62 * uPoolHow.z / hit;
+    float wide = clamp(hit - vViewPosition.z, 0., 1.6) * rough * rough * .25 * uPoolHow.z / hit;
     float size = log2(max(wide * uPoolHow.y * .9, 1.));
     vec3 sum = vec3(0.);
     for (int i = 0; i < 4; i++) {
       vec3 c = textureLod(uPool, at + vec2(0., (float(i) - 1.5) * wide * 1.1), size).rgb;
       c *= c * (.7 + .3 * c);
-      sum += c * (1. + 5. * c.r * c.r * c.r);
+      sum += c * (1. + 1.4 * max(c.r, max(c.g, c.b)));
     }
     return sum * .25;
   }`;
@@ -90,7 +95,7 @@ const POOL_GLSL = `
 /** What the wood can mirror is on this layer: only large things, and of the wall only what is low, because
  *  the camera looks from low down. Each of them costs one more drawing. */
 export const MIRRORED = 2;
-const LOW = /^(wall$|wall_strip|(desk|side)_strip|backdrop_(walnut|black)|hub_(chalk|glass|base|screen)$|monitor_(screen|graphite|aluminium|dark_metal)$|pc_(case_black|black)$|lamp_white|headphones_graphite_soft|used_glaze$|potted|device)/;
+const LOW = /^(wall$|wall_strip|(desk|side)_strip|backdrop_walnut|hub_(glass|base|screen)$|monitor_screen$|pc_case_black$|keyboard_aluminium$|mouse_graphite_soft$|used_glaze$|potted_plant_04_pot$|device)/;
 
 /** While the lens is open, the picture keeps in its alpha how far out of focus each point is. */
 function focus(shader) {
@@ -105,11 +110,12 @@ function clear(material, source) {
   Object.assign(material, { blending: THREE.CustomBlending, blendSrc: source, blendDst: THREE.OneMinusSrcAlphaFactor, blendSrcAlpha: THREE.ZeroFactor, blendDstAlpha: THREE.OneFactor });
 }
 
-function lay(material, { picture, monitor, part, inside, screen, taps, slats, coated, wood }) {
+function lay(material, { picture, monitor, part, inside, screen, taps, slats, coated, wood, bezel, cover, tower, surface, rotor, keycap }) {
+  const spill = !inside && !screen && (part === 'r' || part === 'g' || surface.length > 0);
   // The light of the hub on what lies before it: for each corner, or for each point of the desk.
-  const [corners, points, leaf] = [!picture && !inside, part === 'r' || part === 'g', /^leaf/.test(material.name)];
+  const [corners, points, leaf] = [!picture && !inside, part === 'r' || part === 'g', /^(leaf|potted_plant_04_leaves)/.test(material.name)];
   material.onBeforeCompile = (shader) => {
-    Object.assign(shader.uniforms, { uSky: light.sky, uKey: light.key, uGlow: inside ? light.inside : light.glow, uMonitor: light.monitor, uHub: light.hub, uShape: light.shape, uShade: shade.map, uNear: shade.near, uLeaves: shade.leaves, uShadeOn: shade.on, uMirror: light.mirror, uPool: light.pool, uPoolHow: light.poolHow, uPoolAt: light.poolAt, uWall: light.wall, uLift: light.lift, uKeyWay: { value: WAY }, uLight: { value: picture }, uFromMonitor: { value: monitor } });
+    Object.assign(shader.uniforms, { uAirTime: airTime, uSky: light.sky, uKey: light.key, uGlow: inside ? light.inside : light.glow, uMonitor: light.monitor, uHub: light.hub, uShape: light.shape, uShade: shade.map, uNear: shade.near, uLeaves: shade.leaves, uShadeOn: shade.on, uMirror: light.mirror, uPool: light.pool, uPoolHow: light.poolHow, uPoolAt: light.poolAt, uWall: light.wall, uLift: light.lift, uKeyWay: { value: WAY }, uLight: { value: picture }, uFromMonitor: { value: monitor } });
     shader.vertexShader = shader.vertexShader
       .replace('#include <common>', `#include <common>\n${picture ? 'attribute vec2 uv1; varying vec2 vLightAt;' : 'attribute vec4 _light; varying vec4 vLight;'} varying vec3 vPlace; ${corners ? `varying float vHub; ${HUB_GLSL}` : ''}`)
       .replace('#include <project_vertex>', `#include <project_vertex>
@@ -121,7 +127,8 @@ function lay(material, { picture, monitor, part, inside, screen, taps, slats, co
         uniform vec3 uSky, uKey, uGlow, uMonitor, uKeyWay, uMirror; uniform float uLift; uniform sampler2D uLight, uFromMonitor; varying vec3 vPlace;
         varying ${picture ? 'vec2 vLightAt' : 'vec4 vLight'};
         ${corners ? 'uniform vec3 uHub; varying float vHub;' : points ? `uniform vec3 uHub; ${HUB_GLSL}` : ''}
-        ${wood ? POOL_GLSL : ''}
+        ${wood || part === 'g' ? POOL_GLSL : ''}
+        ${bezel || cover || tower ? GLASS : ''}
         ${inside ? '' : sunlight(taps)}`)
       .replace('#include <lights_fragment_end>', `{
         vec4 stored = ${picture ? `vec4(texture2D(uLight, vLightAt).rgb, ${part ? `texture2D(uFromMonitor, vLightAt).${part}` : '0.'})` : 'vLight'};
@@ -132,6 +139,15 @@ function lay(material, { picture, monitor, part, inside, screen, taps, slats, co
         vec3 way = normalize((viewMatrix * vec4(uKeyWay, 0.)).xyz);
         float raised = clamp((dot(normal, up) + 1.5) / (dot(nonPerturbedNormal, up) + 1.5), .5, 1.5);
         irradiance = PI * (uSky * stored.r * raised + uKey * stored.g + uGlow * stored.b + uMonitor * stored.a${corners ? ' + uHub * vHub' : points ? ' + uHub * fromHub(vPlace, vec3(0., 1., 0.))' : ''});
+        ${spill ? `// Diffuse spill from the nearest section of the curved display.
+        vec2 uv = clamp(vec2(.5 + vPlace.x/.797,.5+(vPlace.y-.342)/.333),.12,.88);
+        vec3 emission = mix(textureLod(uFeed,uv,6.8).rgb,textureLod(uTo,uv,6.8).rgb,uBlend);
+        vec3 delta = vec3((uv.x-.5)*.797,(uv.y-.5)*.333+.342,-.067)-vPlace;
+        vec3 front = inverseTransformDirection(normal,viewMatrix);
+        float attenuation = max(0.,dot(front,normalize(delta))) * smoothstep(0.,.105,-delta.z);
+        irradiance += PI * uLit * emission * .118 * attenuation / (.078+dot(delta,delta));
+        // Warm reflected light from the walnut on downward facing surfaces.
+        irradiance += uKey * vec3(.075,.039,.016) * max(.0,-front.y) * exp(-6.5*abs(vPlace.y));` : ''}
         iblIrradiance = vec3(0.);
         ${inside ? '' : `{
           vec3 face = inverseTransformDirection(nonPerturbedNormal, viewMatrix);
@@ -150,12 +166,22 @@ function lay(material, { picture, monitor, part, inside, screen, taps, slats, co
         float open = clamp(stored.r, 0., 1.);
         float seen = clamp(pow(max(dot(geometryNormal, geometryViewDir), 0.) + open, exp2(-16. * material.roughness - 1.)) - 1. + open, 0., 1.);
         radiance *= seen * uMirror;
-        ${wood ? 'if (uPoolHow.w > 0.) radiance = inPool((normal - nonPerturbedNormal).xy, material.roughness);' : ''}
+        ${wood || part === 'g' ? `if (uPoolHow.w > 0. && dot(up, nonPerturbedNormal) > .9) {
+          vec3 local = inPool((normal - nonPerturbedNormal).xy, material.roughness);
+          radiance = mix(radiance * .18, local * ${wood ? '1.32' : '.86'}, .96);
+        }` : ''}
         #ifdef USE_CLEARCOAT
           clearcoatRadiance *= mix(open, 1., .35) * uMirror;
         #endif
       }
       #include <lights_fragment_end>`);
+    if (bezel || cover || tower) {
+      const highlights = bezel ? BEZEL : tower
+        ? 'outgoingLight += .076 * reflectRoom(geometryNormal, geometryViewDir, .45);'
+        : 'outgoingLight += .045 * uGloss * reflectRoom(geometryNormal, geometryViewDir, .52);';
+      shader.fragmentShader = shader.fragmentShader.replace('#include <opaque_fragment>', highlights + '\n#include <opaque_fragment>');
+    }
+    if (surface) shader.fragmentShader = shader.fragmentShader.replace('#include <opaque_fragment>', `{ ${surface} }\n#include <opaque_fragment>`);
     if (part === 'b') shader.fragmentShader = shader.fragmentShader.replace('#include <common>', '#include <common>\nuniform vec3 uWall;').replace('#include <map_fragment>', '#include <map_fragment>\ndiffuseColor.rgb *= uWall;');
     // Every slat is another piece of wood.
     if (slats) shader.fragmentShader = shader.fragmentShader.replace('#include <map_fragment>', `#include <map_fragment>
@@ -163,6 +189,21 @@ function lay(material, { picture, monitor, part, inside, screen, taps, slats, co
     if (coated) { // the black edge around a picture mirrors as little as the picture itself
       shader.uniforms.uGloss = screens.hub.gloss;
       shader.fragmentShader = shader.fragmentShader.replace('#include <common>', '#include <common>\nuniform float uGloss;').replace('#include <lights_fragment_end>', 'irradiance *= uGloss; radiance *= uGloss * .24; clearcoatRadiance *= uGloss * .24; clearcoatSpecularDirect *= .1; reflectedLight.directSpecular *= .1;\n#include <lights_fragment_end>');
+    }
+    if (keycap) {
+      // Concave key tops run across the whole row, including the wide modifiers.
+      shader.fragmentShader = shader.fragmentShader.replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
+        vec2 row = mat2(.99939,.03499,-.03499,.99939) * (vPlace.xz - vec2(-.03,.225));
+        float lip = fract(row.y/.019 + .055)*2.-1.;
+        float top = smoothstep(.80,.96,inverseTransformDirection(normal,viewMatrix).y);
+        normal = normalize(normal - mat3(viewMatrix)*vec3(.035,0.,.146)*lip*top);
+        roughnessFactor *= 1.-.18*top*(1.-lip*lip);`);
+    }
+    if (rotor) shutter(shader, light.sweep);
+    if (tower || spill) {
+      const panel = screens.monitor;
+      Object.assign(shader.uniforms, { uFeed: panel.now, uTo: panel.next, uBlend: panel.mix, uLit: panel.power });
+      shader.fragmentShader = 'uniform sampler2D uFeed, uTo; uniform float uBlend, uLit;\n' + shader.fragmentShader;
     }
     if (!material.transparent) focus(shader);
     if (screen) {
@@ -175,7 +216,7 @@ function lay(material, { picture, monitor, part, inside, screen, taps, slats, co
           ${READINGS_GLSL}
           vec3 shown() {
             vec2 at = vShownAt;
-            vec3 colour = mix(withReadings(texture2D(uNow, at).rgb, at, uPanel.x), withReadings(texture2D(uNext, at).rgb, at, uPanel.y), uMix);
+            vec3 colour = mix(withReadings(texture2D(uNow, at, -.4).rgb, at, uPanel.x), withReadings(texture2D(uNext, at, -.4).rgb, at, uPanel.y), uMix);
             vec2 w = (at - uWindowAt.xy) / uWindowAt.zw;
             if (uWindowOn > 0. && at.y > uAbove && w.x > 0. && w.y > 0. && w.x < 1. && w.y < 1.) {
               vec4 over = mix(texture2D(uFree, w), texture2D(uHeld, w), uHold);
@@ -204,7 +245,7 @@ function lay(material, { picture, monitor, part, inside, screen, taps, slats, co
           #endif`);
     }
   };
-  material.customProgramCacheKey = () => [Boolean(picture), part, inside, Boolean(screen), material.transparent, leaf, Boolean(slats), Boolean(coated), Boolean(wood)].join();
+  material.customProgramCacheKey = () => [Boolean(picture), part, inside, Boolean(screen), material.transparent, leaf, Boolean(slats), Boolean(coated), Boolean(wood), bezel, cover, tower, surface, rotor, spill, keycap].join();
 }
 
 /** Loads the models and gives them their light.
@@ -226,7 +267,10 @@ export async function load(folder, { phone = false, manager } = {}) {
   dress(all, shining);
   const fans = [];
   all.traverse((each) => { if (/^(case|card)_fan_\d+$/.test(each.name)) fans.push(each); });
-  return { all, hub: /** @type {THREE.Object3D} */ (all.getObjectByName('hub')), fans, shining, more };
+  const hub = /** @type {THREE.Object3D} */ (all.getObjectByName('hub'));
+  const releaseRim = trim(hub, light);
+  const releaseHardware = hardware(all, phone, light, MIRRORED, focus);
+  return { all, hub, fans, shining, more, disposeDetails() { releaseRim(); releaseHardware(); } };
 
   /** The sideboard with the devices. They are made of the same materials, so they bring no pictures of their own. */
   async function more() {
@@ -259,15 +303,23 @@ export async function load(folder, { phone = false, manager } = {}) {
       return;
     }
     each.material = each.material.clone();
+    finish(each.name, each.material);
     if (EVENING.test(each.name)) shining.evening.push(each);
     for (const map of ['map', 'normalMap', 'roughnessMap', 'clearcoatRoughnessMap']) if (each.material[map]) each.material[map].anisotropy = phone ? 4 : 8;
+    const rotor = inside && each.name.endsWith('_rotor');
+    if (rotor) {
+      each.material.transparent = true;
+      each.material.forceSinglePass = true;
+      each.material.depthWrite = false;
+      each.renderOrder = 2;
+    }
     if (/glass_(side|front)$/.test(each.name)) { // its reflections are added in full, however clear it is
       clear(each.material, THREE.OneFactor);
       each.renderOrder = 4;
     } else if (each.material.transparent) clear(each.material, THREE.SrcAlphaFactor);
     // What fills much of the picture comes last: most of it is hidden, and is not drawn at all.
     each.renderOrder ||= { desk_mat: 1, desk_top: 2, side_top: 2, wall: 3, floor: 3 }[each.name] ?? 0;
-    lay(each.material, { picture: pictures[PICTURES.indexOf(each.name)], monitor, part: PART[each.name], inside, screen: { hub_screen: screens.hub, monitor_screen: screens.monitor }[each.name] ?? (each.name.startsWith('device_screen_') ? screens.row[each.name.slice(14)] : undefined), taps: phone ? 5 : 8, slats: each.name === 'backdrop_walnut', coated: /^(hub_screen_edge|devices_black_glass)$/.test(each.name), wood: WOOD.test(each.name) });
+    lay(each.material, { picture: pictures[PICTURES.indexOf(each.name)], monitor, part: PART[each.name], inside, screen: { hub_screen: screens.hub, monitor_screen: screens.monitor }[each.name] ?? (each.name.startsWith('device_screen_') ? screens.row[each.name.slice(14)] : undefined), taps: phone ? 5 : 8, slats: each.name === 'backdrop_walnut', coated: /^(hub_screen_edge|devices_black_glass)$/.test(each.name), wood: WOOD.test(each.name), bezel: each.name === 'hub_glass', cover: each.name === 'hub_screen', tower: /^case_glass/.test(each.name), surface: surfaceFor(each.name, inside), rotor, keycap: each.name.startsWith('keyboard_keycap') });
   }); }
 }
 
