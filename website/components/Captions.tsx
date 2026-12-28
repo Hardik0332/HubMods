@@ -34,7 +34,7 @@ function Words({ id, index }: { id: ChapterId; index: number }) {
         {text.title && <Title className={look}>{text.title}</Title>}
         {text.apps && <Apps apps={text.apps} />}
         {id === 'panel' && <Numbers />}
-        {text.text && <p className={`mt-3 text-body md:mt-5 md:text-intro low:mt-2 low:text-small ${id === 'try' ? 'max-md:hidden' : ''} ${quiet}`}>{text.text}</p>}
+        {text.text && <p className={`mt-3 text-body md:mt-5 md:text-intro low:mt-2 low:text-small ${id === 'try' ? 'only-beside max-md:hidden' : ''} ${quiet}`}>{text.text}</p>}
         {text.list && (
           <ul className="mt-3 grid w-full md:mt-5 low:mt-1">
             {text.list.map(({ name, text: what, chapter }) => (
@@ -53,7 +53,7 @@ function Words({ id, index }: { id: ChapterId; index: number }) {
           </p>
         )}
         {text.steps && (
-          <ol className="mt-2 grid gap-1 text-left md:mt-4 md:flex md:gap-14 flat:grid flat:gap-3 low:mt-2 low:gap-1">
+          <ol className="mt-2 grid gap-1 text-left md:mt-4 md:flex md:gap-8 lg:gap-14 flat:grid flat:gap-3 low:mt-2 low:gap-1">
             {text.steps.map((what, i) => <li key={what}><button type="button" onClick={() => doStep(i)} className="step -mx-3 flex w-full items-baseline gap-3 rounded-2xl px-3 text-left transition-colors duration-200 hover:bg-ink/10 active:bg-ink/15 whitespace-nowrap md:block flat:flex"><b>{i + 1}</b>{what}</button></li>)}
           </ol>
         )}

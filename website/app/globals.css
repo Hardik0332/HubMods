@@ -180,6 +180,12 @@ html.lenis, html.lenis body { height: auto; }
 @media (prefers-reduced-motion: reduce) { .mark::after { animation: none; opacity: 0; } }
 
 /* The small PC loads a page. */
+.mini { height: 132px; }
+@media (min-width: 768px) and (min-aspect-ratio: 4/5) { .mini { height: clamp(130px, 100vh - 475px, 212px); } } /* in a low window, the text needs the room */
+@media (min-aspect-ratio: 4/5) and (max-height: 520px) { .mini { height: 104px; } }
+@media (max-aspect-ratio: 4/5) { #try .only-beside { display: none; } } /* upright, the display needs it */
+/* On an upright tablet, the three steps stand side by side, and have to fit. */
+@media (min-width: 768px) and (max-width: 1023px) and (max-aspect-ratio: 4/5) { .step.step { font-size: 20px; line-height: 30px; } }
 .mini-load { transform-origin: 0 0; animation: mini-load 700ms ease-out both; }
 @keyframes mini-load { from { transform: scaleX(0); opacity: 1; } 80% { transform: scaleX(1); opacity: 1; } to { opacity: 0; } }
 /* A choice between a few things, as small keys. */
