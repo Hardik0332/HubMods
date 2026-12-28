@@ -153,6 +153,15 @@ export const hands = {
 } as const;
 
 /** Quiet clicks for keys and lamps. Every visit begins without them. */
+/** Who plays the songs of the panel. The licence of the second one asks for the name. The files: public/music/README.txt. */
+export const music = {
+  title: 'Music on the panel, from Wikimedia Commons:',
+  players: [
+    { song: 'Gymnopédie No. 1', by: 'played by Robin Alciatore', licence: 'public domain, from Musopen', url: 'https://commons.wikimedia.org/wiki/File:Erik_Satie_-_gymnopedies_-_la_1_ere._lent_et_douloureux.ogg', terms: '' },
+    { song: 'Clair de lune', by: 'played by Laurens Goedhart', licence: 'CC BY 3.0', url: 'https://commons.wikimedia.org/?curid=35176940', terms: 'https://creativecommons.org/licenses/by/3.0/' },
+    { song: 'Prelude in C', by: 'played by Kimiko Ishizaka', licence: 'CC0', url: 'https://commons.wikimedia.org/wiki/File:Kimiko_Ishizaka_-_Bach_-_Well-Tempered_Clavier,_Book_1_-_01_Prelude_No._1_in_C_major,_BWV_846.ogg', terms: '' },
+  ],
+} as const;
 export const sound = { name: 'Sound', toOn: 'Turn the sound on', toOff: 'Turn the sound off' } as const;
 
 export const theme = { name: 'Dark mode', toDark: 'Turn the lights on', toLight: 'Let the sun in' } as const;

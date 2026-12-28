@@ -1,5 +1,5 @@
 /* eslint-disable @next/next/no-img-element */
-import { details, links, site } from '@/content/site';
+import { details, links, site, music } from '@/content/site';
 import { Recording } from './Recording';
 
 const line = 'border-t border-ink/15';
@@ -106,6 +106,12 @@ export function Details() {
             <li><a href="#arrival" className="link">Back to the start</a></li>
           </ul>
           <p className="max-w-[680px]">{details.small}</p>
+          <p className="max-w-[680px]">
+            {music.title}{' '}
+            {music.players.map(({ song, by, url, licence, terms }, i) => (
+              <span key={song}>{i > 0 && ', '}<a href={url} target="_blank" rel="noopener" className="link text-ink">{song}<span className="sr-only"> (opens in a new tab)</span></a> {by} ({terms ? <a href={terms} target="_blank" rel="noopener" className="link">{licence}<span className="sr-only"> (opens in a new tab)</span></a> : licence})</span>
+            ))}.
+          </p>
           <p>© 2026 <a href={links.maker} target="_blank" rel="noopener" className="link text-ink">{details.owner}<span className="sr-only"> on GitHub (opens in a new tab)</span></a>. Version {site.download.version}.</p>
         </footer>
       </div>
