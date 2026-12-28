@@ -81,7 +81,9 @@ export function HubPage() {
   }, [on, shown, song.plays]);
 
   const anew = (list: boolean[], windows: Program[]) => {
-    setApp((['browser', 'code', 'document'] as const).find((each) => live.shown.hub === `deck-${each}`) ?? 'browser');
+    // In its own chapter the story shows the keys of the browser. After a jump, `live.shown` still has those of before.
+    const shows = chapter === TRY ? (play.hub.to ?? '') : live.shown.hub;
+    setApp((['browser', 'code', 'document'] as const).find((each) => shows === `deck-${each}`) ?? 'browser');
     where.current = START; setPlaces(START); setOpened(windows); setSmall([]); setBig(null); setSong({ which: 0, plays: true, second: 78, volume: 42 }); setDone(list);
     setPanel({ half: false, warm: false, detail: null, list: false });
     setDials(TURNS.map((value, i) => ({ value, angle: angles[i] })));
