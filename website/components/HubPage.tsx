@@ -222,7 +222,7 @@ export function HubPage() {
       role="group"
       aria-label="The display, to try"
       className={`absolute top-0 left-0 z-[15] origin-top-left overflow-hidden rounded-[8px] transition-opacity ${on ? 'opacity-100 duration-150' : `pointer-events-none duration-100 ${warm ? 'opacity-1' : 'opacity-0'}`}`}
-      style={{ width: 1024, height: 600, ...(warm ? { transform: 'translate(12vw, 20vh) scale(0.66)' } : {}) }}
+      style={{ width: 1024, height: 600, contentVisibility: on || warm ? 'visible' : 'hidden' /* so that it costs nothing while nobody sees it */, ...(warm ? { transform: 'translate(12vw, 20vh) scale(0.66)' } : {}) }}
     >
       {shown === 'deck' && (!trying || layout === 'keys' || layout === 'large') && <Deck app={trying ? app : (picked ?? 'code')} press={trying ? press : pressKey} large={trying && layout === 'large'} go={go} />}
       {shown === 'deck' && trying && (layout === 'dials' || layout === 'xl') && <Mixed kind={layout} press={press} turn={turn} dials={values} go={go} />}

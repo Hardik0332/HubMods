@@ -72,7 +72,10 @@ function Marks() {
   const reading = useStore((state) => state.reading);
   const page = useStore((state) => state.ready && !state.failed);
   const [used, setUsed] = useState<string[]>([]);
+  // Only while there are marks to see are they placed anew with each picture.
+  const any = page && reading && Object.values(MARKS).some((mark) => mark.chapters.includes(chapters[chapter].id));
   useEffect(() => {
+    if (!any) return;
     let [key, text]: [string, DOMRect | null] = ['', null];
     live.marks = (where) => {
       // A mark that would lie under the text of the chapter is left out.
@@ -88,8 +91,9 @@ function Marks() {
       }
     };
     live.draw();
-    return () => { live.marks = null; };
-  }, []);
+    const mine = live.marks;
+    return () => { setTimeout(() => { if (live.marks === mine) live.marks = null; }, 400); }; // they fade out where their thing is
+  }, [any]);
   return (
     <div ref={all} role="group" aria-label={says.all}>
       {Object.entries(MARKS).map(([name, mark]) => {

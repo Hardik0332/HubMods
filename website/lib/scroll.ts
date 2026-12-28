@@ -21,7 +21,9 @@ function follow() {
   const front = monitor.filter(([from]) => seen >= from).length;
   if (now.chapter !== index || now.beat !== beat || now.front !== front || now.reading !== reading) useStore.setState({ chapter: index, beat, front, reading });
   if (index === live.goal) live.goal = -1;
-  if (live.bar) live.bar.style.transform = `scaleX(${live.progress.toFixed(4)})`;
+  // It is 80 points long, so a hundred steps are enough. Each change costs a slow phone a part of a millisecond.
+  const long = `scaleX(${live.progress.toFixed(2)})`;
+  if (live.bar && live.bar.dataset.long !== long) live.bar.style.transform = live.bar.dataset.long = long;
   live.draw();
 }
 
