@@ -8,10 +8,18 @@ import * as THREE from 'three';
 import { light, MIRRORED } from './materials/stored-light';
 
 export function makePool(phone: boolean) {
-  const target = new THREE.WebGLRenderTarget(1, 1, { minFilter: THREE.LinearMipmapLinearFilter, generateMipmaps: true, colorSpace: THREE.SRGBColorSpace });
-  // As in blur.ts: so the same programs can draw into it as on the canvas.
-  (target as { isXRRenderTarget?: boolean }).isXRRenderTarget = true;
-  target.texture.internalFormat = 'RGBA8';
+  // One for each size that is asked for: a slower device takes a smaller one while the picture moves.
+  const targets = new Map<number, THREE.WebGLRenderTarget>();
+  const targetFor = (less: number) => {
+    let target = targets.get(less);
+    if (target) return target;
+    target = new THREE.WebGLRenderTarget(1, 1, { minFilter: THREE.LinearMipmapLinearFilter, generateMipmaps: true, colorSpace: THREE.SRGBColorSpace });
+    // As in blur.ts: so the same programs can draw into it as on the canvas.
+    (target as { isXRRenderTarget?: boolean }).isXRRenderTarget = true;
+    target.texture.internalFormat = 'RGBA8';
+    targets.set(less, target);
+    return target;
+  };
   const below = new THREE.PerspectiveCamera();
   below.matrixAutoUpdate = below.matrixWorldAutoUpdate = false;
   below.layers.set(MIRRORED);
@@ -21,19 +29,20 @@ export function makePool(phone: boolean) {
   const point = new THREE.Vector3();
 
   return {
-    target,
     /** less: a slower device gets a smaller one. The wood is rough, so it shows only soft shapes of it. */
     fit(gl: THREE.WebGLRenderer, less = 1) {
       gl.getDrawingBufferSize(size).multiplyScalar((phone ? 0.55 : 0.92) * less);
       size.multiplyScalar(Math.min(1, 2048 / Math.max(size.x, size.y)));
       const [wide, high] = [Math.max(1, Math.round(size.x)), Math.max(1, Math.round(size.y))];
-      if (target.width === wide && target.height === high) return;
+      const target = targetFor(less);
+      if (target.width === wide && target.height === high) return target;
       target.setSize(wide, high);
       gl.initRenderTarget(target);
+      return target;
     },
     /** near: nothing on the desk is closer to the camera than this. */
     draw(gl: THREE.WebGLRenderer, scene: THREE.Scene, camera: THREE.PerspectiveCamera, near: number, less = 1) {
-      this.fit(gl, less);
+      const target = this.fit(gl, less);
       // Mirrored at the desk, and once more from left to right, so that fronts stay fronts.
       below.matrixWorld.copy(turn).multiply(camera.matrixWorld).multiply(side);
       below.matrixWorldInverse.copy(below.matrixWorld).invert();
@@ -60,6 +69,6 @@ export function makePool(phone: boolean) {
       light.pool.value = target.texture;
       light.poolHow.value.set(most, target.height, camera.projectionMatrix.elements[5] / 2, 1);
     },
-    dispose() { target.dispose(); },
+    dispose() { targets.forEach((target) => target.dispose()); },
   };
 }
