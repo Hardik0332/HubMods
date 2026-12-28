@@ -8,6 +8,7 @@ import type { Hit } from '@/experience/hands';
 import { ROW } from '@/experience/row';
 import { DECKS, KEY, keyAt, WINDOW, WINDOW_EDGE, type App } from '@/interface/data';
 import { choose, chooseRow, givePcWork, note, openApp, play, pressKey, switchLamp, tell } from '@/lib/play';
+import { hear } from '@/lib/sound';
 import { live, useStore } from '@/lib/store';
 
 const APPS: App[] = ['browser', 'code', 'document'];
@@ -37,6 +38,7 @@ function use(hit: Hit) {
   if (thing === 'hub') {
     const [tab, key] = [tabUnder(hit), keyUnder(hit)];
     const at = keyAt(Math.max(0, hit.key));
+    hear(key ? 'key' : 'tap');
     play.touch = key ? { x: at.x + KEY / 2, y: at.y + KEY / 2, key: hit.key, t: 0 } : { x: hit.x, y: hit.y, key: -1, t: 0 };
     if (tab) { choose({ hub: tab[2] }); tell(`Your display shows ${tab[1]}`); }
     else if (key) pressKey(key);
@@ -47,7 +49,7 @@ function use(hit: Hit) {
   if (thing === 'monitor') openApp(APPS[(APPS.indexOf(live.shown.monitor as App) + 1) % APPS.length], live.shown.hub.startsWith('deck'));
   if (thing === 'pc') givePcWork();
   if (thing === 'lamp') switchLamp(name, !lit(name));
-  if (thing === 'headphones') { plays = !plays; note(plays ? 'Music plays' : 'Music paused'); tell(plays ? 'Your PC plays the music' : 'Your PC pauses the music'); }
+  if (thing === 'headphones') { hear('tap'); plays = !plays; note(plays ? 'Music plays' : 'Music paused'); tell(plays ? 'Your PC plays the music' : 'Your PC pauses the music'); }
   if (thing === 'device') changeDevice(name);
   useStore.setState({ used: true });
 }
@@ -153,6 +155,7 @@ export function Hands() {
           play.at = live.progress;
           play.wants.push('hub-display-empty', 'window', 'window-held');
           room.style.touchAction = 'none';
+          hear('pick');
         }
       }
       live.draw();
@@ -187,6 +190,7 @@ export function Hands() {
       if (was.grab && play.window) {
         const own = play.window;
         own.held = false;
+        hear('land');
         // More than half of it is on the hub: it takes its place there. Otherwise it stays on the monitor.
         if (own.toY + WINDOW_EDGE + WINDOW.h / 2 > 1440) { Object.assign(own, { toX: 1720 - 512 + WINDOW.x - WINDOW_EDGE, toY: 1440 + WINDOW.y - WINDOW_EDGE }); tell(says.landed); setTimeout(() => { if (play.window === own && !own.held) { play.back.to = 0; live.draw(); } }, 900); }
         else { own.toY = Math.min(own.toY, 1440 - 64 - WINDOW.h - WINDOW_EDGE); tell(says.further); }

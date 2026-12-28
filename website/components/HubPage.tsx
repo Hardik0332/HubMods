@@ -6,9 +6,10 @@ import { SONGS, TASKS, WINDOW, type App, type Key, type Rect } from '@/interface
 import { Deck, Display, Mixed, Panel, Tasks, type Tab } from '@/interface/Hub';
 import { CALM, drawReadings, readingsAt, type Past, type Readings } from '@/interface/readings';
 import { chapters, type HubPicture } from '@/experience/chapters';
-import { newPc, pressOnPc } from '@/lib/pc';
+import { newPc, pressOnPc, usePc } from '@/lib/pc';
 import { choose, openApp, pressKey } from '@/lib/play';
 import { goTo } from '@/lib/scroll';
+import { hear, hearVolume } from '@/lib/sound';
 import { live, useStore } from '@/lib/store';
 
 const [TABS, TRY] = ['tabs', 'try'].map((id) => chapters.findIndex((each) => each.id === id));
@@ -76,10 +77,15 @@ export function HubPage() {
   };
   const press = (key: Key) => {
     pressOnPc(key, app);
+    if (/^Vol/.test(key.label)) hearVolume(usePc.getState().volume / 100);
     if (key.opens) { setApp(key.opens); openApp(key.opens); }
     says(key.opens ? `${key.label} comes to the front, and the keys follow.` : key.sends ? `Your PC gets ${key.sends}.` : `Your PC would ${key.does}.`);
   };
+  const notch = useRef(0);
   const turn = (i: number, by: number) => {
+    // A real dial clicks from step to step.
+    notch.current += Math.abs(by);
+    if (notch.current > 14) { notch.current = 0; hear('notch'); }
     setDials((all) => all.map((each, k) => (k === i ? { angle: each.angle + by, value: [0, 1].includes(i) ? Math.min(100, Math.max(0, each.value + by / 5)) : i === 2 ? Math.min(300, Math.max(25, each.value + by / 3)) : each.value + by / 24 } : each)));
     says(`You turn ${['the volume', 'the brightness', 'the zoom', 'the page', 'the microphone', 'back what you did'][i]}.`);
   };
@@ -90,6 +96,8 @@ export function HubPage() {
     <div
       ref={(element) => { live.page = element; }}
       inert={!on}
+      onPointerDownCapture={(event) => { const button = (event.target as Element).closest('button'); if (button && !button.classList.contains('hub-turn')) hear(button.classList.contains('hub-key') ? 'key' : 'tap'); }}
+      onKeyDownCapture={(event) => { if (!event.repeat && (event.key === 'Enter' || event.key === ' ') && (event.target as Element).closest('button')) hear((event.target as Element).closest('.hub-key') ? 'key' : 'tap'); }}
       id="hub-page"
       role="group"
       aria-label="The display, to try"

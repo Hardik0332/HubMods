@@ -3,6 +3,7 @@
 import { chapters, type HubPicture, type MonitorPicture } from '@/experience/chapters';
 import { total } from '@/experience/journey';
 import type { App, Key } from '@/interface/data';
+import { hear, hearVolume } from './sound';
 import { live, useStore } from './store';
 
 /** A picture that gives way to another one. null: what the story shows here. */
@@ -54,6 +55,7 @@ export function choose({ hub, monitor }: { hub?: HubPicture; monitor?: MonitorPi
 /** Another app comes to the front, and the keys follow it. */
 export function openApp(app: App, keys = true) {
   useStore.setState({ picked: app });
+  hear('turn');
   choose({ monitor: app, ...(keys ? { hub: `deck-${app}` as HubPicture } : {}) });
 }
 export function chooseRow(id: string, picture: string) {
@@ -61,6 +63,7 @@ export function chooseRow(id: string, picture: string) {
   play.row.set(id, each);
   play.wants.push(picture);
   change(each, picture);
+  hear('tap');
   live.draw();
 }
 /** Gives everything back to the story. */
@@ -83,16 +86,19 @@ export function pressKey(key: Key) {
   if (key.opens) { openApp(key.opens); note(key.label, ['opened']); return tell(`${key.label} comes to the front, and the keys follow`); }
   const louder = { 'Vol +': 6, 'Vol -': -6 }[key.label];
   if (louder) play.volume = Math.min(100, Math.max(0, play.volume + louder));
+  if (louder) hearVolume(play.volume / 100);
   if (louder) note('Volume', [`${play.volume} %`], play.volume / 100);
   else note(key.label, key.sends?.split(' + ') ?? []);
   tell(louder ? `Volume ${play.volume} %` : key.sends ? `${key.label}: your PC gets ${key.sends}` : key.label);
 }
 export function switchLamp(name: string, on: boolean) {
   play.lamps.set(name, { on, t: 0 });
+  hear(on ? 'on' : 'off');
   live.draw();
 }
 export function givePcWork() {
   Object.assign(play.work, { to: 1, held: false, until: performance.now() + 5200 });
+  hear('key');
   note('Your PC gets to work');
   tell('The fans speed up');
   live.draw();
@@ -103,6 +109,7 @@ export function offerWindow() {
   const y = innerWidth < innerHeight ? 800 : 640; // an upright window sees less of the monitor
   play.window = { x: 1720 - 370, y, toX: 1720 - 370, toY: y, held: false, mix: 0 };
   play.back.to = 1;
+  hear('pick');
   play.at = live.progress;
   tell('Take the window and drag it down to the display');
   live.draw();
@@ -112,6 +119,7 @@ export function setWork(share: number) { play.at = live.progress; Object.assign(
 /** The three steps of the chapter "How it works". */
 let shown = 0;
 export function doStep(step: number) {
+  hear(step === 1 ? 'found' : 'tap');
   if (step === 0) { choose({ monitor: 'app' }); note('HubMods is installed', ['0.12.2']); tell('HubMods is on your PC'); }
   if (step === 1) { play.blink = 0; choose({ hub: 'deck-browser' }); note('Nest Hub found', ['connected']); tell('HubMods opens on your screen'); }
   if (step === 2) {
