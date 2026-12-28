@@ -2,7 +2,7 @@
 // The one canvas behind the page. It draws only when something changed.
 import { Canvas, useFrame, useThree } from '@react-three/fiber';
 import gsap from 'gsap';
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import * as THREE from 'three';
 import { READINGS_AREA } from '@/interface/data';
 import { drawReadings, readingsAt } from '@/interface/readings';
@@ -347,7 +347,7 @@ function Film({ line, fade, steps, step, sharpen }: Held) {
   const canGlide = useMemo(() => isPhone() && (gl.extensions.has('EXT_color_buffer_float') || gl.extensions.has('EXT_color_buffer_half_float')), [gl]);
   const camera = useThree((state) => state.camera) as THREE.PerspectiveCamera;
   const [way, middle, still, tall] = useMemo(() => { const shape = shapeOf(size.width, size.height); return [wayFor(size.width / size.height, shape), middleOf(shape), calm(), shape === 'tall'] as const; }, [size]);
-  const kept = useRef({ pose: newPose(), lamps: newLamps(), old: newLamps(), before: newLamps(), slow: 0, waits: [] as number[], low: 0, sure: false, last: 0, point: new THREE.Vector3(), key: '', at: 0, seen: true, turns: 0, turned: false, window: null as [number, number] | null, glow: newLamps(), was: -1, moved: 0, rest: 0, quiet: '', nth: 0, crawl: 0, smooth: 0, lowered: 0, fell: null as [number, number] | null, tries: 0, climbed: false, lastAt: -1, start: 0 });
+  const kept = useRef({ pose: newPose(), lamps: newLamps(), old: newLamps(), before: newLamps(), slow: 0, waits: [] as number[], low: 0, sure: false, last: 0, point: new THREE.Vector3(), key: '', at: 0, seen: true, turns: 0, turned: false, window: null as [number, number] | null, glow: newLamps(), was: -1, moved: 0, rest: 0, quiet: '', nth: 0, crawl: 0, smooth: 0, lowered: 0, fell: [] as [step: number, wait: number][], tries: 0, climbed: false, lastAt: -1, start: 0 });
 
   useEffect(() => {
     const first = firstStep(gl);
@@ -364,10 +364,14 @@ function Film({ line, fade, steps, step, sharpen }: Held) {
     return () => removeEventListener('hubmods-step', set);
   }, [steps, sharpen]);
 
+  // For what goes on for a while, such as scrolling: the picture that is asked for, and one more. With only one,
+  // the loop of the 3D would stop after each picture, be started again too late, and miss every second one.
+  const get = useThree((state) => state.get);
+  const flow = useCallback(() => { invalidate(); const { internal } = get(); internal.frames = Math.max(internal.frames, 2); }, [invalidate, get]);
   useEffect(() => {
-    live.draw = invalidate;
+    live.draw = flow;
     return () => { live.draw = () => {}; };
-  }, [invalidate]);
+  }, [flow]);
 
   // The font of the numbers can come later than the first drawing.
   useEffect(() => { document.fonts?.load('600 27px "Inter Variable"').then(() => { numbers.draw(0, true); invalidate(); }); return () => numbers.texture.dispose(); }, [numbers, invalidate]);
@@ -416,12 +420,12 @@ function Film({ line, fade, steps, step, sharpen }: Held) {
     useStore.setState({ warm: true, loaded: 1 });
     const begin = setTimeout(() => {
       useStore.setState({ warm: false, ready: true });
-      wake = gsap.timeline({ onUpdate: invalidate, onComplete: () => { document.documentElement.dataset.awake = 'yes'; } }).to(live.power, { hub: 1, duration: 0.7, ease: 'power2.out' }, 0.5).to(live.power, { monitor: 1, duration: 0.9, ease: 'power2.out' }, 1.1);
+      wake = gsap.timeline({ onUpdate: flow, onComplete: () => { document.documentElement.dataset.awake = 'yes'; } }).to(live.power, { hub: 1, duration: 0.7, ease: 'power2.out' }, 0.5).to(live.power, { monitor: 1, duration: 0.9, ease: 'power2.out' }, 1.1);
       if (still) wake.progress(1);
       invalidate();
     }, 350);
     return () => { clearTimeout(begin); wake?.kill(); };
-  }, [world, gl, scene, camera, invalidate, still, keys, blur, pool, air, canGlide]);
+  }, [world, gl, scene, camera, invalidate, flow, still, keys, blur, pool, air, canGlide]);
 
   // The sideboard comes last. It is drawn once on a single point too, with its shadows.
   useEffect(() => {
@@ -808,6 +812,7 @@ function Film({ line, fade, steps, step, sharpen }: Held) {
     if (now.lowered && step > now.start && now.tries < 2 && now.smooth > 240 && !travels && time - now.lowered > (now.climbed || isPhone() ? 5000 : 15000)) {
       [now.smooth, now.lowered, now.sure, now.low, now.waits, now.slow] = [0, time, false, 0, [], 0];
       now.climbed = true;
+      now.fell = [];
       sharpen(step - 1);
       return;
     }
@@ -827,23 +832,35 @@ function Film({ line, fade, steps, step, sharpen }: Held) {
     if (now.waits.length > 60) now.waits.splice(0, 40);
     // Before / After draws the desk twice, but the camera stands still there: it may take longer.
     now.slow = between > (story.before ? 30 : 21) ? now.slow + 1 : Math.max(0, now.slow - 0.5);
-    // The middle one, so that one long pause does not count. Phones that glide need the mean: every second picture takes longer.
-    const usual = () => { const some = now.waits.slice(isPhone() ? -24 : -15).sort((x, y) => x - y); const inner = some.slice(3, -3); const middle = isPhone() && inner.length ? inner.reduce((x, y) => x + y, 0) / inner.length : some[some.length >> 1]; [now.waits, now.slow] = [[], 0]; return middle; };
+    // The middle one, so that one long pause does not count. A phone that glides needs longer for every second
+    // picture, so there it is the mean of the middle half, of two in a row each.
+    const usual = () => {
+      const some = now.waits.slice(isPhone() ? -24 : -15);
+      const all = (isPhone() ? some.slice(1).map((each, i) => (each + some[i]) / 2) : some).sort((x, y) => x - y);
+      [now.waits, now.slow] = [[], 0];
+      if (!isPhone()) return all[all.length >> 1];
+      const inner = all.slice(all.length >> 2, Math.ceil(all.length * 0.75));
+      return inner.reduce((x, y) => x + y, 0) / inner.length;
+    };
     const last = steps.length - 1;
     if (now.low) {
       // Trying full sharpness, and staying there as long as it is no slower than the lowest was.
       if (now.waits.length < 18) return;
       if (usual() > now.low * 1.15) { now.sure = true; sharpen(last); }
-    } else if (now.slow > (between > 40 ? 8 : 14)) {
+    } else if (isPhone() ? now.slow > 14 && now.waits.length > 16 : now.slow > (between > 40 ? 8 : 14)) {
       const wait = usual();
       now.smooth = 0;
       now.lowered = time;
       if (now.climbed) { now.climbed = false; now.tries++; }
-      // On phones, fewer points only help if the graphics card is what takes so long. If the last step down made
-      // it hardly faster, the processor is, and it goes back to where it was: just as fast, and sharper.
-      if (isPhone() && now.fell && wait > now.fell[1] * 0.94) { sharpen(now.fell[0]); [now.fell, now.sure] = [null, true]; invalidate(); return; }
-      now.fell = isPhone() && step ? [step, wait] : null;
-      if (step < last) sharpen(Math.min(last, step + (wait > 40 || (isPhone() && step === 1) ? 2 : 1))); // far too slow: not one by one
+      // On phones, fewer points only help if the graphics card is what takes so long. If all the steps down have
+      // made it hardly faster than it was on an earlier one, the processor is, and it goes back there: just as fast,
+      // and sharper.
+      if (isPhone()) {
+        const before = now.fell.find(([, long]) => wait > long * 0.92);
+        if (before) { sharpen(before[0]); [now.fell, now.sure] = [[], true]; invalidate(); return; }
+        if (step) now.fell.push([step, wait]);
+      }
+      if (step < last) sharpen(Math.min(last, step + (wait > 40 || (isPhone() && (step === 1 || step === 2)) ? 2 : 1))); // far too slow: not one by one
       // As low as it goes, and still slow. Perhaps the browser itself shows fewer pictures, as phones do to
       // save power: 30 a second, very evenly. Then full sharpness is just as fast, and a short try tells.
       else if (wait > 31 && wait < 36) { now.low = wait; sharpen(0); }
