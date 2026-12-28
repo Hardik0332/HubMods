@@ -1,14 +1,16 @@
 // Photographs the hub's interface for the 3D screens, so that both are the same: node tests/pictures.mjs [phone]
+// Only some of them: node tests/pictures.mjs hub-panel hub-panel-ways
 import { spawn } from 'node:child_process';
 import fs from 'node:fs';
 import sharp from 'sharp';
 import { chromium } from 'playwright-core';
 
+const some = process.argv.slice(2).filter((each) => each !== 'phone');
 /** Smaller ones for phones, which have less memory for pictures. What the hub itself shows fills the whole
  *  width of a phone, which has about 1,100 points across: with half the size its keys would be blurred. */
 async function forPhones() {
   const LARGE = /^hub-(deck|display|panel)/;
-  const all = fs.readdirSync('public/textures').filter((file) => /^(hub|monitor|window)[a-z-]*\.webp$/.test(file) && !file.includes('-phone'));
+  const all = fs.readdirSync('public/textures').filter((file) => (!some.length || some.includes(file.replace('.webp', ''))) && /^(hub|monitor|window)[a-z-]*\.webp$/.test(file) && !file.includes('-phone'));
   const sizes = await Promise.all(all.map(async (file) => { const picture = sharp(`public/textures/${file}`); const { width } = await picture.metadata(); return (await picture.resize(width * (LARGE.test(file) ? 0.75 : 0.5)).webp({ quality: 84, alphaQuality: 90, smartSubsample: true }).toFile(`public/textures/${file.replace('.webp', '-phone.webp')}`)).size; }));
   console.log(all.length, 'for phones,', Math.round(sizes.reduce((a, b) => a + b, 0) / 1024), 'KB');
 }
@@ -25,7 +27,7 @@ try {
   const first = await context.newPage();
   first.on('pageerror', (error) => console.log('page:', error.message.slice(0, 300)));
   await first.goto(address, { waitUntil: 'networkidle' });
-  const names = (await first.locator('#picture').getAttribute('data-names')).split(',');
+  const names = (await first.locator('#picture').getAttribute('data-names')).split(',').filter((name) => !some.length || some.includes(name));
   await Promise.all([0, 1, 2].map(async (part) => {
     const tab = await context.newPage();
     tab.on('pageerror', (error) => console.log('page:', error.message.slice(0, 400)));

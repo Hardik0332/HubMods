@@ -142,6 +142,8 @@ const jobs = {
     const to = await head.boundingBox();
     check('the window can be dragged', Math.abs(to.x - from.x - 100) < 4 && Math.abs(to.y - from.y - 30) < 4, `${(to.x - from.x).toFixed(0)}, ${(to.y - from.y).toFixed(0)}`);
     await page.getByRole('button', { name: 'Panel' }).click();
+    await page.getByRole('button', { name: 'Play', exact: true }).click(); await page.getByRole('button', { name: 'Pause' }).waitFor({ timeout: 6000 }).catch(() => {});
+    check('the music can be played, and Play turns the sound on', (await page.getByRole('button', { name: 'Pause' }).isVisible()) && (await tab.getByRole('switch', { name: 'Sound' }).getAttribute('aria-checked')) === 'true', await said());
     await page.getByRole('button', { name: 'Pause' }).click();
     check('the music can be stopped', await page.getByRole('button', { name: 'Play', exact: true }).isVisible(), await said());
     await place(tab, restOf(indexOf('deck'))); await tab.waitForTimeout(700);

@@ -9,7 +9,7 @@ import { restOf, spans } from '../experience/journey.ts';
 
 export { chapters, restOf, spans };
 const ROOT = process.env.HUBMODS_OUT ? path.resolve(process.env.HUBMODS_OUT) : path.resolve(import.meta.dirname, '../out'); // another build, to compare
-const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.json': 'application/json', '.webp': 'image/webp', '.jpg': 'image/jpeg', '.woff2': 'font/woff2', '.glb': 'model/gltf-binary', '.txt': 'text/plain' };
+const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.json': 'application/json', '.webp': 'image/webp', '.jpg': 'image/jpeg', '.woff2': 'font/woff2', '.glb': 'model/gltf-binary', '.txt': 'text/plain', '.mp3': 'audio/mpeg' };
 /** host: where it can be reached. By default only on this PC. */
 export async function serve(port = 0, host = '127.0.0.1', hear = null) {
   const server = http.createServer((ask, answer) => {
