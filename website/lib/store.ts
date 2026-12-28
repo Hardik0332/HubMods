@@ -22,6 +22,8 @@ export const live = {
   power: { hub: 0, monitor: 0 },
   /** What the two screens show now, and where the window of the chapter "Display" is on the monitor. */
   shown: { hub: 'deck-browser' as HubPicture, monitor: 'app' as MonitorPicture, window: null as [number, number] | null },
+  /** Moves the windows of the hub, also those on the monitor. Places are in points of the monitor. */
+  carry: null as { lift: (x: number, y: number) => void; move: (x: number, y: number) => void; drop: () => void; press: (x: number, y: number) => void; home: () => void } | null,
   /** Places the words about the devices: how clearly each is seen, and where it stands. */
   words: null as ((seen: number[], where: (i: number) => [number, number]) => void) | null,
   /** Shows how busy the PC is, 0 to 1, as numbers beside the hub. */

@@ -7,7 +7,7 @@ import { chapters } from '@/experience/chapters';
 import type { Hit } from '@/experience/hands';
 import { ROW } from '@/experience/row';
 import { DECKS, KEY, keyAt, WINDOW, WINDOW_EDGE, type App } from '@/interface/data';
-import { choose, chooseRow, givePcWork, LAMP, note, openApp, play, pressKey, switchLamp, tell, useHub } from '@/lib/play';
+import { choose, chooseRow, LAMP, note, offerWindow, openApp, play, pressKey, switchLamp, tell, useHub } from '@/lib/play';
 import { hear } from '@/lib/sound';
 import { live, useStore } from '@/lib/store';
 
@@ -22,7 +22,7 @@ function tabUnder({ x, y }: Hit) {
   return TABS.filter(([id]) => id !== now)[x < 512 ? 0 : 1] ?? null;
 }
 /** Here the hub is large enough to be used like the real one. While its keys stand out of the glass, they are pressed there. */
-const near = () => { const { id } = chapters[useStore.getState().chapter]; return !play.window && (id === 'arrival' || id === 'display' || id === 'panel' || (id === 'deck' && !live.shown.hub.startsWith('deck'))); };
+const near = () => { const { id } = chapters[useStore.getState().chapter]; return (id === 'arrival' || id === 'display' || id === 'panel' || (id === 'deck' && !live.shown.hub.startsWith('deck'))); };
 const keyUnder = (hit: Hit) => (live.shown.hub.startsWith('deck') && hit.key >= 0 ? DECKS[live.shown.hub.slice(5) as App]?.[hit.key] : undefined);
 
 /** Shows the next thing on a device of the sideboard. */
@@ -49,7 +49,6 @@ function use(hit: Hit) {
     live.draw();
   }
   if (thing === 'monitor') openApp(APPS[(APPS.indexOf(live.shown.monitor as App) + 1) % APPS.length], live.shown.hub.startsWith('deck'));
-  if (thing === 'pc') givePcWork();
   if (thing === 'lamp') switchLamp(name, !lit(name));
   if (thing === 'headphones') { hear('tap'); plays = !plays; note(plays ? 'Music plays' : 'Music paused'); tell(plays ? 'Your PC plays the music' : 'Your PC pauses the music'); }
   if (thing === 'device') changeDevice(name);
@@ -58,13 +57,12 @@ function use(hit: Hit) {
 function labelOf(hit: Hit): string {
   if (hit.thing === 'hub') return tabUnder(hit)?.[1] ?? keyUnder(hit)?.label ?? (live.shown.hub.startsWith('panel') ? says.music : '');
   if (hit.thing === 'lamp') return `${lit(hit.name) ? says.off : says.on} the ${LAMP[hit.name]}`;
-  return { monitor: says.monitor, pc: says.pc, headphones: says.music, device: says.device, window: says.window, mug: '', keyboard: '' }[hit.thing as 'monitor'];
+  return { monitor: says.monitor, pc: '', headphones: says.music, device: says.device, window: says.window, mug: '', keyboard: '' }[hit.thing as 'monitor'];
 }
 
 const MARKS: Record<string, { chapters: string[]; says: string; hit: Partial<Hit> & { thing: Hit['thing'] } }> = {
   monitor: { chapters: ['setup', 'how', 'download'], says: says.monitor, hit: { thing: 'monitor' } },
   hub: { chapters: ['setup', 'how', 'download'], says: says.hub, hit: { thing: 'hub', x: 512, y: 300, key: 3 } },
-  pc: { chapters: ['setup', 'how', 'download'], says: says.pc, hit: { thing: 'pc' } },
   tiles_glow_left: { chapters: ['setup', 'how'], says: says.lamp, hit: { thing: 'lamp', name: 'tiles_glow_left' } },
   lamp_light: { chapters: ['setup', 'download'], says: says.lamp, hit: { thing: 'lamp', name: 'lamp_light' } },
 };
@@ -162,12 +160,10 @@ export function Hands() {
         hide();
         room.style.cursor = 'grabbing';
         const at = live.hands.desktop(x, y);
-        const own = play.window ?? (live.shown.window ? { x: live.shown.window[0], y: live.shown.window[1] } : null);
+        const own = play.up ?? (live.shown.window ? { x: live.shown.window[0] + WINDOW_EDGE, y: live.shown.window[1] + WINDOW_EDGE } : null);
         if (at && own) {
           down.grab = [at[0] - own.x, at[1] - own.y];
-          play.window = { x: own.x, y: own.y, toX: own.x, toY: own.y, held: true, mix: 0 };
-          play.at = live.progress;
-          play.wants.push('hub-display-empty', 'window', 'window-held');
+          if (!play.up) offerWindow([own.x, own.y]); // the one of the story: from now on it is the visitor's
           room.style.touchAction = 'none';
           hear('pick');
         }
@@ -177,17 +173,14 @@ export function Hands() {
     const move = (event: PointerEvent) => {
       if (!down) return hover(event);
       const [x, y] = place(event);
-      if (down.grab && play.window) {
+      if (down.grab) {
         event.preventDefault();
-        const at = live.hands?.desktop(x, y);
-        // Below the monitor, but not on the hub yet: it is on its way there.
-        if (!at && y > down.low + 8) Object.assign(play.window, { toX: 1720 - 512 + WINDOW.x - WINDOW_EDGE, toY: 1440 + WINDOW.y - WINDOW_EDGE });
-        if (at) {
-          down.low = y;
-          const [w, h] = [WINDOW.w + 2 * WINDOW_EDGE, WINDOW.h + 2 * WINDOW_EDGE];
-          Object.assign(play.window, { toX: Math.min(3440 - w + 60, Math.max(-60, at[0] - down.grab[0])), toY: Math.min(1440 + 600 - h + 90, Math.max(-60, at[1] - down.grab[1])) });
-        }
         if (Math.hypot(x - down.x, y - down.y) > 5) down.moved = true;
+        if (!down.moved) return;
+        const at = live.hands?.desktop(x, y);
+        if (at) { down.low = y; live.carry?.move(at[0] - down.grab[0], at[1] - down.grab[1]); }
+        // Below the monitor, but not on the hub yet: it is on its way there.
+        else if (y > down.low + 8) live.carry?.move(1720 - 512 + WINDOW.x, 1440 + WINDOW.y);
         return live.draw();
       }
       if (!down.moved && Math.hypot(x - down.x, y - down.y) < 7) return;
@@ -204,22 +197,8 @@ export function Hands() {
       down = null;
       room.style.cursor = '';
       room.style.touchAction = '';
-      if (was.grab && play.window) {
-        const own = play.window;
-        own.held = false;
-        // A press without dragging: the buttons of the window.
-        const [gx, gy] = [was.grab[0] - WINDOW_EDGE, was.grab[1] - WINDOW_EDGE];
-        if (!was.moved) {
-          Object.assign(own, { toX: own.x, toY: own.y });
-          if (gy < 46 && gx > WINDOW.w - 49) { hear('tap'); play.window = null; play.back.to = 0; tell(says.shut); }
-          else if (gy < 46 && gx > WINDOW.w - 133) { hear('tap'); own.toX = 1720 - 512 + WINDOW.x - WINDOW_EDGE; own.toY = 1440 + WINDOW.y - WINDOW_EDGE; }
-          else tell(says.further);
-          if (!play.window || own.toY < 1440 - WINDOW.h / 2) return live.draw();
-        }
-        hear('land');
-        // More than half of it is on the hub: it takes its place there. Otherwise it stays on the monitor.
-        if (own.toY + WINDOW_EDGE + WINDOW.h / 2 > 1440) { Object.assign(own, { toX: 1720 - 512 + WINDOW.x - WINDOW_EDGE, toY: 1440 + WINDOW.y - WINDOW_EDGE }); tell(says.landed); setTimeout(() => { if (play.window === own && !own.held) { play.back.to = 0; live.draw(); setTimeout(() => { if (play.window !== own || own.held) return; choose({ hub: 'display-empty', monitor: 'desktop' }); play.hub.mix = play.monitor.mix = 1; play.landed = true; play.window = null; live.shown = { ...live.shown, hub: 'display-empty' }; useHub(); }, 1500); } }, 900); }
-        else { own.toY = Math.min(own.toY, 1440 - 64 - WINDOW.h - WINDOW_EDGE); tell(says.further); }
+      if (was.grab) {
+        if (was.moved) { hear('land'); live.carry?.drop(); } else { hear('tap'); live.carry?.press(was.grab[0], was.grab[1]); }
         useStore.setState({ used: true });
       } else if (was.moved) Object.assign(play.turn, { held: false, since: performance.now() });
       else if (event.type === 'pointerup' && was.hit) { use(was.hit); hide(); }

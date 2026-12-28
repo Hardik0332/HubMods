@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { Draw, Frame, PROGRAMS, Sum, type Program } from '@/interface/Apps';
 import { SONGS, TASKS, WINDOW, type App, type Key, type Rect } from '@/interface/data';
+import { paintWindow } from '@/interface/paint';
 import { Deck, Display, Mixed, Panel, Tasks, type PanelUse, type Tab } from '@/interface/Hub';
 import { BUSY, CALM, drawReadings, readingsAt, type Readings } from '@/interface/readings';
 import { chapters, type HubPicture } from '@/experience/chapters';
@@ -43,6 +44,8 @@ function useReadings(canvas: React.RefObject<HTMLCanvasElement | null>, on: bool
   return shown;
 }
 
+/** The left edge of the hub on the monitor's desktop. */
+const LEFT = 1720 - 512;
 const START: Record<Program, Rect> = { tasks: WINDOW, draw: { x: 330, y: 134, w: 640, h: 400 }, sum: { x: 44, y: 134, w: 320, h: 410 } };
 /** The list as it stands on the window in the film: before it is touched there, and after. */
 const LIST = TASKS.map(([, yes]) => yes as boolean);
@@ -79,12 +82,97 @@ export function HubPage() {
 
   const anew = (list: boolean[], windows: Program[]) => {
     setApp((['browser', 'code', 'document'] as const).find((each) => live.shown.hub === `deck-${each}`) ?? 'browser');
-    setPlaces(START); setOpened(windows); setSmall([]); setBig(null); setSong({ which: 0, plays: true, second: 78, volume: 42 }); setDone(list);
+    where.current = START; setPlaces(START); setOpened(windows); setSmall([]); setBig(null); setSong({ which: 0, plays: true, second: 78, volume: 42 }); setDone(list);
     setPanel({ half: false, warm: false, detail: null, list: false });
     setDials(TURNS.map((value, i) => ({ value, angle: angles[i] })));
   };
+  const front = (id: Program) => { setOpened((all) => [...all.filter((each) => each !== id), id]); setSmall((all) => all.filter((each) => each !== id)); };
+  const nameOf = (id: Program) => PROGRAMS.find((each) => each.id === id)!.name;
+  const tick = (i: number) => { setDone(done.map((yes, k) => (k === i ? !yes : yes))); says(`“${TASKS[i][0]}” is ${done[i] ? 'open again' : 'done'}.`); };
+  const shut = (id: Program) => { setOpened(opened.filter((each) => each !== id)); setBig(big === id ? null : big); home(id); says(`${nameOf(id)} is closed. Open it again at the bottom of the display.`); };
+  const shrink = (id: Program) => { setSmall([...small, id]); home(id); says(`${nameOf(id)} is small now. Press it again at the bottom of the display.`); };
+  // ---- both screens are one desktop: the monitor lies above the hub, as Windows arranges them.
+  const where = useRef(places); // the last places, also between two drawings of React
+  const put = (id: Program, x: number, y: number) => { where.current = { ...where.current, [id]: { ...START[id], x, y } }; setPlaces(where.current); };
+  /** What the picture on the monitor shows is what the window shows. */
+  const paint = (id: Program) => { if (play.up?.id !== id) return; paintWindow(play.up.canvas, id, PROGRAMS.find((each) => each.id === id)!.name, START[id], done); play.up.fresh = true; };
+  /** Moves a window. x, y in points of the hub, so the monitor begins above 0. */
+  const move = (id: Program, x: number, y: number) => {
+    put(id, x, y);
+    if (y >= 0) { play.up = null; return live.draw(); }
+    const [toX, toY] = [x + LEFT, y + 1440];
+    if (play.up?.id !== id) {
+      play.up = { id, x: toX, y: toY, toX, toY, w: START[id].w, h: START[id].h, size: 1, canvas: play.up?.canvas ?? document.createElement('canvas'), fresh: true };
+      paint(id);
+      play.at = live.progress;
+    } else Object.assign(play.up, { toX, toY });
+    live.draw();
+  };
+  /** The camera steps back, so that the monitor is seen too. */
+  const stepBack = () => { if (!play.back.to) { play.back.to = 1; play.at = live.progress; live.draw(); } };
+  /** Back to its usual place on the hub. */
+  const home = (id: Program) => { put(id, START[id].x, START[id].y); if (play.up?.id === id) { play.up = null; play.back.to = 0; } live.draw(); };
+  const drop = (id: Program) => {
+    const { x, y } = where.current[id];
+    const { w, h } = START[id];
+    const name = PROGRAMS.find((each) => each.id === id)!.name;
+    if (y + h / 2 < 0 && play.up) {
+      // It takes its place on the monitor, above the task bar.
+      const { size } = play.up;
+      Object.assign(play.up, { toX: Math.min(3430 - w * size, Math.max(10, x + LEFT)), toY: Math.min(1440 - 74 - h * size, Math.max(20, y + 1440)) });
+      put(id, play.up.toX - LEFT, play.up.toY - 1440);
+      says(`${name} is on your monitor now. Drag it down again.`);
+    } else {
+      const came = play.back.to > 0;
+      // From the other screen it arrives as a whole, with all its buttons. Here it can also be pushed to the side.
+      if (came) put(id, Math.min(1014 - w, Math.max(10, x)), Math.min(Math.max(36, 550 - h), Math.max(36, y)));
+      else put(id, Math.min(1024 - 120, Math.max(160 - w, x)), Math.min(500, Math.max(34, y)));
+      play.up = null;
+      play.back.to = 0;
+      if (trying && useStore.getState().tab !== 'display') useStore.setState({ tab: 'display' });
+      if (came) says(`${name} is on your display now. Use it with your finger.`);
+    }
+    live.draw();
+  };
+  useEffect(() => {
+    live.carry = {
+      lift: (x, y) => { useStore.setState({ tab: 'display' }); front('tasks'); if (play.up && play.up.id !== 'tasks') home(play.up.id); stepBack(); move('tasks', x - LEFT, y - 1440); },
+      move: (x, y) => { if (play.up || y >= 1440) move(play.up?.id ?? opened[opened.length - 1] ?? 'tasks', x - LEFT, y - 1440); },
+      drop: () => { const id = play.up?.id ?? opened[opened.length - 1]; if (id) drop(id); },
+      press: (x, y) => {
+        const { up } = play;
+        if (!up) return;
+        const [left, top] = [x / up.size, y / up.size];
+        if (top < 46 && left > up.w - 49) return shut(up.id);
+        if (top < 46 && left > up.w - 91) { up.size = up.size > 1 ? 1 : 2; up.toX = Math.min(3430 - up.w * up.size, Math.max(10, up.toX)); up.toY = Math.min(1440 - 74 - up.h * up.size, Math.max(20, up.toY)); put(up.id, up.toX - LEFT, up.toY - 1440); return says(up.size > 1 ? 'The window is larger now.' : 'The window has its old size.'); }
+        if (top < 46 && left > up.w - 133) return shrink(up.id);
+        const row = Math.floor((top - 60) / 56);
+        if (up.id === 'tasks' && row >= 0 && row < TASKS.length) return tick(row);
+        says('Drag it down to the display, and use it with your finger.');
+      },
+      home: () => { for (const { id } of PROGRAMS) if (where.current[id].y < 0) put(id, START[id].x, START[id].y); },
+    };
+    return () => { live.carry = null; };
+  });
+  useEffect(() => { if (play.up) { paint(play.up.id); live.draw(); } }, [done]);
+  /** Where a finger is, in points of the hub, on both screens. Without 3D, only on the hub. */
+  const under = (x: number, y: number): [number, number] | null => {
+    const page = live.page!;
+    const { left, top } = page.parentElement!.getBoundingClientRect();
+    if (live.hands) { const at = live.hands.desktop(x - left, y - top); return at && [at[0] - LEFT, at[1] - 1440]; }
+    const box = page.getBoundingClientRect();
+    return [((x - box.left) / box.width) * 1024, ((y - box.top) / box.height) * 600];
+  };
+
   // Used where it stands, it begins with what the hub shows there.
-  useEffect(() => { if (using) anew(LIST.map((yes, i) => yes || (live.shown.hub === 'display' && i === 2)), live.shown.hub === 'display-empty' && !play.landed ? [] : ['tasks']); }, [using]);
+  useEffect(() => {
+    if (!using) return;
+    const { offer } = play;
+    play.offer = null;
+    anew(LIST.map((yes, i) => yes || (!offer && live.shown.hub === 'display' && i === 2)), !offer && live.shown.hub === 'display-empty' ? [] : ['tasks']);
+    if (offer) stepBack();
+    if (offer) move('tasks', offer[0] - LEFT, offer[1] - 1440);
+  }, [using]);
   // Everything starts anew when the visitor comes back.
   useEffect(() => {
     if (chapter === TABS) return;
@@ -113,11 +201,11 @@ export function HubPage() {
     setDials((all) => all.map((each, k) => (k === i ? { angle: each.angle + by, value: [0, 1].includes(i) ? Math.min(100, Math.max(0, each.value + by / 5)) : i === 2 ? Math.min(300, Math.max(25, each.value + by / 3)) : each.value + by / 24 } : each)));
     says(`You turn ${['the volume', 'the brightness', 'the zoom', 'the page', 'the microphone', 'back what you did'][i]}.`);
   };
-  const front = (id: Program) => { setOpened((all) => [...all.filter((each) => each !== id), id]); setSmall((all) => all.filter((each) => each !== id)); };
   const names = Object.fromEntries(PROGRAMS.map(({ id, name }) => [id, name]));
   /** Its button at the bottom: opens it, brings it to the front, or makes it small. */
   const program = (id: Program) => {
     const seen = opened.filter((each) => !small.includes(each));
+    if (play.up?.id === id) { home(id); front(id); return says(`${names[id]} is back on your display.`); }
     if (seen[seen.length - 1] === id) { setSmall([...small, id]); return says(`${names[id]} is small now. Press it again at the bottom.`); }
     front(id);
     says(opened.includes(id) ? `${names[id]} is in front.` : `${names[id]} is open.`);
@@ -142,13 +230,14 @@ export function HubPage() {
         <Display go={go} opened={opened} open={program}>
           {PROGRAMS.map(({ id, name }) => opened.includes(id) && !small.includes(id) && (
             <Frame
-              key={id} title={name} place={places[id]} big={big === id} z={opened.indexOf(id) + 1}
-              move={(place) => setPlaces({ ...places, [id]: place })} front={() => { if (opened[opened.length - 1] !== id) front(id); }}
-              small={() => { setSmall([...small, id]); says(`${name} is small now. Press it again at the bottom.`); }}
+              key={id} title={name} place={places[id]} big={big === id} away={places[id].y + places[id].h < 0} z={opened.indexOf(id) + 1}
+              under={under} leave={stepBack} move={(x, y, over) => { if (over) stepBack(); move(id, x, over ? y : Math.max(-60, y)); }} drop={() => drop(id)}
+              front={() => { if (opened[opened.length - 1] !== id) front(id); }}
+              small={() => shrink(id)}
               large={() => { setBig(big === id ? null : id); says(big === id ? `${name} has its old size.` : `${name} fills your display.`); }}
-              close={() => { setOpened(opened.filter((each) => each !== id)); setBig(big === id ? null : big); setPlaces({ ...places, [id]: START[id] }); says(`${name} is closed. Open it again at the bottom.`); }}
+              close={() => shut(id)}
             >
-              {id === 'tasks' ? <Tasks done={done} tick={(i) => { setDone(done.map((yes, k) => (k === i ? !yes : yes))); says(`“${TASKS[i][0]}” is ${done[i] ? 'open again' : 'done'}.`); }} /> : id === 'draw' ? <Draw said={says} /> : <Sum said={says} />}
+              {id === 'tasks' ? <Tasks done={done} tick={tick} /> : id === 'draw' ? <Draw said={says} /> : <Sum said={says} />}
             </Frame>
           ))}
         </Display>

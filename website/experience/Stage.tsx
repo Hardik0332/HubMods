@@ -14,9 +14,11 @@ import { live, useStore } from '@/lib/store';
 import { makeBlur, SHARP } from './blur';
 import { makeDust, makeHalos } from './materials/air';
 import { compare } from './chapters';
+import { WINDOW, WINDOW_EDGE } from '@/interface/data';
+import { SHEET } from '@/interface/paint';
 import { lampOf, makeHands, SHARE } from './hands';
 import { ROW, WORDS } from './row';
-import { aim, hubCorners, hubFar, lampsAt, middleOf, mixLamps, newLamps, newPose, oldLamps, openAt, sceneAt, shapeOf, slidAt, smooth, stillAt, veilAt, viewAt, wayFor, windowParts, type Lamps, type Scene } from './journey';
+import { aim, hubCorners, hubFar, lampsAt, middleOf, mixLamps, newLamps, newPose, oldLamps, openAt, sceneAt, shapeOf, slidAt, smooth, stillAt, veilAt, viewAt, wayFor, MONITOR, type Lamps, type Scene } from './journey';
 import { forScreen, light, load, MIRRORED, readings, screens } from './materials/stored-light';
 import { roomLight } from './materials/room';
 import { airTime, makeShade } from './materials/sun';
@@ -36,7 +38,7 @@ const VEIL = ['rgb(236, 235, 232)', 'rgb(5, 4, 4)'].map((each) => new THREE.Colo
 const LOWEST = /_strip/;
 const CUP = new THREE.Vector3(.335, .156, -.01);
 /** The lamps that light what is around them, and how much. The last one stands on the desk. */
-const OWN: [string, number][] = [['bulb_glow_1', 1], ['bulb_glow_2', 1], ['tiles_glow_left', 1.7], ['sign_glow', 1.2], ['globe_glow', 1.6], ['lamp_light', 2.6]];
+const OWN: [string, number][] = [['bulb_glow_1', 1], ['bulb_glow_2', 1], ['tiles_glow_left', 1.7], ['sign_glow', 1.2], ['globe_glow', 1.6], ['lamp_light', 4]];
 const HUB_MIDDLE = hubCorners().reduce((sum, each) => sum.add(each), new THREE.Vector3()).multiplyScalar(0.25);
 
 function useWorld() {
@@ -288,6 +290,9 @@ function Film({ line, fade, steps, step, sharpen }: Held) {
   const { world, extra, shadows, pictures, shine, loading, ask } = useWorld();
   const numbers = useReadings();
   const message = useNote();
+  /** The picture of a window that lies on the monitor. */
+  const lying = useMemo(() => forScreen(new THREE.CanvasTexture(document.createElement('canvas'))), []);
+  useEffect(() => () => lying.dispose(), [lying]);
   const hands = useMemo(() => (world ? makeHands(world.all) : null), [world]);
   const keys = useTiles(world);
   const air = useAir(world);
@@ -323,8 +328,9 @@ function Film({ line, fade, steps, step, sharpen }: Held) {
     if (!hands) return;
     live.hands = {
       at: (x, y) => {
-        const { window: own } = play;
-        return hands.at(camera, x, y, size.width, size.height, extra, own ? [own.x, own.y] : live.shown.window);
+        const { up } = play;
+        const story = live.shown.window;
+        return hands.at(camera, x, y, size.width, size.height, extra, up ? [up.x, up.y, up.w * up.size, up.h * up.size] : story ? [story[0] + WINDOW_EDGE, story[1] + WINDOW_EDGE, WINDOW.w, WINDOW.h] : null);
       },
       desktop: (x, y) => hands.desktop(camera, x, y, size.width, size.height),
     };
@@ -469,7 +475,7 @@ function Film({ line, fade, steps, step, sharpen }: Held) {
     // The hub is used right here: the keys and parts sink back into the glass, and the real page lies on it.
     const { page } = play;
     page.now = near(page.now, page.to, 9);
-    if (page.now > 0 && !play.window) {
+    if (page.now > 0) {
       if (story.tiles) { story.tiles.lift *= 1 - smooth(page.now * 1.2); if (page.now > 0.9) story.tiles = null; }
       story.plain = Math.max(story.plain, smooth(page.now));
       story.page ||= page.now > 0.97;
@@ -491,22 +497,13 @@ function Film({ line, fade, steps, step, sharpen }: Held) {
 
     // The window, dragged by hand.
     now.window = story.window && story.window.on > 0.5 ? [story.window.monitor[0] * 3440, (1 - story.window.monitor[1] - story.window.monitor[3]) * 1440] : null;
-    if (play.window) {
-      const { window: own } = play;
-      [own.x, own.y, own.mix] = [near(own.x, own.toX, 16), near(own.y, own.toY, 16), near(own.mix, +own.held, 14)];
-      story.window = { on: 1, held: own.mix, ...windowParts(own.x, own.y) };
-      story.hub = { now: 'display-empty', next: 'display-empty', mix: 1 };
-      story.monitor = { now: 'desktop', next: 'desktop', mix: 1 };
-      story.touch = story.tiles = null;
+    if (play.up) {
+      const { up } = play;
+      [up.x, up.y] = [near(up.x, up.toX, 22), near(up.y, up.toY, 22)];
+      const [left, top, wide, high] = [up.x - SHEET.edge * up.size, up.y - SHEET.edge * up.size, SHEET.w * up.size, SHEET.h * up.size];
+      story.window = { on: 1, held: 0, monitor: [left / MONITOR.wide, 1 - (top + high) / MONITOR.high, wide / MONITOR.wide, high / MONITOR.high], hub: [-9, -9, 1, 1] };
     }
 
-    // The work of the PC: what a slider says, or more for a while.
-    const { work } = play;
-    if (!work.held && work.until && performance.now() > work.until) Object.assign(work, { to: 0, until: 0 });
-    if (work.until) busy = true;
-    work.now = near(work.now, work.to, 3.2);
-    if (work.held) story.load = work.now; else story.load = Math.max(story.load, work.now);
-    if (work.now > 0) busy = true;
     hearFans(story.load);
     play.busy = story.load;
 
@@ -594,7 +591,13 @@ function Film({ line, fade, steps, step, sharpen }: Held) {
       keys.uniforms.uReadings.value = readings.picture.value;
       keys.uniforms.uReadingsAt.value.copy(readings.at.value);
     }
-    const [free, held] = [pictures.current.get('window'), pictures.current.get('window-held')];
+    if (play.up?.fresh) {
+      play.up.fresh = false;
+      lying.dispose(); // its size may be another one
+      lying.image = play.up.canvas;
+      lying.needsUpdate = true;
+    }
+    const [free, held] = play.up ? [lying, lying] : [pictures.current.get('window'), pictures.current.get('window-held')];
     for (const name of ['hub', 'monitor'] as const) {
       const w = screens[name].window;
       w.on.value = story.window && free && held ? story.window.on : 0;

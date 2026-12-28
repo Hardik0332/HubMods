@@ -1,6 +1,6 @@
 // What lies under a finger: the thing on the desk, the key on the hub, the lamp on the wall.
 import * as THREE from 'three';
-import { keyAt, KEY, WINDOW, WINDOW_EDGE } from '@/interface/data';
+import { keyAt, KEY } from '@/interface/data';
 import { MONITOR } from './journey';
 
 export type Thing = 'hub' | 'monitor' | 'window' | 'pc' | 'lamp' | 'device' | 'mug' | 'headphones' | 'keyboard';
@@ -47,8 +47,8 @@ export function makeHands(all: THREE.Object3D) {
 
   return {
     middle(name: string, out: THREE.Vector3) { const found = boxes.find((each) => each.name === name || each.thing === name); return found ? found.box.getCenter(out) : null; },
-    /** row: the devices on the sideboard, if they are there. window: where the window is now, in points of the monitor. */
-    at(camera: THREE.Camera, x: number, y: number, width: number, height: number, row: THREE.Object3D | null, window: [number, number] | null): Hit | null {
+    /** row: the devices on the sideboard, if they are there. window: where the window is now, in points of the monitor: left, top, width, height. */
+    at(camera: THREE.Camera, x: number, y: number, width: number, height: number, row: THREE.Object3D | null, window: [number, number, number, number] | null): Hit | null {
       aim(camera, x, y, width, height);
       let [best, far]: [Hit | null, number] = [null, Infinity];
       const found = (hit: Partial<Hit> & { thing: Thing }, distance: number) => { if (distance < far) { far = distance; best = { name: '', x: 0, y: 0, key: -1, ...hit }; } };
@@ -62,8 +62,8 @@ export function makeHands(all: THREE.Object3D) {
       }
       if (window) {
         const place = this.desktop(camera, x, y, width, height);
-        const [left, top] = [window[0] + WINDOW_EDGE, window[1] + WINDOW_EDGE];
-        if (place && place[0] > left && place[0] < left + WINDOW.w && place[1] > top && place[1] < top + WINDOW.h) best = { thing: 'window', name: '', x: 0, y: 0, key: -1 };
+        const [left, top, wide, high] = window;
+        if (place && place[0] > left && place[0] < left + wide && place[1] > top && place[1] < top + high && place[1] < MONITOR.high) best = { thing: 'window', name: '', x: 0, y: 0, key: -1 };
       }
       row?.traverse((each) => { if (each.name.startsWith('device_screen_')) { const hit = touches(each as THREE.Mesh); if (hit) found({ thing: 'device', name: each.name.slice(14) }, hit.distance - 0.02); } });
       return best;

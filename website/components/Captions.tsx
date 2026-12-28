@@ -5,7 +5,7 @@ import { chapters } from '@/experience/chapters';
 import * as icons from '@/interface/icons';
 import { readingsAt } from '@/interface/readings';
 import { goTo } from '@/lib/scroll';
-import { doStep, offerWindow, openApp, setWork } from '@/lib/play';
+import { doStep, offerWindow, openApp } from '@/lib/play';
 import { live, useStore } from '@/lib/store';
 import { Getting } from './Getting';
 import { MiniPc } from './MiniPc';
@@ -58,10 +58,10 @@ function Words({ id, index }: { id: ChapterId; index: number }) {
           </ol>
         )}
         {id === 'try' && <Trying />}
-        {text.note && <p className={`max-w-[640px] low:hidden text-small ${id === 'try' ? 'mt-1 max-md:hidden' : id === 'panel' ? 'mt-4 max-md:hidden md:mt-6' : 'mt-4 md:mt-6'} ${quiet}`}>{text.note}</p>}
+        {text.note && <p className={`max-w-[640px] low:hidden text-small ${id === 'try' ? 'mt-1 max-md:hidden' : 'mt-4 md:mt-6'} ${quiet}`}>{text.note}</p>}
         {hasMore(id) && (
           <div className="mt-4 flex flex-wrap gap-2.5 md:mt-6 low:mt-3">
-            {id === 'display' && !failed && <button type="button" onClick={offerWindow} className="button-quiet low:h-8">{hands.drag}</button>}
+            {id === 'display' && !failed && <button type="button" onClick={() => offerWindow()} className="button-quiet low:h-8">{hands.drag}</button>}
             <MoreButton id={id} className="low:h-8" />
           </div>
         )}
@@ -98,7 +98,6 @@ function Apps({ apps }: { apps: NonNullable<Text['apps']> }) {
 /** The readings of the panel once more, in large. They follow the film like those on the hub. */
 function Numbers() {
   const all = useRef<HTMLDListElement>(null);
-  const slider = useRef<HTMLInputElement>(null);
   useEffect(() => {
     let last = -1;
     live.load = (load) => {
@@ -106,21 +105,15 @@ function Numbers() {
       if (step === last) return;
       last = step;
       const { now } = readingsAt(step / 90);
-      const { current: own } = slider;
-      if (own && document.activeElement !== own) own.value = String(Math.round(load * 100));
-      own?.style.setProperty('--at', `${Math.round(load * 100)}%`);
       all.current?.querySelectorAll('dd > b').forEach((each, i) => { each.textContent = [now.cpu.toFixed(0), now.gpu.toFixed(0), now.ram.toFixed(0), now.net.toFixed(1)][i]; });
     };
     live.load(0);
     return () => { live.load = null; };
   }, []);
   return (
-    <>
     <dl ref={all} aria-hidden className="numbers">
       {[['Processor', '%'], ['Graphics', '%'], ['Memory', '%'], ['Network', 'MB/s']].map(([name, unit]) => <div key={name}><dd><b />{unit}</dd><dt>{name}</dt></div>)}
     </dl>
-      <label className="mt-3 block w-full max-w-[420px] md:mt-6 low:mt-1"><span className="text-small text-ink">{hands.work}<span className="md:hidden"> ({hands.example})</span></span><input ref={slider} type="range" min={0} max={100} defaultValue={0} onChange={(event) => setWork(Number(event.target.value) / 100)} onPointerUp={(event) => event.currentTarget.blur()} className="slider block" /></label>
-    </>
   );
 }
 

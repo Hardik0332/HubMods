@@ -261,12 +261,6 @@ function tilesAt(progress: number): Tiles | null {
 /** The window on its way, in points of the monitor. Below its lower edge begins the hub, as in Windows. */
 export const MONITOR = { wide: 3440, high: 1440 };
 export type Moving = { on: number; held: number; monitor: [number, number, number, number]; hub: [number, number, number, number] };
-/** The window at this place, in points of the monitor, as parts of both screens. */
-export function windowParts(x: number, y: number): Pick<Moving, 'monitor' | 'hub'> {
-  const [w, h] = [WINDOW.w + 2 * WINDOW_EDGE, WINDOW.h + 2 * WINDOW_EDGE];
-  const rect = (left: number, top: number, wide: number, high: number): Moving['hub'] => [left / wide, 1 - (top + h) / high, w / wide, h / high];
-  return { monitor: rect(x, y, MONITOR.wide, MONITOR.high), hub: rect(x - MONITOR.wide / 2 + 512, y - MONITOR.high, 1024, 600) };
-}
 function windowAt(progress: number): Moving | null {
   const s = within(progress, DISPLAY);
   const { window: comes, drag, tick } = tour.display;
