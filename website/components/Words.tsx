@@ -5,6 +5,7 @@ import { useEffect, useRef } from 'react';
 import { row } from '@/content/site';
 import { ROW } from '@/experience/row';
 import { live } from '@/lib/store';
+import { changeDevice } from './Hands';
 
 export function Words() {
   const all = useRef<HTMLUListElement>(null);
@@ -33,10 +34,10 @@ export function Words() {
         const { name, size, sure } = row.devices[id as keyof typeof row.devices];
         return (
           <li key={id} className="absolute top-0 left-0 w-[104px] text-center md:w-max low:w-[96px]" style={{ opacity: 0, visibility: 'hidden' }}>
-            <span className="inline-block bg-bar rounded-2xl px-2.5 py-1.5 md:px-4 md:py-2 low:px-2 low:py-1">
+            <button type="button" onClick={() => changeDevice(id)} className="pointer-events-auto inline-block rounded-2xl bg-bar px-2.5 py-1.5 transition-transform duration-150 hover:-translate-y-0.5 active:scale-95 md:px-4 md:py-2 low:px-2 low:py-1">
               <span className="block text-fine leading-tight font-semibold text-ink md:text-small low:text-fine">{name}</span>
               <span className="mt-0.5 flex flex-wrap items-center justify-center gap-x-1.5 text-fine leading-tight text-ink/80">{size}<span className="hidden md:inline low:hidden" aria-hidden>·</span><span className="inline-flex items-center gap-1">{sure && <Check aria-hidden size={13} strokeWidth={2.6} className="text-ink" />}{sure ? row.sure : row.likely}</span></span>
-            </span>
+            </button>
           </li>
         );
       })}

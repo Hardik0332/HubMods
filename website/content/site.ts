@@ -93,8 +93,8 @@ export const texts = {
   try: {
     label: 'Try it yourself',
     title: 'Try the display right here',
-    text: 'Press a key, tick off a task, or switch tabs with the small buttons at its top.',
-    note: 'This is only a demo. Nothing happens on your PC.',
+    text: 'Press the keys and watch the small PC. The buttons at the top of the display lead to Display and Panel.',
+    note: 'This is only a demo. Nothing happens on your real PC.',
     picture: 'The display from the front. Its picture can be used like the real one.',
   },
   anywhere: {
@@ -144,6 +144,13 @@ export const nav: { name: string; to: ChapterId; from: ChapterId[] }[] = [
   { name: 'Screens', to: 'anywhere', from: ['anywhere'] },
   { name: 'How it works', to: 'how', from: ['how'] },
 ];
+
+/** What can be done with the things on the desk. */
+export const hands = {
+  all: 'Things on the desk to try', hint: 'Press the keys. Drag to look around.',
+  hub: 'Press a key', monitor: 'Switch the app', pc: 'Give the PC some work', lamp: 'Switch the lamp', on: 'Turn on', off: 'Turn off', music: 'Play or pause', device: 'Change what it shows', window: 'Drag me to the display', drag: 'Drag it yourself',
+  landed: 'Now the window is on your display', further: 'Drag it down to the display', work: 'Give your PC some work', example: 'example numbers', calm: 'Resting', busy: 'Busy',
+} as const;
 
 export const theme = { name: 'Dark mode', toDark: 'Turn the lights on', toLight: 'Let the sun in' } as const;
 export const lost = { title: 'There is no page here', text: 'Maybe there is a typo in the address, or the page has moved.', back: 'Go to the start' } as const;

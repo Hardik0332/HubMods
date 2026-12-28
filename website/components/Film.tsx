@@ -5,6 +5,7 @@ import { startScroll } from '@/lib/scroll';
 import { useStore } from '@/lib/store';
 import { Captions } from './Captions';
 import { Divider } from './Divider';
+import { Hands } from './Hands';
 import { HubPage } from './HubPage';
 import { Steps } from './Nav';
 import { Words } from './Words';
@@ -64,7 +65,7 @@ export function Film() {
   return (
     <div id="film" ref={film} className="relative" style={{ paddingBottom: 'var(--screen)' }}>
       <div className="absolute inset-0">
-        <div className="sticky top-0 h-(--screen) overflow-hidden bg-room">
+        <div className="sticky top-0 h-(--screen) touch-pan-y overflow-hidden bg-room select-none">
           {/* The same view as the first of the film, for each shape of window, by day and in the
               evening. The one that is not shown is not loaded. */}
           {(['', '-evening'] as const).map((when) => (
@@ -80,6 +81,7 @@ export function Film() {
           <Pictures line={line} />
           <div className={`absolute inset-0 transition-opacity duration-500 ${ready ? '' : 'opacity-0'}`}>{able && !failed && <Safe><Stage line={line} /></Safe>}</div>
           <HubPage />
+          <Hands />
           <Words />
           <Loading />
           <Divider line={line} />
