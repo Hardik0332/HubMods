@@ -1,5 +1,16 @@
-// Serves the built site (out/) on a fixed address, to try it on another device: node tests/serve.mjs [port]
-// Only this PC can reach it. For an Android emulator or a phone on a cable: adb reverse tcp:3211 tcp:3211
+// Serves the built site (out/) on a fixed address, to try it on another device: node tests/serve.mjs [port] [network]
+// Without `network`, only this PC can reach it. For an Android emulator or a phone on a cable:
+// adb reverse tcp:3211 tcp:3211. With `network`, every device in the same home network can open it too, at the
+// second address. It does not listen on other networks of this PC, such as those of virtual machines.
+import { createSocket } from 'node:dgram';
 import { serve } from './site.mjs';
-const { address } = await serve(Number(process.argv[2] ?? 3211));
-console.log(address);
+const port = Number(process.argv[2] ?? 3211);
+console.log((await serve(port)).address);
+if (process.argv.includes('network')) {
+  // The address this PC has in the network with the way to the internet. Nothing is sent for this.
+  const socket = createSocket('udp4');
+  const own = await new Promise((done) => socket.connect(53, '192.0.2.1', () => done(socket.address().address)));
+  socket.close();
+  if (/^(10\.|192\.168\.|172\.(1[6-9]|2\d|3[01])\.)/.test(own)) console.log((await serve(port, own)).address);
+  else console.log(`${own} is not an address of a home network, so it stays on this PC.`);
+}

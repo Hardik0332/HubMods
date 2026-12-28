@@ -8,25 +8,28 @@ import { chapters } from '../experience/chapters.ts';
 import { restOf, spans } from '../experience/journey.ts';
 
 export { chapters, restOf, spans };
-const ROOT = path.resolve(import.meta.dirname, '../out');
+const ROOT = process.env.HUBMODS_OUT ? path.resolve(process.env.HUBMODS_OUT) : path.resolve(import.meta.dirname, '../out'); // another build, to compare
 const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.json': 'application/json', '.webp': 'image/webp', '.jpg': 'image/jpeg', '.woff2': 'font/woff2', '.glb': 'model/gltf-binary', '.txt': 'text/plain' };
-export async function serve(port = 0) {
+/** host: where it can be reached. By default only on this PC. */
+export async function serve(port = 0, host = '127.0.0.1') {
   const server = http.createServer((ask, answer) => {
-    let file = path.join(ROOT, decodeURIComponent(new URL(ask.url, 'http://x').pathname));
+    let file;
+    try { file = path.join(ROOT, decodeURIComponent(new URL(ask.url, 'http://x').pathname)); } catch { answer.writeHead(400); return answer.end(); } // not an address
     if (file.endsWith(path.sep) || file === ROOT) file = path.join(file, 'index.html');
     if (fs.existsSync(`${file}.html`)) file += '.html'; // /terms, as Cloudflare Pages does
-    if (!file.startsWith(ROOT) || !fs.existsSync(file)) { answer.writeHead(404, { 'content-type': 'text/html' }); return fs.createReadStream(path.join(ROOT, '404.html')).pipe(answer); }
+    if (!file.startsWith(ROOT + path.sep) || !fs.statSync(file, { throwIfNoEntry: false })?.isFile()) { answer.writeHead(404, { 'content-type': 'text/html' }); return fs.createReadStream(path.join(ROOT, '404.html')).pipe(answer); }
     answer.setHeader('content-type', TYPES[path.extname(file)] ?? 'application/octet-stream');
     // Texts are sent smaller, as every real host does.
     if (!/\.(html|js|css|json|txt)$/.test(file)) return fs.createReadStream(file).pipe(answer);
     answer.setHeader('content-encoding', 'gzip');
     fs.createReadStream(file).pipe(zlib.createGzip()).pipe(answer);
   });
-  await new Promise((done) => server.listen(port, '127.0.0.1', done));
-  return { address: `http://127.0.0.1:${server.address().port}/`, close: () => server.close() };
+  await new Promise((done) => server.listen(port, host, done));
+  return { address: `http://${host}:${server.address().port}/`, close: () => server.close() };
 }
+/** HUBMODS_CARD=weak: uses the graphics part of the processor, so that a game on the real card is not disturbed. */
 export async function open(address, { width = 1440, height = 900, scale = 1, touch = false, dark = false, more = [], ...context } = {}) {
-  const browser = await chromium.launch({ channel: 'chrome', headless: true, args: ['--use-angle=d3d11', '--enable-gpu', '--ignore-gpu-blocklist', ...more] });
+  const browser = await chromium.launch({ channel: 'chrome', headless: true, args: ['--use-angle=d3d11', '--enable-gpu', '--ignore-gpu-blocklist', ...(process.env.HUBMODS_CARD === 'weak' ? ['--force_low_power_gpu', '--disable-direct-composition'] : []), ...more] });
   const tab = await (await browser.newContext({ viewport: { width, height }, deviceScaleFactor: scale, hasTouch: touch, isMobile: touch, colorScheme: dark ? 'dark' : 'light', ...context })).newPage();
   tab.setDefaultTimeout(20000);
   const errors = [];
