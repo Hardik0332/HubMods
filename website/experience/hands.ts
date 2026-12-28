@@ -36,6 +36,9 @@ export function makeHands(all: THREE.Object3D) {
     boxes.push({ thing: 'lamp', name: lampOf(each.name), box });
   });
   const [monitor, hub] = ['monitor_screen', 'hub_screen'].map((name) => all.getObjectByName(name) as THREE.Mesh);
+  // The whole desk lamp switches it, not only its light.
+  const stand: THREE.Mesh[] = [];
+  all.traverse((each) => { if (/^lamp_(white|aluminium)$/.test(each.name)) stand.push(each as THREE.Mesh); });
   const ray = new THREE.Raycaster();
   const [point, onto] = [new THREE.Vector2(), new THREE.Vector3()];
   // The hub is on a layer of its own, so each screen is asked by itself.
@@ -50,6 +53,7 @@ export function makeHands(all: THREE.Object3D) {
       let [best, far]: [Hit | null, number] = [null, Infinity];
       const found = (hit: Partial<Hit> & { thing: Thing }, distance: number) => { if (distance < far) { far = distance; best = { name: '', x: 0, y: 0, key: -1, ...hit }; } };
       for (const { thing, name, box } of boxes) { const at = ray.ray.intersectBox(box, onto); if (at) found({ thing, name }, at.distanceTo(ray.ray.origin)); }
+      for (const mesh of stand) { const hit = touches(mesh); if (hit) found({ thing: 'lamp', name: 'lamp_light' }, hit.distance - 0.02); }
       const glass = touches(hub);
       if (glass?.uv) {
         const [u, v] = [glass.uv.x * 1024, (1 - glass.uv.y) * 600];

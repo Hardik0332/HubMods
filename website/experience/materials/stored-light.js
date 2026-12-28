@@ -45,6 +45,9 @@ export const light = {
   lift: { value: 0 },
   shape: { value: 0 },
   sweep: { value: .17 },
+  /** Lamps that were switched by hand: where each is, and how much light it gives more (or less) than usual. */
+  own: { value: Array.from({ length: 6 }, () => new THREE.Vector4()) },
+  ownOn: { value: 0 },
 };
 const picture = () => ({ value: /** @type {THREE.Texture} */ (BLACK) });
 /** What the numbers of the panel are drawn on, and where they belong. The tiles use the same. */
@@ -117,7 +120,7 @@ function lay(material, { picture, monitor, part, inside, screen, taps, slats, co
   // The light of the hub on what lies before it: for each corner, or for each point of the desk.
   const [corners, points, leaf] = [!picture && !inside, part === 'r' || part === 'g', /^(leaf|potted_plant_04_leaves)/.test(material.name)];
   material.onBeforeCompile = (shader) => {
-    Object.assign(shader.uniforms, { uAirTime: airTime, uSky: light.sky, uKey: light.key, uGlow: inside ? light.inside : light.glow, uMonitor: light.monitor, uHub: light.hub, uShape: light.shape, uShade: shade.map, uNear: shade.near, uLeaves: shade.leaves, uShadeOn: shade.on, uMirror: light.mirror, uPool: light.pool, uPoolHow: light.poolHow, uPoolAt: light.poolAt, uWall: light.wall, uLift: light.lift, uKeyWay: { value: WAY }, uLight: { value: picture }, uFromMonitor: { value: monitor } });
+    Object.assign(shader.uniforms, { uAirTime: airTime, uOwn: light.own, uOwnOn: light.ownOn, uSky: light.sky, uKey: light.key, uGlow: inside ? light.inside : light.glow, uMonitor: light.monitor, uHub: light.hub, uShape: light.shape, uShade: shade.map, uNear: shade.near, uLeaves: shade.leaves, uShadeOn: shade.on, uMirror: light.mirror, uPool: light.pool, uPoolHow: light.poolHow, uPoolAt: light.poolAt, uWall: light.wall, uLift: light.lift, uKeyWay: { value: WAY }, uLight: { value: picture }, uFromMonitor: { value: monitor } });
     shader.vertexShader = shader.vertexShader
       .replace('#include <common>', `#include <common>\n${picture ? 'attribute vec2 uv1; varying vec2 vLightAt;' : 'attribute vec4 _light; varying vec4 vLight;'} varying vec3 vPlace; ${corners ? `varying float vHub; ${HUB_GLSL}` : ''}`)
       .replace('#include <project_vertex>', `#include <project_vertex>
@@ -126,7 +129,7 @@ function lay(material, { picture, monitor, part, inside, screen, taps, slats, co
       .replace('#include <begin_vertex>', `#include <begin_vertex>\n${picture ? 'vLightAt = uv1;' : 'vLight = _light;'}`);
     shader.fragmentShader = shader.fragmentShader
       .replace('#include <common>', `#include <common>
-        uniform vec3 uSky, uKey, uGlow, uMonitor, uKeyWay, uMirror; uniform float uLift; uniform sampler2D uLight, uFromMonitor; varying vec3 vPlace;
+        uniform vec3 uSky, uKey, uGlow, uMonitor, uKeyWay, uMirror; uniform vec4 uOwn[6]; uniform float uOwnOn, uLift; uniform sampler2D uLight, uFromMonitor; varying vec3 vPlace;
         varying ${picture ? 'vec2 vLightAt' : 'vec4 vLight'};
         ${corners ? 'uniform vec3 uHub; varying float vHub;' : points ? `uniform vec3 uHub; ${HUB_GLSL}` : ''}
         ${wood || part === 'g' ? POOL_GLSL : ''}
@@ -150,6 +153,19 @@ function lay(material, { picture, monitor, part, inside, screen, taps, slats, co
         irradiance += PI * uLit * emission * .118 * attenuation / (.078+dot(delta,delta));
         // Warm reflected light from the walnut on downward facing surfaces.
         irradiance += uKey * vec3(.075,.039,.016) * max(.0,-front.y) * exp(-6.5*abs(vPlace.y));` : ''}
+        if (uOwnOn > 0.) {
+          vec3 faces = inverseTransformDirection(normal, viewMatrix), before = irradiance;
+          for (int i = 0; i < 6; i++) {
+            vec3 to = uOwn[i].xyz - vPlace;
+            float far = dot(to, to);
+            to /= sqrt(far);
+            float falls = (.25 + .75 * max(dot(faces, to), 0.)) * .06 / (.014 + far) * exp(-far * (i == 5 ? 3. : 7.)); // only what is close to it
+            if (i == 5) falls *= smoothstep(.2, .8, to.y); // the lamp on the desk only shines down
+            irradiance += PI * vec3(1., .64, .32) * uOwn[i].w * falls;
+          }
+          // Off, it takes away its own light, but not that of the others, and the colours stay as they are.
+          irradiance = max(irradiance, before * .45);
+        }
         iblIrradiance = vec3(0.);
         ${inside ? '' : `{
           vec3 face = inverseTransformDirection(nonPerturbedNormal, viewMatrix);

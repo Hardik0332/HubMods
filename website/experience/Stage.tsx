@@ -35,6 +35,8 @@ const VEIL = ['rgb(236, 235, 232)', 'rgb(5, 4, 4)'].map((each) => new THREE.Colo
 /** The lamps low enough to be mirrored in the desk. */
 const LOWEST = /_strip/;
 const CUP = new THREE.Vector3(.335, .156, -.01);
+/** The lamps that light what is around them, and how much. The last one stands on the desk. */
+const OWN: [string, number][] = [['bulb_glow_1', 1], ['bulb_glow_2', 1], ['tiles_glow_left', 1.7], ['sign_glow', 1.2], ['globe_glow', 1.6], ['lamp_light', 2.6]];
 const HUB_MIDDLE = hubCorners().reduce((sum, each) => sum.add(each), new THREE.Vector3()).multiplyScalar(0.25);
 
 function useWorld() {
@@ -464,6 +466,17 @@ function Film({ line, fade, steps, step, sharpen }: Held) {
       Object.assign(tiles, { a: play.hub.from ?? main, b: play.hub.to ?? main, way: play.hub.mix, turn: true, key: -1, deep: 0 });
     }
 
+    // The hub is used right here: the keys and parts sink back into the glass, and the real page lies on it.
+    const { page } = play;
+    page.now = near(page.now, page.to, 9);
+    if (page.now > 0 && !play.window) {
+      if (story.tiles) { story.tiles.lift *= 1 - smooth(page.now * 1.2); if (page.now > 0.9) story.tiles = null; }
+      story.plain = Math.max(story.plain, smooth(page.now));
+      story.page ||= page.now > 0.97;
+      story.touch = null;
+      if (page.to) story.window = null;
+    }
+
     // The finger of the visitor, and the key it presses.
     if (play.touch) {
       const { touch } = play;
@@ -603,6 +616,9 @@ function Film({ line, fade, steps, step, sharpen }: Held) {
       // Each lamp gives its share of the light in the room.
       let [all, own] = [0, 0];
       for (const [name, share] of Object.entries(SHARE)) { all += share; own += share * lampOn(name, dark, false); }
+      // And each one lights what is around it, which is seen best close to it.
+      OWN.forEach(([name, much], i) => { const middle = hands?.middle(name, now.point); if (middle) { const more = lampOn(name, dark, false) - dark; light.own.value[i].set(middle.x, middle.y, middle.z + (i < 5 ? 0.05 : 0), much * more * (more > 0 ? 1.5 : 0.7)); } }); // against the sun it needs more
+      light.ownOn.value = 1;
       lampsAt(story.view, 1, now.glow);
       lamps.glow.copy(now.glow.glow).multiplyScalar((own / all) * (1 - 0.3 * (1 - dark)));
     }
