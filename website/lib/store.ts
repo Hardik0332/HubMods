@@ -2,12 +2,14 @@
 // `live`, which React does not see.
 import { create } from 'zustand';
 import type { HubPicture, MonitorPicture } from '@/experience/chapters';
+import type { Hands } from '@/experience/hands';
+import type { App } from '@/interface/data';
 
 /** front: how many times another app came to the front in this chapter.
  *  warm: everything is loaded, and what comes later is drawn once, unseen. The first drawing takes
  *  the browser up to 0.2 seconds, which would be a jerk in the middle of a scroll. */
-type State = { chapter: number; beat: number; front: number; reading: boolean; page: boolean; said: string; loaded: number; ready: boolean; warm: boolean; failed: boolean; touring: boolean; theme: 'light' | 'dark' };
-export const useStore = create<State>(() => ({ chapter: 0, beat: 0, front: 0, reading: true, page: false, said: '', loaded: 0, ready: false, warm: false, failed: false, touring: false, theme: 'light' }));
+type State = { chapter: number; beat: number; front: number; reading: boolean; page: boolean; said: string; loaded: number; ready: boolean; warm: boolean; failed: boolean; touring: boolean; theme: 'light' | 'dark'; picked: App | null; used: boolean; layout: 'keys' | 'large' | 'dials' | 'xl'; tab: 'deck' | 'display' | 'panel' };
+export const useStore = create<State>(() => ({ chapter: 0, beat: 0, front: 0, reading: true, page: false, said: '', loaded: 0, ready: false, warm: false, failed: false, touring: false, theme: 'light', picked: null, used: false, layout: 'keys', tab: 'deck' }));
 
 export const live = {
   /** How far the film is scrolled, 0 to 1. */
@@ -18,12 +20,16 @@ export const live = {
   moved: 0,
   /** The power of the two screens, which wake when everything is loaded. */
   power: { hub: 0, monitor: 0 },
-  /** What the visitor chose on the page that can be touched: the 3D screens follow. */
-  chosen: null as { hub: HubPicture; monitor: MonitorPicture | null } | null,
+  /** What the two screens show now, and where the window of the chapter "Display" is on the monitor. */
+  shown: { hub: 'deck-browser' as HubPicture, monitor: 'app' as MonitorPicture, window: null as [number, number] | null },
   /** Places the words about the devices: how clearly each is seen, and where it stands. */
   words: null as ((seen: number[], where: (i: number) => [number, number]) => void) | null,
   /** Shows how busy the PC is, 0 to 1, as numbers beside the hub. */
   load: null as ((load: number) => void) | null,
+  /** Tells what lies under a point of the window, and moves the window of the chapter "Display". */
+  hands: null as Hands | null,
+  /** Places the marks on the things that can be touched: where each is, or null if it is not in the picture. */
+  marks: null as ((where: Record<string, [number, number] | null>) => void) | null,
   /** The line that shows how far the film is. */
   bar: null as HTMLElement | null,
   /** The page on the hub, laid on the glass by the stage. */

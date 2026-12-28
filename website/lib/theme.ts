@@ -1,5 +1,6 @@
 // Light mode is day, dark mode is evening with all lamps on. The first visit follows the visitor's
 // system, and after that what they chose. Kept only in their own browser.
+import { play } from './play';
 import gsap from 'gsap';
 import { calm } from './scroll';
 import { live, useStore } from './store';
@@ -29,6 +30,7 @@ export function startTheme() {
   return () => system.removeEventListener('change', follow);
 }
 export function choose(theme: Theme) {
+  play.lamps.clear(); // the lamps follow the light again
   try { localStorage.setItem('theme', theme); } catch { /* then only for this visit */ }
   show(theme, true);
 }
