@@ -3,11 +3,11 @@
 import { useEffect, useRef, useState } from 'react';
 import { Draw, Frame, PROGRAMS, Sum, type Program } from '@/interface/Apps';
 import { SONGS, TASKS, WINDOW, type App, type Key, type Rect } from '@/interface/data';
-import { Deck, Display, Mixed, Panel, Tasks, type Tab } from '@/interface/Hub';
-import { CALM, drawReadings, readingsAt, type Past, type Readings } from '@/interface/readings';
+import { Deck, Display, Mixed, Panel, Tasks, type PanelUse, type Tab } from '@/interface/Hub';
+import { BUSY, CALM, drawReadings, readingsAt, type Readings } from '@/interface/readings';
 import { chapters, type HubPicture } from '@/experience/chapters';
 import { newPc, pressOnPc, usePc } from '@/lib/pc';
-import { choose, openApp, pressKey } from '@/lib/play';
+import { choose, openApp, play, pressKey, tell } from '@/lib/play';
 import { goTo } from '@/lib/scroll';
 import { hear, hearVolume } from '@/lib/sound';
 import { live, useStore } from '@/lib/store';
@@ -16,22 +16,35 @@ const [TABS, TRY] = ['tabs', 'try'].map((id) => chapters.findIndex((each) => eac
 
 /** Readings that change a little all the time, like those of a real PC. */
 function useReadings(canvas: React.RefObject<HTMLCanvasElement | null>, on: boolean) {
+  const [shown, setShown] = useState(() => readingsAt(0));
+  const last = useRef(shown);
   useEffect(() => {
     const pen = canvas.current?.getContext('2d');
     if (!on || !pen) return;
-    const start = readingsAt(0);
-    const [now, past]: [Readings, Past] = [{ ...start.now }, structuredClone(start.past)];
-    drawReadings(pen, { now, past });
-    const timer = setInterval(() => {
-      const move = (name: keyof Readings, by: number, low: number, high: number) => { now[name] = Math.min(high, Math.max(low, now[name] + (Math.random() - 0.5) * by + (CALM[name] * 1.6 - now[name]) * 0.12)); past[name] = [...past[name].slice(1), now[name] * (name === 'net' ? 8 : 1)]; };
-      move('cpu', 26, 3, 90); move('gpu', 14, 1, 80); move('ram', 1.6, 34, 48); move('net', 3, 0.1, 9); move('video', 1, 18, 30);
-      drawReadings(pen, { now, past });
-    }, 1000);
+    const next = (move: boolean) => {
+      const { now, past } = last.current;
+      if (move) {
+        const to = { ...now };
+        const older = { ...past };
+        // With more work from the slider, the numbers go up.
+        const busy = play.work.held ? play.work.to : 0;
+        const go = (name: keyof Readings, by: number, low: number, high: number) => { const aim = CALM[name] * 1.6 + (BUSY[name] - CALM[name] * 1.6) * busy; to[name] = Math.min(high, Math.max(low, now[name] + (Math.random() - 0.5) * by + (aim - now[name]) * (0.12 + 0.3 * busy))); older[name] = [...past[name].slice(1), to[name] * (name === 'net' ? 8 : 1)]; };
+        go('cpu', 26, 3, 96); go('gpu', 14, 1, 97); go('ram', 1.6, 34, 76); go('net', 3, 0.1, 12); go('video', 1, 18, 82);
+        last.current = { now: to, past: older };
+        setShown(last.current);
+      }
+      drawReadings(pen, last.current);
+    };
+    next(false);
+    const timer = setInterval(() => next(true), 1000);
     return () => clearInterval(timer);
   }, [canvas, on]);
+  return shown;
 }
 
-const START: Record<Program, Rect> = { tasks: { ...WINDOW, x: 40, y: 60, w: 520, h: 330 }, draw: { x: 300, y: 78, w: 660, h: 440 }, sum: { x: 640, y: 56, w: 330, h: 470 } };
+const START: Record<Program, Rect> = { tasks: WINDOW, draw: { x: 330, y: 134, w: 640, h: 400 }, sum: { x: 44, y: 134, w: 320, h: 410 } };
+/** The list as it stands on the window in the film: before it is touched there, and after. */
+const LIST = TASKS.map(([, yes]) => yes as boolean);
 const TURNS = [42, 80, 100, 0, 1, 0];
 const angles = [-60, 40, 0, 110, -20, 75];
 
@@ -41,39 +54,49 @@ export function HubPage() {
   const warm = useStore((state) => state.warm);
   const layout = useStore((state) => state.layout);
   const picked = useStore((state) => state.picked);
-  const trying = chapter === TRY;
-  const [tab, setTab] = useState<Tab>('deck');
+  const using = useStore((state) => state.using);
+  const tab = useStore((state) => state.tab);
+  const trying = chapter === TRY || using; // everything can be used, not only the keys
   const [app, setApp] = useState<App>('browser');
-  const [done, setDone] = useState<boolean[]>(TASKS.map(([, yes], i) => yes || i === 2));
+  const [done, setDone] = useState<boolean[]>(LIST);
   const [places, setPlaces] = useState(START);
-  const [opened, setOpened] = useState<Program[]>(['tasks', 'draw']); // the last one is in front
+  const [opened, setOpened] = useState<Program[]>(['tasks']); // the last one is in front
+  const [small, setSmall] = useState<Program[]>([]);
+  const [big, setBig] = useState<Program | null>(null);
+  const [panel, setPanel] = useState<Pick<PanelUse, 'half' | 'warm' | 'detail' | 'list'>>({ half: false, warm: false, detail: null, list: false });
   const [song, setSong] = useState({ which: 0, plays: true, second: 78, volume: 42 });
   const [dials, setDials] = useState(TURNS.map((value, i) => ({ value, angle: angles[i] })));
   const readings = useRef<HTMLCanvasElement>(null);
   const shown: Tab = trying ? tab : 'deck';
-  const says = (said: string) => useStore.setState({ said, used: true });
-  useReadings(readings, on && shown === 'panel');
+  const says = (said: string) => { tell(said); useStore.setState({ used: true }); };
+  const measured = useReadings(readings, on && shown === 'panel');
   useEffect(() => {
     if (!on || shown !== 'panel' || !song.plays) return;
     const timer = setInterval(() => setSong((now) => (now.second + 1 < SONGS[now.which].long ? { ...now, second: now.second + 1 } : { ...now, which: (now.which + 1) % SONGS.length, second: 0 })), 1000);
     return () => clearInterval(timer);
   }, [on, shown, song.plays]);
 
+  const anew = (list: boolean[], windows: Program[]) => {
+    setApp((['browser', 'code', 'document'] as const).find((each) => live.shown.hub === `deck-${each}`) ?? 'browser');
+    setPlaces(START); setOpened(windows); setSmall([]); setBig(null); setSong({ which: 0, plays: true, second: 78, volume: 42 }); setDone(list);
+    setPanel({ half: false, warm: false, detail: null, list: false });
+    setDials(TURNS.map((value, i) => ({ value, angle: angles[i] })));
+  };
+  // Used where it stands, it begins with what the hub shows there.
+  useEffect(() => { if (using) anew(LIST.map((yes, i) => yes || (live.shown.hub === 'display' && i === 2)), live.shown.hub === 'display-empty' && !play.landed ? [] : ['tasks']); }, [using]);
   // Everything starts anew when the visitor comes back.
   useEffect(() => {
-    if (chapter === TRY || chapter === TABS) return;
-    setTab('deck'); setApp('browser'); setPlaces(START); setOpened(['tasks', 'draw']); setSong({ which: 0, plays: true, second: 78, volume: 42 }); setDone(TASKS.map(([, yes], i) => yes || i === 2));
-    setDials(TURNS.map((value, i) => ({ value, angle: angles[i] })));
+    if (chapter === TABS) return;
+    anew(LIST, ['tasks']);
     newPc();
     useStore.setState({ layout: 'keys', tab: 'deck' });
   }, [chapter]);
 
   const go = (to: Tab) => {
     if (!trying) return goTo(chapters.findIndex(({ id }) => id === to));
-    setTab(to);
     useStore.setState({ tab: to });
     choose({ hub: (to === 'deck' ? `deck-${app}` : to === 'panel' ? 'panel-ways' : to) as HubPicture });
-    says({ deck: 'These are the keys for the app you use.', display: 'This is your second monitor. Draw, count or tick off a task.', panel: 'Your music, and how busy your PC is.' }[to]);
+    says({ deck: 'These are the keys for the app you use.', display: 'This is your second monitor. Open a program at the bottom.', panel: 'Your music, and how busy your PC is.' }[to]);
   };
   const press = (key: Key) => {
     pressOnPc(key, app);
@@ -89,7 +112,15 @@ export function HubPage() {
     setDials((all) => all.map((each, k) => (k === i ? { angle: each.angle + by, value: [0, 1].includes(i) ? Math.min(100, Math.max(0, each.value + by / 5)) : i === 2 ? Math.min(300, Math.max(25, each.value + by / 3)) : each.value + by / 24 } : each)));
     says(`You turn ${['the volume', 'the brightness', 'the zoom', 'the page', 'the microphone', 'back what you did'][i]}.`);
   };
-  const front = (id: Program) => setOpened((all) => [...all.filter((each) => each !== id), id]);
+  const front = (id: Program) => { setOpened((all) => [...all.filter((each) => each !== id), id]); setSmall((all) => all.filter((each) => each !== id)); };
+  const names = Object.fromEntries(PROGRAMS.map(({ id, name }) => [id, name]));
+  /** Its button at the bottom: opens it, brings it to the front, or makes it small. */
+  const program = (id: Program) => {
+    const seen = opened.filter((each) => !small.includes(each));
+    if (seen[seen.length - 1] === id) { setSmall([...small, id]); return says(`${names[id]} is small now. Press it again at the bottom.`); }
+    front(id);
+    says(opened.includes(id) ? `${names[id]} is in front.` : `${names[id]} is open.`);
+  };
   const values = dials.map(({ value, angle }, i) => ({ angle, value: i < 3 ? `${Math.round(value)} %` : i === 4 ? (Math.round(value) % 2 ? 'On' : 'Off') : `${Math.round(value) > 0 ? '+' : ''}${Math.round(value)}` }));
 
   return (
@@ -107,9 +138,15 @@ export function HubPage() {
       {shown === 'deck' && (!trying || layout === 'keys' || layout === 'large') && <Deck app={trying ? app : (picked ?? 'code')} press={trying ? press : pressKey} large={trying && layout === 'large'} go={go} />}
       {shown === 'deck' && trying && (layout === 'dials' || layout === 'xl') && <Mixed kind={layout} press={press} turn={turn} dials={values} go={go} />}
       {shown === 'display' && (
-        <Display go={go} opened={opened} open={(id) => { if (opened[opened.length - 1] === id) setOpened(opened.filter((each) => each !== id)); else front(id); }}>
-          {PROGRAMS.map(({ id, name }) => opened.includes(id) && (
-            <Frame key={id} title={name} place={places[id]} move={(place) => setPlaces({ ...places, [id]: place })} close={() => setOpened(opened.filter((each) => each !== id))} front={() => { if (opened[opened.length - 1] !== id) front(id); }} z={opened.indexOf(id) + 1}>
+        <Display go={go} opened={opened} open={program}>
+          {PROGRAMS.map(({ id, name }) => opened.includes(id) && !small.includes(id) && (
+            <Frame
+              key={id} title={name} place={places[id]} big={big === id} z={opened.indexOf(id) + 1}
+              move={(place) => setPlaces({ ...places, [id]: place })} front={() => { if (opened[opened.length - 1] !== id) front(id); }}
+              small={() => { setSmall([...small, id]); says(`${name} is small now. Press it again at the bottom.`); }}
+              large={() => { setBig(big === id ? null : id); says(big === id ? `${name} has its old size.` : `${name} fills your display.`); }}
+              close={() => { setOpened(opened.filter((each) => each !== id)); setBig(big === id ? null : big); setPlaces({ ...places, [id]: START[id] }); says(`${name} is closed. Open it again at the bottom.`); }}
+            >
               {id === 'tasks' ? <Tasks done={done} tick={(i) => { setDone(done.map((yes, k) => (k === i ? !yes : yes))); says(`“${TASKS[i][0]}” is ${done[i] ? 'open again' : 'done'}.`); }} /> : id === 'draw' ? <Draw said={says} /> : <Sum said={says} />}
             </Frame>
           ))}
@@ -117,6 +154,17 @@ export function HubPage() {
       )}
       {shown === 'panel' && (
         <Panel
+          use={{
+            ...panel, now: measured.now, past: measured.past,
+            set: (what) => {
+              setPanel({ ...panel, ...what });
+              if (what.half !== undefined) says(what.half ? 'The clock counts to 12.' : 'The clock counts to 24.');
+              if (what.warm !== undefined) says(what.warm ? 'The weather in Fahrenheit.' : 'The weather in Celsius.');
+              if (what.detail) says({ cpu: 'How busy the processor is.', gpu: 'How busy the graphics card is.', ram: 'How much memory is in use.', net: 'What goes through your network.' }[what.detail]);
+              if (what.list) says('Choose a song.');
+            },
+            song: (which) => { setSong({ ...song, which, second: 0, plays: true }); setPanel({ ...panel, list: false }); says(`Your PC plays ${SONGS[which].name}.`); },
+          }}
           readings={readings} plays={song.plays} second={song.second} go={go}
           play={() => { setSong({ ...song, plays: !song.plays }); says(song.plays ? 'Your PC pauses the music.' : 'Your PC plays the music.'); }}
           player={{

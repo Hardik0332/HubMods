@@ -26,6 +26,10 @@ export const play = {
   touch: null as { x: number; y: number; key: number; t: number } | null,
   /** The window in the chapter "Display", in points of the monitor. The hub lies below its lower edge. */
   window: null as { x: number; y: number; toX: number; toY: number; held: boolean; mix: number } | null,
+  /** The hub is used where it stands: its real page lies on the glass. 0 to 1. */
+  page: { now: 0, to: 0 },
+  /** The window was dragged onto the hub by hand. */
+  landed: false,
   /** The camera steps back, so that both screens are seen: 0 to 1. */
   back: { now: 0, to: 0 },
   /** What the monitor says for a moment. */
@@ -56,6 +60,7 @@ export function choose({ hub, monitor }: { hub?: HubPicture; monitor?: MonitorPi
 export function openApp(app: App, keys = true) {
   useStore.setState({ picked: app });
   hear('turn');
+  tell({ browser: 'The browser is in front', code: 'The code editor is in front', document: 'The document is in front' }[app]);
   choose({ monitor: app, ...(keys ? { hub: `deck-${app}` as HubPicture } : {}) });
 }
 export function chooseRow(id: string, picture: string) {
@@ -72,10 +77,12 @@ export function letGo() {
   change(play.monitor, null);
   for (const each of play.row.values()) change(each, null);
   play.window = null;
+  play.landed = false;
   play.back.to = 0;
+  play.page.to = 0;
   play.at = -1;
   Object.assign(play.work, { to: 0, held: false });
-  if (useStore.getState().picked) useStore.setState({ picked: null });
+  if (useStore.getState().picked || useStore.getState().using) useStore.setState({ picked: null, using: false });
 }
 /** The visitor scrolled on, about half a screen from where something was chosen. */
 export const movedOn = () => play.at >= 0 && Math.abs(live.progress - play.at) * total > 45;
@@ -91,7 +98,20 @@ export function pressKey(key: Key) {
   else note(key.label, key.sends?.split(' + ') ?? []);
   tell(louder ? `Volume ${play.volume} %` : key.sends ? `${key.label}: your PC gets ${key.sends}` : key.label);
 }
+/** Lays the real page on the hub, with what the hub shows now. */
+export function useHub() {
+  if (play.page.to) return;
+  const { hub } = live.shown;
+  const tab = hub.startsWith('panel') ? 'panel' : hub.startsWith('display') ? 'display' : 'deck';
+  useStore.setState({ using: true, used: true, tab });
+  if (tab === 'panel') choose({ hub: 'panel-ways' });
+  play.page.to = 1;
+  play.at = live.progress;
+  live.draw();
+}
+export const LAMP: Record<string, string> = { strips: 'light strips', bulb_glow_1: 'bulb', bulb_glow_2: 'bulb', tiles_glow_left: 'light panels', sign_glow: 'sign', globe_glow: 'round lamp', lamp_light: 'desk lamp' };
 export function switchLamp(name: string, on: boolean) {
+  tell(`The ${LAMP[name]} ${/s$/.test(LAMP[name]) ? 'are' : 'is'} ${on ? 'on' : 'off'}`);
   play.lamps.set(name, { on, t: 0 });
   hear(on ? 'on' : 'off');
   live.draw();

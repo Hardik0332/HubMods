@@ -96,7 +96,7 @@ function Sound() {
 export function MiniPc() {
   const app = usePc((pc) => pc.app);
   return (
-    <div aria-hidden className="relative mt-3 h-[132px] w-full max-w-[440px] overflow-hidden rounded-xl text-left ring-1 ring-ink/20 shadow-[0_10px_34px_rgb(0_0_0/0.28)] md:mt-5 md:h-[212px] low:mt-2 low:h-[104px]">
+    <div aria-hidden className="mini relative mt-3 h-[132px] w-full max-w-[440px] overflow-hidden rounded-xl text-left ring-1 ring-ink/20 shadow-[0_10px_34px_rgb(0_0_0/0.28)] md:mt-5 md:h-[212px] low:mt-2 low:h-[104px]">
       {app === 'browser' ? <Browser /> : app === 'document' ? <Document /> : <Code />}
       <Sound />
     </div>

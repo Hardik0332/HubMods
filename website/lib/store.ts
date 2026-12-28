@@ -8,8 +8,8 @@ import type { App } from '@/interface/data';
 /** front: how many times another app came to the front in this chapter.
  *  warm: everything is loaded, and what comes later is drawn once, unseen. The first drawing takes
  *  the browser up to 0.2 seconds, which would be a jerk in the middle of a scroll. */
-type State = { chapter: number; beat: number; front: number; reading: boolean; page: boolean; said: string; loaded: number; ready: boolean; warm: boolean; failed: boolean; touring: boolean; theme: 'light' | 'dark'; picked: App | null; used: boolean; sound: boolean; layout: 'keys' | 'large' | 'dials' | 'xl'; tab: 'deck' | 'display' | 'panel' };
-export const useStore = create<State>(() => ({ chapter: 0, beat: 0, front: 0, reading: true, page: false, said: '', loaded: 0, ready: false, warm: false, failed: false, touring: false, theme: 'light', picked: null, used: false, sound: false, layout: 'keys', tab: 'deck' }));
+type State = { chapter: number; beat: number; front: number; reading: boolean; page: boolean; said: string; loaded: number; ready: boolean; warm: boolean; failed: boolean; touring: boolean; theme: 'light' | 'dark'; picked: App | null; used: boolean; using: boolean; sound: boolean; layout: 'keys' | 'large' | 'dials' | 'xl'; tab: 'deck' | 'display' | 'panel' };
+export const useStore = create<State>(() => ({ chapter: 0, beat: 0, front: 0, reading: true, page: false, said: '', loaded: 0, ready: false, warm: false, failed: false, touring: false, theme: 'light', picked: null, used: false, using: false, sound: false, layout: 'keys', tab: 'deck' }));
 
 export const live = {
   /** How far the film is scrolled, 0 to 1. */

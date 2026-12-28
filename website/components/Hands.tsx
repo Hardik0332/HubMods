@@ -7,7 +7,7 @@ import { chapters } from '@/experience/chapters';
 import type { Hit } from '@/experience/hands';
 import { ROW } from '@/experience/row';
 import { DECKS, KEY, keyAt, WINDOW, WINDOW_EDGE, type App } from '@/interface/data';
-import { choose, chooseRow, givePcWork, note, openApp, play, pressKey, switchLamp, tell } from '@/lib/play';
+import { choose, chooseRow, givePcWork, LAMP, note, openApp, play, pressKey, switchLamp, tell, useHub } from '@/lib/play';
 import { hear } from '@/lib/sound';
 import { live, useStore } from '@/lib/store';
 
@@ -21,6 +21,8 @@ function tabUnder({ x, y }: Hit) {
   const now = live.shown.hub.split('-')[0];
   return TABS.filter(([id]) => id !== now)[x < 512 ? 0 : 1] ?? null;
 }
+/** Here the hub is large enough to be used like the real one. While its keys stand out of the glass, they are pressed there. */
+const near = () => { const { id } = chapters[useStore.getState().chapter]; return !play.window && (id === 'arrival' || id === 'display' || id === 'panel' || (id === 'deck' && !live.shown.hub.startsWith('deck'))); };
 const keyUnder = (hit: Hit) => (live.shown.hub.startsWith('deck') && hit.key >= 0 ? DECKS[live.shown.hub.slice(5) as App]?.[hit.key] : undefined);
 
 /** Shows the next thing on a device of the sideboard. */
@@ -55,7 +57,7 @@ function use(hit: Hit) {
 }
 function labelOf(hit: Hit): string {
   if (hit.thing === 'hub') return tabUnder(hit)?.[1] ?? keyUnder(hit)?.label ?? (live.shown.hub.startsWith('panel') ? says.music : '');
-  if (hit.thing === 'lamp') return lit(hit.name) ? says.off : says.on;
+  if (hit.thing === 'lamp') return `${lit(hit.name) ? says.off : says.on} the ${LAMP[hit.name]}`;
   return { monitor: says.monitor, pc: says.pc, headphones: says.music, device: says.device, window: says.window, mug: '', keyboard: '' }[hit.thing as 'monitor'];
 }
 
@@ -120,7 +122,7 @@ export function Hands() {
   const label = useRef<HTMLParagraphElement>(null);
   useEffect(() => {
     const room = label.current!.parentElement!;
-    let down: { x: number; y: number; hit: Hit | null; moved: boolean; grab: [number, number] | null } | null = null;
+    let down: { x: number; y: number; hit: Hit | null; moved: boolean; grab: [number, number] | null; low: number } | null = null;
     let asked = 0;
     const place = ({ clientX, clientY }: PointerEvent) => { const { left, top } = room.getBoundingClientRect(); return [clientX - left, clientY - top] as const; };
     // The page on the glass, the line of Before / After and the marks look after themselves.
@@ -132,6 +134,7 @@ export function Hands() {
       asked = requestAnimationFrame(() => {
         asked = 0;
         const hit = free(event) && !useStore.getState().touring ? live.hands?.at(x, y) : null;
+        if (hit?.thing === 'hub' && near()) useHub();
         const text = hit ? labelOf(hit) : '';
         room.style.cursor = text ? 'pointer' : free(event) ? 'grab' : '';
         const it = label.current!;
@@ -143,7 +146,18 @@ export function Hands() {
       if (event.button || !free(event) || !live.hands) return;
       const [x, y] = place(event);
       const hit = live.hands.at(x, y);
-      down = { x, y, hit, moved: false, grab: null };
+      down = { x, y, hit, moved: false, grab: null, low: y };
+      if (hit?.thing === 'hub' && near() && !useStore.getState().page) {
+        // The first press already counts: it is passed on as soon as the page lies on the glass.
+        useHub();
+        const wait = useStore.subscribe(({ page }) => {
+          if (!page) return;
+          wait();
+          setTimeout(() => { const { left, top } = room.getBoundingClientRect(); (document.elementFromPoint(left + x, top + y)?.closest('#hub-page button') as HTMLElement | null)?.click(); }, 40);
+        });
+        setTimeout(wait, 1500);
+        down.hit = null;
+      }
       if (hit?.thing === 'window') {
         hide();
         room.style.cursor = 'grabbing';
@@ -166,11 +180,14 @@ export function Hands() {
       if (down.grab && play.window) {
         event.preventDefault();
         const at = live.hands?.desktop(x, y);
+        // Below the monitor, but not on the hub yet: it is on its way there.
+        if (!at && y > down.low + 8) Object.assign(play.window, { toX: 1720 - 512 + WINDOW.x - WINDOW_EDGE, toY: 1440 + WINDOW.y - WINDOW_EDGE });
         if (at) {
+          down.low = y;
           const [w, h] = [WINDOW.w + 2 * WINDOW_EDGE, WINDOW.h + 2 * WINDOW_EDGE];
           Object.assign(play.window, { toX: Math.min(3440 - w + 60, Math.max(-60, at[0] - down.grab[0])), toY: Math.min(1440 + 600 - h + 90, Math.max(-60, at[1] - down.grab[1])) });
         }
-        down.moved = true;
+        if (Math.hypot(x - down.x, y - down.y) > 5) down.moved = true;
         return live.draw();
       }
       if (!down.moved && Math.hypot(x - down.x, y - down.y) < 7) return;
@@ -190,15 +207,28 @@ export function Hands() {
       if (was.grab && play.window) {
         const own = play.window;
         own.held = false;
+        // A press without dragging: the buttons of the window.
+        const [gx, gy] = [was.grab[0] - WINDOW_EDGE, was.grab[1] - WINDOW_EDGE];
+        if (!was.moved) {
+          Object.assign(own, { toX: own.x, toY: own.y });
+          if (gy < 46 && gx > WINDOW.w - 49) { hear('tap'); play.window = null; play.back.to = 0; tell(says.shut); }
+          else if (gy < 46 && gx > WINDOW.w - 133) { hear('tap'); own.toX = 1720 - 512 + WINDOW.x - WINDOW_EDGE; own.toY = 1440 + WINDOW.y - WINDOW_EDGE; }
+          else tell(says.further);
+          if (!play.window || own.toY < 1440 - WINDOW.h / 2) return live.draw();
+        }
         hear('land');
         // More than half of it is on the hub: it takes its place there. Otherwise it stays on the monitor.
-        if (own.toY + WINDOW_EDGE + WINDOW.h / 2 > 1440) { Object.assign(own, { toX: 1720 - 512 + WINDOW.x - WINDOW_EDGE, toY: 1440 + WINDOW.y - WINDOW_EDGE }); tell(says.landed); setTimeout(() => { if (play.window === own && !own.held) { play.back.to = 0; live.draw(); } }, 900); }
+        if (own.toY + WINDOW_EDGE + WINDOW.h / 2 > 1440) { Object.assign(own, { toX: 1720 - 512 + WINDOW.x - WINDOW_EDGE, toY: 1440 + WINDOW.y - WINDOW_EDGE }); tell(says.landed); setTimeout(() => { if (play.window === own && !own.held) { play.back.to = 0; live.draw(); setTimeout(() => { if (play.window !== own || own.held) return; choose({ hub: 'display-empty', monitor: 'desktop' }); play.hub.mix = play.monitor.mix = 1; play.landed = true; play.window = null; live.shown = { ...live.shown, hub: 'display-empty' }; useHub(); }, 1500); } }, 900); }
         else { own.toY = Math.min(own.toY, 1440 - 64 - WINDOW.h - WINDOW_EDGE); tell(says.further); }
         useStore.setState({ used: true });
       } else if (was.moved) Object.assign(play.turn, { held: false, since: performance.now() });
       else if (event.type === 'pointerup' && was.hit) { use(was.hit); hide(); }
       live.draw();
     };
+    // A finger that holds the window moves it, and not the page. This comes right after pointerdown.
+    const keep = (event: TouchEvent) => { if (down?.grab && event.cancelable) event.preventDefault(); };
+    room.addEventListener('touchstart', keep, { passive: false });
+    room.addEventListener('touchmove', keep, { passive: false });
     room.addEventListener('pointerdown', start);
     room.addEventListener('pointermove', move);
     room.addEventListener('pointerup', end);
@@ -207,6 +237,8 @@ export function Hands() {
     addEventListener('scroll', hide, { passive: true });
     return () => {
       cancelAnimationFrame(asked);
+      room.removeEventListener('touchstart', keep);
+      room.removeEventListener('touchmove', keep);
       room.removeEventListener('pointerdown', start);
       room.removeEventListener('pointermove', move);
       room.removeEventListener('pointerup', end);
