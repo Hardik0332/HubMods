@@ -4,7 +4,10 @@
 .hub svg { display: block; fill: none; stroke: currentColor; stroke-linecap: round; stroke-linejoin: round; }
 .hub :focus-visible { outline: 4px solid #fff; outline-offset: -4px; }
 .hub-ways { position: absolute; top: 0; left: 50%; transform: translateX(-50%); display: flex; border-radius: 0 0 14px 14px; background: #000a; color: #fffb; font-weight: 600; font-size: 15.5px; z-index: 5; }
-.hub-ways > * { padding: 8px 22px 10px !important; }
+.hub-ways { padding-bottom: 6px; }
+.hub-ways > * { position: relative; padding: 8px 22px 4px !important; }
+/* On a phone they are small, so a finger can also hit the empty space down to the keys. In Display, windows lie there. */
+@media (pointer: coarse) { .hub-ways:not([data-now="display"]) > button::before { content: ""; position: absolute; inset: 0 0 -26px; } }
 
 .hub-key { position: absolute; border-radius: 14%; overflow: hidden; transition: transform 60ms; }
 .hub-key.down { transform: scale(0.92); }

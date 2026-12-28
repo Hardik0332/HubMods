@@ -15,7 +15,7 @@ const Icon = ({ name, size, stroke = 1.75 }: { name: string; size?: number; stro
 
 export function Ways({ now, go }: { now: Tab; go?: (tab: Tab) => void }) {
   return (
-    <div className="hub-ways">
+    <div className="hub-ways" data-now={now}>
       {(['deck', 'display', 'panel'] as const).filter((each) => each !== now).map((each) => {
         const name = each[0].toUpperCase() + each.slice(1);
         return go ? <button key={each} type="button" onClick={() => go(each)}>{name}</button> : <span key={each}>{name}</span>;
