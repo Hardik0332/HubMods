@@ -55,6 +55,11 @@ const frames = await tab.evaluate(async () => { const end = document.getElementB
 const { profile } = await cdp.send('Profiler.stop'); const after = await metric();
 const sorted = [...frames].sort((a, b) => a - b);
 console.log(`processor ${slow} times slower: ${(1000 * frames.length / frames.reduce((a, b) => a + b, 0)).toFixed(0)} pictures a second, middle ${sorted[sorted.length >> 1].toFixed(1)} ms, 95 of 100 within ${sorted[Math.floor(sorted.length * .95)].toFixed(1)} ms; for each picture: script ${(1000 * (after.ScriptDuration - before.ScriptDuration) / frames.length).toFixed(1)} ms, layout ${(1000 * (after.LayoutDuration - before.LayoutDuration) / frames.length).toFixed(1)} ms, styles ${(1000 * (after.RecalcStyleDuration - before.RecalcStyleDuration) / frames.length).toFixed(1)} ms`);
+// Including everything that each function calls: the way from the start of the picture down.
+const parent = new Map(); profile.nodes.forEach((n) => n.children?.forEach((c) => parent.set(c, n.id)));
+const all = new Map(); const frameOf = new Map(profile.nodes.map((n) => [n.id, n.callFrame]));
+profile.samples.forEach((id, k) => { const seen = new Set(); for (let at = id; at; at = parent.get(at)) { const f = frameOf.get(at); const key = `${f.functionName || '(nameless)'} ${f.url.split('/').pop()}:${f.lineNumber}:${f.columnNumber}`; if (!seen.has(key)) { seen.add(key); all.set(key, (all.get(key) ?? 0) + profile.timeDeltas[k] / 1000); } } });
+console.log('  with what they call:\n' + [...all].sort((a, b) => b[1] - a[1]).slice(0, 26).map(([key, ms]) => `  ${(ms / frames.length).toFixed(2)} ms ${key}`).join('\n') + '\n  by themselves:');
 const own = new Map(); const names = new Map(profile.nodes.map((n) => [n.id, n.callFrame]));
 profile.samples.forEach((id, k) => { const f = names.get(id); const key = `${f.functionName || '(nameless)'} ${f.url.split('/').pop()}:${f.lineNumber}:${f.columnNumber}`; own.set(key, (own.get(key) ?? 0) + profile.timeDeltas[k] / 1000); });
 console.log([...own].sort((a, b) => b[1] - a[1]).slice(0, 16).map(([key, ms]) => `  ${(ms / frames.length).toFixed(2)} ms ${key}`).join('\n'));

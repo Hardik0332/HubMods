@@ -26,15 +26,17 @@ const lost = async () => {
   await browser.close();
 };
 const back = async () => {
-  const { browser, tab } = await open(site.address, { width: 390, height: 844, scale: 3, touch: true }); await settled(tab); const full = await canvas(tab);
-  await travel(tab, 5, 34); const low = await canvas(tab); check('a slow moment: fewer points', low < full, `${full} to ${low}`);
-  for (let k = 0; k < 6 && (await canvas(tab)) < full; k++) { await travel(tab, k ? 6 : 14); await tab.waitForTimeout(1200); }
-  const now = await canvas(tab); check('smooth again: as sharp as before', now === full, `${low} to ${now}`); await browser.close();
+  const step = (tab) => tab.evaluate(() => parseInt(document.documentElement.dataset.step, 10));
+  const { browser, tab } = await open(site.address, { width: 390, height: 844, scale: 3, touch: true }); await settled(tab); const [first, full] = [await step(tab), await canvas(tab)];
+  await travel(tab, 5, 48); const low = await step(tab); check('a slow moment: fewer points while moving', low > first, `step ${first} to ${low}`);
+  check('and still every point of the screen at rest', (await canvas(tab)) === full && full === 1170, `${full}`);
+  for (let k = 0; k < 7 && (await step(tab)) > 0; k++) { await travel(tab, k ? 6 : 14); await tab.waitForTimeout(1200); }
+  check('smooth again: as sharp as it can be', (await step(tab)) === 0, `step ${await step(tab)}`); await browser.close();
 };
 const hopeless = async () => {
   const { browser, tab } = await open(site.address, { width: 1366, height: 768 }); await settled(tab);
   await travel(tab, 3, 150); check('crawls for three seconds: keeps the 3D', !(await pictures(tab)));
   await tab.waitForTimeout(500); await travel(tab, 2); await travel(tab, 16, 150); check('crawls on and on: still pictures', await pictures(tab)); await browser.close();
 };
-await none(); await lost(); await back(); await hopeless();
+await none(); await lost(); await back(); await hopeless(); // one after the other: they measure time
 console.log(`${faults} faults`); site.close();

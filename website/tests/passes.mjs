@@ -29,6 +29,11 @@ await tab.addInitScript(() => {
     // `draws`: each thing on the canvas by itself, with the number of its corners
     gl.drawElements = (...all) => { if (window.single) { end(); size = `${size.split(" ")[0]} ${all[1]} corners`; } begin(); elements(...all); if (window.single) end(); };
     gl.drawArrays = (...all) => { begin(); arrays(...all); };
+    // What happens between the drawings: putting the smoothed edges together, emptying, and the smaller copies.
+    for (const name of ['blitFramebuffer', 'clear', 'generateMipmap']) {
+      const real = gl[name].bind(gl);
+      gl[name] = (...all) => { end(); const was = size; size = `${name}${name === 'blitFramebuffer' ? ` ${all[2]}x${all[3]}` : ''}`; begin(); real(...all); end(); size = was; };
+    }
     const tick = () => {
       end(); nth = new Map(); window.frame = (window.frame ?? 0) + 1;
       while (waiting.length && gl.getQueryParameter(waiting[0].query, gl.QUERY_RESULT_AVAILABLE)) {
