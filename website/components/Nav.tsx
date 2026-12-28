@@ -1,9 +1,10 @@
 'use client';
 import { useEffect, useRef, useState } from 'react';
-import { links, nav, site, skip, texts, tour } from '@/content/site';
+import { links, nav, site, skip, sound as sounds, texts, tour } from '@/content/site';
 import { chapters } from '@/experience/chapters';
 import { goTo, skipFilm } from '@/lib/scroll';
 import { live, useStore } from '@/lib/store';
+import { switchSound } from '@/lib/sound';
 import { stopTour } from '@/lib/tour';
 import { DownloadButton } from './DownloadButton';
 import { GitHubMark } from './GitHubMark';
@@ -72,6 +73,8 @@ export function Nav() {
 export function Steps() {
   const chapter = useStore((state) => state.chapter);
   const touring = useStore((state) => state.touring);
+  const sound = useStore((state) => state.sound);
+  const silent = useStore((state) => state.failed);
   const next = useRef<HTMLButtonElement>(null);
   const stop = useRef<HTMLButtonElement>(null);
   // Whoever started the tour with a key can stop it with a key, and is not lost afterwards.
@@ -96,6 +99,11 @@ export function Steps() {
   );
   return (
     <div className="absolute right-3 bottom-3 flex gap-2 text-ink md:right-6 md:bottom-5 low:bottom-2">
+      {!touring && !silent && (
+        <button type="button" role="switch" aria-checked={sound} aria-label={sounds.name} title={sound ? sounds.toOff : sounds.toOn} onClick={() => switchSound(!sound)} className="pointer-events-auto grid size-11 flex-none place-content-center rounded-round bg-bar backdrop-blur-xl transition-colors duration-200 hover:bg-paper max-[359px]:hidden">
+          <svg aria-hidden width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round"><path d="M4 9.500v5h3.500L12 18.500v-13L7.500 9.500Z" />{sound ? <path d="M15.500 9.200a4 4 0 0 1 0 5.600M18.200 6.500a7.800 7.800 0 0 1 0 11" /> : <path d="m16 9.500 5 5M21 9.500l-5 5" />}</svg>
+        </button>
+      )}
       {!touring && (
         <button type="button" onClick={skipFilm} aria-label={skip.long} className="pointer-events-auto flex h-11 items-center gap-2 rounded-round bg-bar px-4 text-fine backdrop-blur-xl transition-colors duration-200 hover:bg-paper">
           <span className="md:hidden low:inline">{skip.short}</span><span className="hidden md:inline low:hidden">{skip.long}</span>

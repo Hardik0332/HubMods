@@ -152,6 +152,9 @@ export const hands = {
   landed: 'Now the window is on your display', further: 'Drag it down to the display', work: 'Give your PC some work', example: 'example numbers', calm: 'Resting', busy: 'Busy',
 } as const;
 
+/** Quiet clicks for keys and lamps. Every visit begins without them. */
+export const sound = { name: 'Sound', toOn: 'Turn the sound on', toOff: 'Turn the sound off' } as const;
+
 export const theme = { name: 'Dark mode', toDark: 'Turn the lights on', toLight: 'Let the sun in' } as const;
 export const lost = { title: 'There is no page here', text: 'Maybe there is a typo in the address, or the page has moved.', back: 'Go to the start' } as const;
 /** The way past the film, to the page below it. */
