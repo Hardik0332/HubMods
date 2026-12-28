@@ -7,7 +7,7 @@ import { site as about } from '../content/site.ts';
 import { FIRST, LATER, needsOf, SIDEBOARD } from '../experience/ahead.ts';
 import { compare, pace } from '../experience/chapters.ts';
 import { aim, newPose, shapeOf, stills, viewAt, wayFor } from '../experience/journey.ts';
-import { chapters, open, place, restOf, serve, settled, spans } from './site.mjs';
+import { calmAir, chapters, open, place, restOf, serve, settled, spans } from './site.mjs';
 
 const site = await serve();
 const rows = [];
@@ -97,6 +97,7 @@ const jobs = {
     check('next chapter', inRest(await progress(tab), 'panel'));
     // Down and up again gives the same picture.
     const spot = restOf(indexOf('deck')) + 0.004;
+    await calmAir(tab);
     await place(tab, 0); await tab.waitForTimeout(300); await place(tab, spot); await tab.waitForTimeout(1000);
     const one = await tab.screenshot();
     await place(tab, 1); await tab.waitForTimeout(500); await place(tab, spot); await tab.waitForTimeout(1000);
@@ -416,6 +417,7 @@ const jobs = {
     await tab.reload(); await tab.waitForTimeout(400);
     check('dark mode: the choice is kept', (await mode()) === 'light');
     await settled(tab);
+    await calmAir(tab); await place(tab, 0.001); await tab.waitForTimeout(300); await place(tab, 0); await tab.waitForTimeout(900);
     const [there, twice] = [await tab.screenshot(), []];
     for (let i = 0; i < 2; i++) { await button.click(); await tab.waitForTimeout(2600); twice.push(await mode()); }
     const far = await alike(there, await tab.screenshot());

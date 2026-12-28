@@ -37,4 +37,6 @@ export async function open(address, { width = 1440, height = 900, scale = 1, tou
 }
 /** Loads everything, also the pictures that otherwise come only when somebody moves towards them, and waits until both screens are on. */
 export const settled = async (tab) => { await tab.waitForSelector('html[data-asks]', { state: 'attached' }); await tab.evaluate(() => dispatchEvent(new Event('hubmods-load-all'))); await tab.waitForSelector('html[data-awake=yes][data-pictures=all][data-row]', { state: 'attached' }); await tab.waitForTimeout(150); };
+/** No wind: leaves, dust and steam stand still, so that two pictures of the same place can be compared. */
+export const calmAir = (tab) => tab.evaluate(() => { document.documentElement.dataset.air = 'still'; });
 export const place = (tab, progress) => tab.evaluate((p) => { const film = document.getElementById('film'); scrollTo(0, film.offsetTop + p * (film.offsetHeight - innerHeight)); }, progress);
