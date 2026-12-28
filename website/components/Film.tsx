@@ -24,8 +24,12 @@ class Safe extends Component<{ children: React.ReactNode }, { broken: boolean }>
 function canDraw() {
   try {
     const context = document.createElement('canvas').getContext('webgl2');
-    context?.getExtension('WEBGL_lose_context')?.loseContext();
-    return Boolean(context);
+    if (!context) return false;
+    const card = String(context.getParameter(context.getExtension('WEBGL_debug_renderer_info')?.UNMASKED_RENDERER_WEBGL ?? context.RENDERER));
+    context.getExtension('WEBGL_lose_context')?.loseContext();
+    // Without a graphics card the processor would draw the 3D, about two pictures a second. The still pictures
+    // are smooth there, and just as sharp.
+    return !/SwiftShader|Basic Render|llvmpipe|softpipe/i.test(card);
   } catch { return false; }
 }
 
@@ -53,15 +57,18 @@ export function Film() {
   const [able, setAble] = useState(false);
   useEffect(() => startScroll(film.current!), []);
   useEffect(() => { const yes = canDraw(); setAble(yes); if (!yes) useStore.setState({ failed: true }); }, []);
-  // A phone that slept can take the 3D away. It gets one more chance when the page is seen again.
-  const again = useRef(false);
+  // A phone that slept, or that needed its memory for something else, can take the 3D away. It gets a few more
+  // chances when the page is seen again. A device that is too slow for it (`slow`) keeps the pictures.
+  const again = useRef(0);
+  const slow = useStore((state) => state.slow);
   useEffect(() => {
-    if (!failed || !able || again.current) return;
-    const retry = () => { if (document.hidden || again.current) return; again.current = true; useStore.setState({ failed: false, ready: false, loaded: 0 }); };
+    if (!failed || !able || slow || again.current > 2) return;
+    let gone = false;
+    const retry = () => { if (document.hidden || gone) return; gone = true; again.current++; useStore.setState({ failed: false, ready: false, loaded: 0 }); };
     const timer = setTimeout(retry, 1500);
     document.addEventListener('visibilitychange', retry);
     return () => { clearTimeout(timer); document.removeEventListener('visibilitychange', retry); };
-  }, [failed, able]);
+  }, [failed, able, slow]);
   return (
     <div id="film" ref={film} className="relative" style={{ paddingBottom: 'var(--screen)' }}>
       <div className="absolute inset-0">
