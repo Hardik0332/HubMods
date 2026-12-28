@@ -6,7 +6,8 @@ const phone = process.argv.includes('phone');
 const desk = process.argv.includes('desk'); // only what stands on the desk
 const hubOnly = process.argv.includes('hub'); // only the page on the hub
 const site = await serve();
-const rows = []; const check = (what, good, more = '') => rows.push(`${good ? 'ok   ' : 'FAULT'}  ${what}  ${more}`);
+const rows = [];
+process.on('uncaughtException', (error) => { console.log(rows.join('\n')); console.log('STOPPED', String(error).split('\n')[0]); process.exit(1); }); const check = (what, good, more = '') => rows.push(`${good ? 'ok   ' : 'FAULT'}  ${what}  ${more}`);
 const start = async (dark) => { const { browser, tab, errors } = await open(site.address, phone ? { width: 390, height: 844, scale: 2, touch: true, dark } : { width: 1536, height: 760, dark }); await settled(tab); await calmAir(tab); return { browser, tab, errors }; };
 const go = async (tab, id, at) => { const i = chapters.findIndex((c) => c.id === id); await place(tab, at === undefined ? restOf(i) : spans[i].from + spans[i].size * at); await tab.waitForTimeout(1100); };
 const press = (tab, x, y) => (phone ? tab.touchscreen.tap(x, y) : tab.mouse.click(x, y));
@@ -39,7 +40,36 @@ const display = async (tab) => {
 };
 
 if (!desk) {
+/** Drags a window from the display up to the monitor and down again, uses its buttons there, all by mouse or finger. */
+const windows = async (tab, cdp) => {
+  const send = (type, x, y) => (phone ? cdp.send('Input.dispatchTouchEvent', { type: { down: 'touchStart', move: 'touchMove', up: 'touchEnd' }[type], touchPoints: type === 'up' ? [] : [{ x, y }] }) : type === 'move' ? tab.mouse.move(x, y) : tab.mouse[type]());
+  const drag = async ([x0, y0], [x1, y1]) => { if (!phone) await tab.mouse.move(x0, y0); await send('down', x0, y0); for (let i = 1; i <= 12; i++) { await send('move', x0 + ((x1 - x0) * i) / 12, y0 + ((y1 - y0) * i) / 12); await tab.waitForTimeout(18); } await tab.waitForTimeout(900); /* the camera steps back */ await send('move', x1, y1 + 1); await tab.waitForTimeout(250); await send('up', x1, y1); await tab.waitForTimeout(500); };
+  const header = async (name) => { const b = await tab.locator('#hub-page .hub-window', { has: tab.locator('header', { hasText: name }) }).locator('header > span').boundingBox({ timeout: 2500 }).catch(() => null); return b && [b.x + 12, b.y + b.height / 2]; };
+  const scrolled = await tab.evaluate(() => scrollY);
+  const high = phone ? 190 : 170;
+  for (const name of ['To do', 'Draw', 'Calculator']) {
+    if (name !== 'To do') await button(tab, name);
+    const from = await header(name);
+    if (!from) { check(`${name}: is open`, false); continue; }
+    const top = await tab.evaluate(() => document.querySelector('#hub-page').getBoundingClientRect().top);
+    const up = [Math.min(from[0] + 40, (phone ? 390 : 1536) - 60), Math.max(80, Math.min(high, top - 25))];
+    await drag(from, up);
+    const there = await said(tab);
+    check(`${name}: goes up to the monitor`, /on your monitor now/.test(there), there);
+    // It lies where it was let go: the same place takes it down again.
+    const back = await hub(tab);
+    await tab.waitForTimeout(1300);
+    await drag([up[0] + (phone ? 4 : 6), up[1] + 3], [back[0], back[1] - 20]);
+    const here = await said(tab);
+    check(`${name}: comes down again`, /on your display now/.test(here), here);
+    await tab.waitForTimeout(1500);
+    if (name !== 'To do') await button(tab, `Close ${name}`);
+  }
+  check('the page did not scroll meanwhile', Math.abs((await tab.evaluate(() => scrollY)) - scrolled) < 2);
+};
+
 const { browser, tab, errors } = await start(false);
+const cdp = await tab.context().newCDPSession(tab);
 for (const [id, at] of [['arrival'], ['display', 0.75], ['panel', 0.5]]) {
   await go(tab, id, at); rows.push(`--- ${id}`);
   const [x, y] = (phone ? [195, id === 'panel' ? 330 : 260] : { arrival: [820, 430], display: [1150, 480], panel: [560, 480] }[id]);
@@ -47,11 +77,11 @@ for (const [id, at] of [['arrival'], ['display', 0.75], ['panel', 0.5]]) {
   check('the hub can be used here', await usable(tab), (await hub(tab)).map(Math.round).join());
   await tab.waitForTimeout(500);
   if (id !== 'panel') await button(tab, 'Panel');
-  await panel(tab); await button(tab, 'Display'); await display(tab); await button(tab, 'Deck');
+  await panel(tab); await button(tab, 'Display'); await windows(tab, cdp); await display(tab); await button(tab, 'Deck');
   if (id === 'arrival') { await button(tab, 'Code'); await button(tab, 'Document'); }
 }
 rows.push('--- try'); await go(tab, 'try'); check('the hub can be used here', await usable(tab));
-await button(tab, 'Code'); await button(tab, 'Browser'); await button(tab, 'Panel'); await panel(tab); await button(tab, 'Display'); await display(tab);
+await button(tab, 'Code'); await button(tab, 'Browser'); await button(tab, 'Panel'); await panel(tab); await button(tab, 'Display'); await windows(tab, cdp); await display(tab);
 rows.push(`errors: ${errors.filter((e) => !/Clock|Multiple readback/.test(e)).join(' | ') || 'none'}`);
 await browser.close();
 }
@@ -68,7 +98,7 @@ if (!phone && !hubOnly) await Promise.all([false, true].map(async (dark) => {
       await tab.mouse.move(x, y); await tab.waitForTimeout(9);
       const text = await label();
       const name = text.replace(/^Turn (on|off) /, '');
-      if (!text || done.has(name) || /^(Drag|Display|Panel|Deck)/.test(text) || (!/^Turn|Give|Switch|Play or/.test(text))) continue;
+      if (!text || done.has(name) || /^(Drag|Display|Panel|Deck)/.test(text) || (!/^Turn|Switch|Play or/.test(text))) continue;
       if (await tab.evaluate(([x, y]) => document.elementFromPoint(x, y)?.tagName !== 'CANVAS', [x, y])) continue;
       done.add(name);
       await tab.mouse.move(3, 755); await tab.waitForTimeout(450);
