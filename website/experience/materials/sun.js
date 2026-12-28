@@ -3,7 +3,7 @@
 import * as THREE from 'three';
 
 /** Towards the sun. Its light is parallel, as it is outside. */
-export const WAY = new THREE.Vector3(-1.55, 1.9, 1.75).normalize();
+export const WAY = new THREE.Vector3(2.65, 1.76, 1.28).normalize();
 export const ACROSS = new THREE.Vector3(0, 1, 0).cross(WAY).normalize();
 export const UP = WAY.clone().cross(ACROSS);
 /** There are two windows: one lights the desk, the other the sideboard with the devices. Each shines
@@ -13,7 +13,7 @@ export const SPLIT = -1.72;
 /** A window has three by three panes. How far apart they are, half of what is open, how soft the edges are. */
 export const PANES = { wide: [0.62, 0.8], open: [0.268, 0.345], soft: [0.02, 0.024] };
 /** The picture of the shadows reaches this far from the point, and this far along the light. */
-const [HALF, DEEP] = [1.35, 7];
+export const [HALF, DEEP] = [1.35, 7];
 /** What throws shadows is on this layer. */
 export const CASTS = 3;
 
@@ -21,8 +21,35 @@ const number = (value) => value.toFixed(5);
 const vec = (value) => `vec${value.toArray().length}(${value.toArray().map(number).join()})`;
 export const shade = { map: { value: /** @type {THREE.Texture | null} */ (null) }, near: { value: /** @type {THREE.Texture | null} */ (null) }, leaves: { value: /** @type {THREE.Texture | null} */ (null) }, on: { value: new THREE.Vector2() } };
 
+// A partly drawn blind. Both the light in the air and the shadows on the desk
+// use this same window in the sun's coordinate system.
+export const airTime = { value: 0 };
+export const BLIND = `
+  uniform float uAirTime;
+  vec2 breeze(vec2 uv) {
+    // The panes stay fixed while the branches outside sway at different rates.
+    float branch = 8.*uv.x + 3.4*uv.y;
+    return uv + vec2(.0043*sin(.78*uAirTime+branch) + .0018*sin(1.41*uAirTime+19.*uv.y),
+                     .0025*cos(.89*uAirTime+branch) + .0013*sin(1.62*uAirTime+21.*uv.x));
+  }
+  float throughSlats(vec2 at, float footprint) {
+    float h = at.y + .38 * at.x;
+    float gap = abs(fract((h + .038) / .122) - .5);
+    float band = smoothstep(.215, .37, gap);
+    float high = 1. - smoothstep(.026, .043, abs(h - .178));
+    // A thin opening needs filtering for long steps through the room.
+    float width = max(.035, footprint * .48);
+    float slit = .035 / width * (1. - smoothstep(.35 * width, 1.65 * width, gap));
+    float light = max(max(band, high), slit);
+    return .06 + .94 * mix(light, .49, smoothstep(.22, .75, footprint));
+  }
+  float throughSlats(vec2 at) {
+    return throughSlats(at, 0.);
+  }`;
+
 /** How much sun a place gets: 0 to 1. `up` is the way its surface faces. */
 export const sunlight = (taps) => `
+  ${BLIND}
   uniform float uShape; uniform highp sampler2DShadow uShade; uniform sampler2D uNear, uLeaves; uniform vec2 uShadeOn;
   float pane(float x, float wide, float open, float soft) {
     return 1. - smoothstep(open - soft, open + soft, abs(x - clamp(floor(x / wide + .5), -1., 1.) * wide));
@@ -32,11 +59,12 @@ export const sunlight = (taps) => `
     vec3 from = place - (second ? ${vec(PLACES[1])} : ${vec(PLACES[0])});
     vec2 at = vec2(dot(from, ${vec(ACROSS)}), dot(from, ${vec(UP)}));
     float light = mix(1., pane(at.x, ${number(PANES.wide[0])}, ${number(PANES.open[0])}, ${number(PANES.soft[0])}) * pane(at.y, ${number(PANES.wide[1])}, ${number(PANES.open[1])}, ${number(PANES.soft[1])}), uShape);
+    light *= mix(1., throughSlats(at), .88 * uShape);
     if (light < .004 || (second ? uShadeOn.y : uShadeOn.x) < .5 || max(abs(at.x), abs(at.y)) > ${number(HALF - 0.03)}) return light;
     from += up * .0013;
     float depth = .5 - dot(from, ${vec(WAY)}) / ${number(DEEP)};
     vec2 uv = vec2(dot(from, ${vec(ACROSS)}), dot(from, ${vec(UP)})) / ${number(HALF * 2)} + .5;
-    light *= 1. - .95 * textureLod(uLeaves, uv, 0.).r;
+    light *= 1. - .95 * textureLod(uLeaves, breeze(uv), 0.).r;
     uv.x = (uv.x + (second ? 1. : 0.)) * .5;
     // The farther away what throws the shadow, the softer its edge.
     vec2 near = textureLod(uNear, uv, 0.).rg;
