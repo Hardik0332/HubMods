@@ -1,12 +1,15 @@
-// Scrolls through everything with the wheel and counts pictures: node tests/speed.mjs strong | weak | phone [dark] [fresh]
+// Scrolls through everything with the wheel and counts pictures: node tests/speed.mjs strong | weak | feeble | phone [dark] [fresh]
+// feeble: like weak, with three times the points and a processor four times slower, as in a very cheap laptop.
 // fresh: scrolls at once, while the rest is still loading.
 import { chapters, open, serve, settled, spans } from './site.mjs';
 const kind = process.argv[2] ?? 'strong';
 const site = await serve();
 const phone = kind === 'phone';
-const { browser, tab } = await open(site.address, { width: phone ? 390 : 1440, height: phone ? 844 : 900, scale: phone ? 3 : 2, more: kind === 'strong' ? [] : ['--force_low_power_gpu'], touch: phone, dark: process.argv.includes('dark') });
+const feeble = kind === 'feeble';
+const { browser, tab } = await open(site.address, { width: phone ? 390 : feeble ? 2560 : 1440, height: phone ? 844 : feeble ? 1440 : 900, scale: phone ? 3 : feeble ? 1 : 2, more: kind === 'strong' ? [] : ['--force_low_power_gpu'], touch: phone, dark: process.argv.includes('dark') });
 const fresh = process.argv.includes('fresh');
 if (fresh) await tab.waitForSelector('html[data-awake=yes]', { state: 'attached' }); else await settled(tab);
+if (feeble) await (await tab.context().newCDPSession(tab)).send('Emulation.setCPUThrottlingRate', { rate: 4 });
 const card = await tab.evaluate(() => { const gl = document.createElement('canvas').getContext('webgl2'); return gl.getParameter(gl.getExtension('WEBGL_debug_renderer_info').UNMASKED_RENDERER_WEBGL).replace(/ANGLE \([^,]*, | \(0x.*/g, ''); });
 await tab.evaluate(() => { window.times = []; let last = performance.now(); const tick = (now) => { window.times.push([now - last, scrollY]); last = now; requestAnimationFrame(tick); }; requestAnimationFrame(tick); });
 const end = await tab.evaluate(() => document.getElementById('film').offsetHeight - innerHeight);

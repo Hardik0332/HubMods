@@ -5,8 +5,10 @@ const other = words.find((each) => each.startsWith('http')); // another address,
 const [weak, phone] = ['weak', 'phone'].map((each) => words.includes(each));
 const scale = Number(words.find((each) => /^[\d.]+$/.test(each)) ?? 1);
 const ids = words.filter((each) => chapters.some(({ id }) => id === each));
+const step = words.find((each) => /^step-?\d+$/.test(each)); // a certain step of sharpness: step0 is the best, step-1 the lowest
+const still = words.includes('still'); // while only the fans and the air move
 const site = await serve();
-const { browser, tab } = await open('about:blank', { ...(phone ? { width: 412, height: 860, touch: true } : {}), scale, more: weak ? ['--force_low_power_gpu'] : [] });
+const { browser, tab } = await open('about:blank', { dark: words.includes('dark'), ...(phone ? { width: 412, height: 860, touch: true } : {}), scale, more: weak ? ['--force_low_power_gpu'] : [] });
 await tab.addInitScript(() => {
   const real = HTMLCanvasElement.prototype.getContext;
   HTMLCanvasElement.prototype.getContext = function (kind, ...rest) {
@@ -21,10 +23,11 @@ await tab.addInitScript(() => {
     const waiting = [];
     window.steps = new Map();
     const end = () => { if (open_) { gl.endQuery(ext.TIME_ELAPSED_EXT); waiting.push(open_); open_ = null; } };
-    const begin = () => { if (!open_ && window.timing) { const query = gl.createQuery(); gl.beginQuery(ext.TIME_ELAPSED_EXT, query); open_ = { query, name: (() => { const name = `${target ? '' : 'canvas '}${size}`; const n = (nth.get(name) ?? 0) + 1; nth.set(name, n); return `${name}#${n}`; })(), frame: window.frame }; } };
+    const begin = () => { if (!open_ && window.timing) { if (!target && window.counted !== window.frame) { window.counted = window.frame; window.pictures++; } const query = gl.createQuery(); gl.beginQuery(ext.TIME_ELAPSED_EXT, query); open_ = { query, name: (() => { const name = `${target ? '' : 'canvas '}${size}`; const n = (nth.get(name) ?? 0) + 1; nth.set(name, n); return `${name}#${n}`; })(), frame: window.frame }; } };
     gl.bindFramebuffer = (where, buffer) => { if (buffer !== target) end(); target = buffer; bind(where, buffer); };
     gl.viewport = (x, y, w, h) => { if (size !== `${w}x${h}`) end(); size = `${w}x${h}`; view(x, y, w, h); };
-    gl.drawElements = (...all) => { begin(); elements(...all); };
+    // `draws`: each thing on the canvas by itself, with the number of its corners
+    gl.drawElements = (...all) => { if (window.single) { end(); size = `${size.split(" ")[0]} ${all[1]} corners`; } begin(); elements(...all); if (window.single) end(); };
     gl.drawArrays = (...all) => { begin(); arrays(...all); };
     const tick = () => {
       end(); nth = new Map(); window.frame = (window.frame ?? 0) + 1;
@@ -40,18 +43,20 @@ await tab.addInitScript(() => {
     return gl;
   };
 });
+if (words.includes('draws')) await tab.addInitScript(() => { window.single = true; });
 await tab.goto(other ?? site.address);
 await settled(tab);
+if (step) { await tab.evaluate((detail) => dispatchEvent(new CustomEvent('hubmods-step', { detail })), Number(step.slice(4))); await tab.waitForTimeout(400); }
 for (const id of ids.length ? ids : ['arrival', 'setup', 'compare', 'deck', 'anywhere']) {
   await place(tab, restOf(chapters.findIndex((each) => each.id === id)));
   await tab.waitForTimeout(500);
-  const rows = await tab.evaluate(async () => {
-    window.steps = new Map(); window.timing = true;
+  const rows = await tab.evaluate(async (still) => {
+    window.steps = new Map(); window.timing = true; window.pictures = 0;
     const from = scrollY;
-    for (let i = 0; i < 24; i++) { scrollTo(0, from + (i % 2)); await new Promise((done) => setTimeout(done, 90)); }
+    for (let i = 0; i < 24; i++) { if (!still) scrollTo(0, from + (i % 2)); await new Promise((done) => setTimeout(done, 90)); }
     window.timing = false; await new Promise((done) => setTimeout(done, 500));
-    return [...window.steps].map(([name, frames]) => { const all = [...frames.values()].sort((a, b) => a - b); return [name, all[all.length >> 1], all.length]; });
-  });
+    return [...window.steps].map(([name, frames]) => { const all = [...frames.values()].sort((a, b) => a - b); return [name, still ? all.reduce((a, b) => a + b, 0) / Math.max(1, window.pictures) : all[all.length >> 1], all.length]; });
+  }, still);
   const seen = rows.filter(([, , count]) => count > 5).sort((a, b) => b[1] - a[1]);
   console.log(`${id}: ${seen.reduce((sum, [, ms]) => sum + ms, 0).toFixed(1)} ms = ${seen.map(([name, ms]) => `${name} ${ms.toFixed(1)}`).join(', ')}`);
 }
