@@ -23,7 +23,8 @@ export function makePool(phone: boolean) {
   return {
     target,
     fit(gl: THREE.WebGLRenderer) {
-      gl.getDrawingBufferSize(size).divideScalar(gl.getPixelRatio()).multiplyScalar(phone ? 0.5 : 0.6);
+      gl.getDrawingBufferSize(size).multiplyScalar(phone ? 0.55 : 0.92);
+      size.multiplyScalar(Math.min(1, 2048 / Math.max(size.x, size.y)));
       const [wide, high] = [Math.max(1, Math.round(size.x)), Math.max(1, Math.round(size.y))];
       if (target.width === wide && target.height === high) return;
       target.setSize(wide, high);

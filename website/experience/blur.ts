@@ -6,6 +6,7 @@
 // over it as always. So the hub keeps every point and every colour, and none of it runs out into the
 // blur. Nothing stands between it and the camera while the lens is open: tests/journey.mjs checks it.
 import * as THREE from 'three';
+import { makeShafts } from './materials/air';
 import { light } from './materials/stored-light';
 
 /** What stays sharp is on this layer, everything else on layer 0. */
@@ -40,7 +41,7 @@ const COLLECT = `
   }`;
 
 export function makeBlur(phone: boolean) {
-  const behind = new THREE.WebGLRenderTarget(1, 1, { samples: 4, colorSpace: THREE.SRGBColorSpace });
+  const behind = new THREE.WebGLRenderTarget(1, 1, { samples: 4, colorSpace: THREE.SRGBColorSpace, depthTexture: new THREE.DepthTexture(1, 1, THREE.UnsignedIntType) });
   // Makes three draw into it exactly what it would draw on the canvas, colours and all.
   (behind as { isXRRenderTarget?: boolean }).isXRRenderTarget = true;
   behind.texture.internalFormat = 'RGBA8'; // the colours are stored as they come
@@ -48,6 +49,9 @@ export function makeBlur(phone: boolean) {
 
   const uPoint = { value: new THREE.Vector2() };
   const uPart = { value: 1 }; // how much of its width and height the first picture is drawn on
+  const volume = new THREE.WebGLRenderTarget(1, 1, { depthBuffer: false, format: THREE.RGFormat });
+  const shafts = makeShafts(behind.depthTexture, uPart, phone);
+  const haze = { value: new THREE.Color() };
   const gather = make({ uIn: { value: behind.texture }, uPoint, uPart }, `uniform sampler2D uIn; uniform vec2 uPoint; uniform float uPart; varying vec2 vAt;
     void main() {
       vec4 sum = vec4(0.);
@@ -74,12 +78,30 @@ export function makeBlur(phone: boolean) {
       for (int i = -6; i <= 6; i++) { float w = exp(-float(i * i) / 14.); vec3 c = texture2D(uIn, vAt + uStep * float(i)).rgb; sum += c * c * w; all += w; }
       gl_FragColor = vec4(sqrt(sum / all), 1.);
     }`);
-  const lay = make({ uSharp: { value: behind.texture }, uSoft: { value: small.texture }, uGlow: { value: bright.texture }, uLook: { value: 1 }, uSeed: { value: 0 }, uWide: { value: 1 }, uPart, uVeil: { value: new THREE.Color() }, uSides: { value: new THREE.Vector2() } }, `uniform sampler2D uSharp, uSoft, uGlow; uniform float uLook, uSeed, uWide, uPart; uniform vec3 uVeil; uniform vec2 uSides; varying vec2 vAt;
+  const lay = make({ uVolume: { value: volume.texture }, uHaze: haze, uPoint, uSharp: { value: behind.texture }, uSoft: { value: small.texture }, uGlow: { value: bright.texture }, uLook: { value: 1 }, uSeed: { value: 0 }, uWide: { value: 1 }, uPart, uVeil: { value: new THREE.Color() }, uSides: { value: new THREE.Vector2() } }, `uniform sampler2D uSharp, uSoft, uGlow, uVolume; uniform vec3 uHaze; uniform vec2 uPoint; uniform float uLook, uSeed, uWide, uPart; uniform vec3 uVeil; uniform vec2 uSides; varying vec2 vAt;
     void main() {
-      vec4 sharp = texture2D(uSharp, min(vAt, .9995) * uPart);
-      vec3 colour = mix(sharp.rgb, texture2D(uSoft, vAt).rgb, smoothstep(.35, 1.1, abs(sharp.a * 2. - 1.) * MOST));
+      vec3 pixel = vec3(uPoint * .5, 0.);
+      vec2 bound = vec2(uPart) - .5 * pixel.xy;
+      vec2 at = min(vAt * uPart, bound);
+      vec4 sharp = texture2D(uSharp, at);
+      // Recover fine texture in the focal plane. Limit the lift on hard
+      // silhouettes so chrome and lettering keep a clean edge.
+      vec3 nearColour = (texture2D(uSharp, min(at + pixel.xz, bound)).rgb
+                       + texture2D(uSharp, at - pixel.xz).rgb
+                       + texture2D(uSharp, min(at + pixel.zy, bound)).rgb
+                       + texture2D(uSharp, at - pixel.zy).rgb) * .25;
+      vec3 detail = sharp.rgb - nearColour;
+      vec3 crisp = clamp(sharp.rgb + clamp(detail * .35, -.024, .024), 0., 1.);
+      vec3 colour = mix(crisp, texture2D(uSoft, vAt).rgb, smoothstep(.35, 1.1, abs(sharp.a * 2. - 1.) * MOST));
+      // Average neighbouring paths rather than temporal smoothing. Stopping on a
+      // chapter must give the same picture from both directions of travel.
+      vec2 d = uPoint * .52;
+      vec2 air = (texture2D(uVolume, vAt + d).rg + texture2D(uVolume, vAt - d).rg
+                + texture2D(uVolume, vAt + vec2(d.x, -d.y)).rg + texture2D(uVolume, vAt - vec2(d.x, -d.y)).rg) * .25;
+      colour *= 1. - .53 * air.g;
+      colour += (1. - colour) * uHaze * air.r;
       vec3 glow = texture2D(uGlow, vAt).rgb;
-      colour = sqrt(1. - (1. - colour * colour) * (1. - glow * glow * .34 * uLook));
+      colour = sqrt(1. - (1. - colour * colour) * (1. - glow * glow * .26 * uLook));
       vec2 away = (vAt - .5) * vec2(uWide, 1.);
       colour *= 1. - uLook * .2 * smoothstep(.12, 1.1, dot(away, away));
       // Behind the text, but not over the hub, which is drawn later.
@@ -109,15 +131,16 @@ export function makeBlur(phone: boolean) {
     const [wide, high] = [Math.round(size.x * share), Math.round(size.y * share)];
     if (behind.width === wide && behind.height === high) return;
     behind.setSize(wide, high);
-    for (const each of [small, soft]) each.setSize(Math.ceil(wide / HALF), Math.ceil(high / HALF));
+    for (const each of [small, soft, volume]) each.setSize(Math.ceil(wide / HALF), Math.ceil(high / HALF));
     for (const each of [bright, spread]) each.setSize(Math.ceil(wide / HALF / 4), Math.ceil(high / HALF / 4));
     uPoint.value.set(1 / small.width, 1 / small.height);
-    for (const each of [behind, small, soft, bright, spread]) gl.initRenderTarget(each); // now, not in the middle of a scroll
+    for (const each of [behind, small, soft, volume, bright, spread]) gl.initRenderTarget(each); // now, not in the middle of a scroll
   };
 
   return {
     fit,
     /** A soft veil in the colour of the room under the text beside the hub: its colour, and how strong it is on the left and on the right. */
+    haze: haze.value,
     veil: { colour: lay.uniforms.uVeil.value as THREE.Color, sides: lay.uniforms.uSides.value as THREE.Vector2 },
     /** Draws the scene. focus: how far away the hub is. open: how wide the lens is, both in metres.
      *  coarse: this computer is slow, so from close by, where everything behind the hub is soft anyway,
@@ -127,12 +150,17 @@ export function makeBlur(phone: boolean) {
       uPart.value = coarse ? 0.68 + 0.32 * THREE.MathUtils.smoothstep(focus, 0.6, 1.1) : part;
       behind.viewport.set(0, 0, Math.ceil(behind.width * uPart.value), Math.ceil(behind.height * uPart.value));
       // The formula of a thin lens, as a radius in points of the smaller picture.
-      light.lens.value.set((open / (2 * Math.tan(THREE.MathUtils.degToRad(camera.fov / 2))) / 2) * small.height / MOST, 1 / focus);
+      // At the centre of the comparison the aperture reaches zero. Keep the
+      // focus encoding active there too (zero disables it and writes opaque alpha).
+      const radius = (open / (2 * Math.tan(THREE.MathUtils.degToRad(camera.fov / 2))) / 2) * small.height / MOST;
+      light.lens.value.set(Math.max(radius, 1e-6), 1 / focus);
       camera.layers.set(0);
       light.poolAt.value.set(1 / behind.viewport.z, 1 / behind.viewport.w);
       gl.setRenderTarget(behind);
       gl.render(scene, camera);
       light.lens.value.set(0, 0);
+      shafts.aim(camera);
+      pass(gl, shafts.material, volume);
       pass(gl, gather, small);
       pass(gl, first, soft);
       pass(gl, second, small);
@@ -156,7 +184,7 @@ export function makeBlur(phone: boolean) {
       camera.layers.enable(0);
     },
     dispose() {
-      for (const each of [behind, small, soft, bright, spread, gather, first, second, pick, wash, lay]) each.dispose();
+      for (const each of [behind, small, soft, volume, shafts.material, bright, spread, gather, first, second, pick, wash, lay]) each.dispose();
       sheet.geometry.dispose();
     },
   };

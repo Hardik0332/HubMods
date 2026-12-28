@@ -10,13 +10,13 @@ import { layOn } from '@/lib/corners';
 import { calm } from '@/lib/scroll';
 import { live, useStore } from '@/lib/store';
 import { makeBlur, SHARP } from './blur';
-import { makeHalos, makeRays } from './materials/air';
-import type { HubPicture, MonitorPicture } from './chapters';
+import { makeDust, makeHalos } from './materials/air';
+import { compare } from './chapters';
 import { ROW, WORDS } from './row';
 import { aim, hubFar, lampsAt, middleOf, mixLamps, newLamps, newPose, oldLamps, openAt, sceneAt, shapeOf, slidAt, stillAt, veilAt, viewAt, wayFor, type Lamps, type Scene } from './journey';
 import { forScreen, light, load, MIRRORED, readings, screens } from './materials/stored-light';
 import { roomLight } from './materials/room';
-import { makeShade } from './materials/sun';
+import { airTime, makeShade } from './materials/sun';
 import { FIRST, LATER, SIDEBOARD, wantedAt } from './ahead';
 import { meanOf, pictureWhileMoving } from './fetch-picture';
 import { makeTiles, makeTouch } from './materials/tiles';
@@ -31,6 +31,7 @@ const LEVELS: [RegExp, number][] = [[/^wall_strip/, 6.5], [/^desk_strip/, 4], [/
 const VEIL = ['rgb(236, 235, 232)', 'rgb(5, 4, 4)'].map((each) => new THREE.Color().setStyle(each, THREE.LinearSRGBColorSpace));
 /** The lamps low enough to be mirrored in the desk. */
 const LOWEST = /_strip/;
+const CUP = new THREE.Vector3(.335, .156, -.01);
 
 function useWorld() {
   const gl = useThree((state) => state.gl);
@@ -63,12 +64,14 @@ function useWorld() {
     };
     const later = async (name: string) => { const { texture, mean } = await pictureWhileMoving(gl, address(name)); keep(name, texture, mean); };
     let room: THREE.Texture | null = null;
+    let releaseDetails: (() => void) | undefined;
     let all = () => {};
     const moved = () => live.progress > 0.002 || live.goal > 0;
     const shade = shadows.current = makeShade(isPhone());
     (async () => {
       const [made, around] = await Promise.all([load('', { phone: isPhone(), manager }), roomLight(gl, '/textures/room.webp', manager), ...FIRST.map(first)]);
-      if (gone) return around.dispose();
+      if (gone) { made.disposeDetails(); return around.dispose(); }
+      releaseDetails = made.disposeDetails;
       document.documentElement.dataset.veil = 'drawn'; // no longer by the page
       scene.environment = room = around;
       made.all.updateMatrixWorld(true);
@@ -127,6 +130,7 @@ function useWorld() {
       delete document.documentElement.dataset.veil;
       own.forEach((texture) => texture.dispose());
       own.clear();
+      releaseDetails?.();
       room?.dispose();
       shade.dispose();
       scene.environment = null;
@@ -181,7 +185,7 @@ function useTiles(world: World | null) {
     made.glass.matrixAutoUpdate = false;
     made.glass.matrix.makeBasis(x.normalize(), y.normalize(), x.clone().cross(y)).setPosition(a.clone().add(b).add(c).add(d).multiplyScalar(0.25));
     made.glass.add(made.light, made.tiles, made.touch.mesh);
-    for (const each of [world.hub, made.glass]) each.traverse((part: THREE.Object3D) => { if (part.name !== 'hub_white') part.layers.set(SHARP); }); // but not its cable
+    for (const each of [world.hub, made.glass]) each.traverse((part: THREE.Object3D) => { if (part.name !== 'hub_white') { part.layers.disable(0); part.layers.enable(SHARP); } }); // but not its cable
   }, [world, made]);
   useEffect(() => () => { made.dispose(); made.touch.dispose(); }, [made]);
   return made;
@@ -196,9 +200,9 @@ function useAir(world: World | null) {
     // They go on one after the other: from the middle of the wall outwards, then the small ones.
     const box = new THREE.Box3();
     const order = lamps.map((each) => { const { x } = box.setFromObject(each).getCenter(new THREE.Vector3()); return { each, late: each.name.startsWith('wall_strip') ? 0.12 + Math.abs(x) * 0.34 : each.name === 'desk_strip' ? 0.08 : 0.5 + ((Math.abs(x) * 7.3) % 0.3), x }; });
-    return { order, halos: makeHalos(lamps), rays: makeRays() };
+    return { order, halos: makeHalos(lamps), dust: makeDust() };
   }, [world]);
-  useEffect(() => () => { made?.halos.dispose(); made?.rays.dispose(); }, [made]);
+  useEffect(() => () => { made?.halos.dispose(); made?.dust.dispose(); }, [made]);
   return made;
 }
 /** A lamp that goes on flickers once. */
@@ -221,7 +225,10 @@ function stepsFor(): Step[] {
   const own = devicePixelRatio;
   if (!isPhone()) {
     const steps: Step[] = [];
-    for (let hub = Math.min(own, 2); ; hub = Math.max(1, hub - 0.25)) { steps.push([hub, Math.max(1, hub * 0.75)]); if (hub <= 1) return steps; }
+    // Give small bevels and screen labels extra samples on 1x displays.
+    // Leave large canvases at native resolution and keep the adaptive steps.
+    const start = innerWidth * innerHeight <= 2_100_000 ? Math.max(own, 1.5) : own;
+    for (let hub = Math.min(start, 2); ; hub = Math.max(1, hub - 0.25)) { steps.push([hub, Math.max(1, hub * 0.86)]); if (hub <= 1) return steps; }
   }
   const full = own <= 2.85 ? own : 2.6; // exactly the points of the screen, if it can be
   return ([[full, 1.75], [full, 1.25], [2, 1.25], [2, 1], [1.75, 0.9]] as Step[]).map(([hub, behind]) => [Math.min(hub, own), Math.min(behind, own)] as const);
@@ -240,7 +247,7 @@ function Film({ line, fade, steps, step, sharpen }: Held) {
   useEffect(() => { blur.fit(gl, steps[isPhone() ? 0 : step][1]); pool.fit(gl); }, [blur, pool, gl, size, sharpness, steps, step]);
   const camera = useThree((state) => state.camera) as THREE.PerspectiveCamera;
   const [way, middle, still, tall] = useMemo(() => { const shape = shapeOf(size.width, size.height); return [wayFor(size.width / size.height, shape), middleOf(shape), calm(), shape === 'tall'] as const; }, [size]);
-  const kept = useRef({ pose: newPose(), lamps: newLamps(), old: newLamps(), before: newLamps(), slow: 0, waits: [] as number[], low: 0, sure: false, last: 0, point: new THREE.Vector3(), points: new THREE.Vector2(), key: '', at: 0, seen: true, turns: 0, turned: false, was: -1, moved: 0, rest: 0 });
+  const kept = useRef({ pose: newPose(), lamps: newLamps(), old: newLamps(), before: newLamps(), slow: 0, waits: [] as number[], low: 0, sure: false, last: 0, point: new THREE.Vector3(), key: '', at: 0, seen: true, turns: 0, turned: false, was: -1, moved: 0, rest: 0 });
 
   useEffect(() => {
     live.draw = invalidate;
@@ -255,7 +262,7 @@ function Film({ line, fade, steps, step, sharpen }: Held) {
     if (!world) return;
     // Draws everything once on a single point, also what comes later: otherwise the graphics card
     // would prepare it in the middle of a scroll.
-    const later = [keys.tiles, keys.light, keys.touch.mesh, ...(air ? [air.halos.mesh, air.rays.mesh] : [])];
+    const later = [keys.tiles, keys.light, keys.touch.mesh, ...(air ? [air.halos.mesh, air.dust.mesh] : [])];
     later.forEach((each) => { each.visible = true; });
     placeTiles({ from: 'deck', to: 'deck', a: '', b: '', way: 0, turn: true, lift: 1, rising: false, key: -1, deep: 0 }, keys.buffers, keys.metre);
     keys.changed();
@@ -334,6 +341,9 @@ function Film({ line, fade, steps, step, sharpen }: Held) {
     aim(camera, now.pose);
 
     const dark = live.dark;
+    const steam = inPicture(camera, CUP, .078, now.point);
+    if (still) airTime.value = 0;
+    else if (now.seen) airTime.value += Math.min(.07, passed);
     const show = (lamps: Lamps, hub: Scene['hub'], monitor: Scene['monitor']) => {
       for (const name of ['sky', 'key', 'glow', 'inside', 'mirror', 'wall'] as const) light[name].value.copy(lamps[name]);
       light.lift.value = lamps.lift;
@@ -367,8 +377,9 @@ function Film({ line, fade, steps, step, sharpen }: Held) {
         });
         air.halos.levels.needsUpdate = true;
         air.halos.mesh.visible = lamps.on * dark > 0.001;
-        air.rays.uniforms.uStrength.value = lamps.rays * 0.15;
-        air.rays.mesh.visible = lamps.rays > 0.001;
+        air.dust.strength.value = (1 - dark) * lamps.rays * 0.48;
+        air.dust.mesh.visible = steam || air.dust.strength.value > 0.01;
+        blur.haze.setRGB(0.87 - dark * 0.52, 0.58, 0.29 + dark * 0.6).multiplyScalar(lamps.rays);
       }
     };
 
@@ -419,53 +430,52 @@ function Film({ line, fade, steps, step, sharpen }: Held) {
 
     const lamps = lampsAt(story.view, dark, now.lamps);
     keys.uniforms.uMirror.value = 0.35 + lamps.mirror.g * 0.65;
+    light.sweep.value = still ? 0 : .165 + .19 * story.load;
     lamps.inside.multiplyScalar(1 + story.load * 1.6); // the PC gets to work
 
     const { width, height } = size;
     if (extra) story.row.forEach(({ power }, i) => { screens.row[ROW[i].id].power.value = power; });
-    show(lamps, story.hub, story.monitor);
     const focus = hubFar(now.pose, story.view);
-    pool.draw(gl, scene, camera, Math.max(0.12, focus * 0.55));
-    gl.getDrawingBufferSize(now.points);
-    light.poolAt.value.set(1 / now.points.x, 1 / now.points.y);
-    if (story.before) {
-      // The same desk twice, with the same camera: once as it was, once as it is.
-      const { line: at, mix } = story.before;
-      const edge = Math.round(width * at);
-      gl.setScissorTest(true);
-      if (edge > 0) {
-        gl.setScissor(0, 0, edge, height);
-        light.poolHow.value.w = 0; // the lamps of today are not mirrored in the desk of before
-        show(mixLamps(now.old, lamps, oldLamps(dark, now.before), mix), { now: story.hub.next, next: 'idle' as HubPicture, mix }, { now: story.monitor.next, next: 'before' as MonitorPicture, mix });
-        gl.render(scene, camera);
+    const open = openAt(story.view) * (tall ? 0.5 : 1); // on a small upright screen, a strong blur looks like a fault
+    // A slow phone draws what is behind the hub with fewer points while it moves, and with all of them again as
+    // soon as it stands still.
+    let part = isPhone() ? steps[step][1] / steps[0][1] : 1;
+    if (part < 1) {
+      const here = performance.now();
+      if (progress !== now.was) {
+        [now.was, now.moved] = [progress, here];
+        clearTimeout(now.rest);
+        now.rest = window.setTimeout(() => { now.turned = true; invalidate(); }, 160);
       }
-      if (edge < width) {
-        gl.setScissor(edge, 0, width - edge, height);
-        light.poolHow.value.w = 1;
-        show(lamps, story.hub, story.monitor);
-        gl.render(scene, camera);
-      }
-      gl.setScissorTest(false);
-    } else {
-      const open = openAt(story.view) * (tall ? 0.5 : 1); // on a small upright screen, a strong blur looks like a fault
-      // A slow phone draws what is behind the hub with fewer points while it moves, and with all of them again as
-      // soon as it stands still.
-      let part = isPhone() ? steps[step][1] / steps[0][1] : 1;
-      if (part < 1) {
-        const here = performance.now();
-        if (progress !== now.was) {
-          [now.was, now.moved] = [progress, here];
-          clearTimeout(now.rest);
-          now.rest = window.setTimeout(() => { now.turned = true; invalidate(); }, 160);
-        }
-        if (here - now.moved > 150) part = 1;
-      }
-      const veiled = tall || document.documentElement.dataset.bare ? [0, 0] : veilAt(progress); // `bare`: for the pictures of tests/stills.mjs
-      blur.veil.sides.set(veiled[0], veiled[1]);
-      blur.veil.colour.lerpColors(VEIL[0], VEIL[1], dark);
-      if (open > 0) blur.draw(gl, scene, camera, focus, open, step > 0 && !isPhone(), Math.floor(progress * 40000) % 211, part);
-      else gl.render(scene, camera);
+      if (here - now.moved > 150) part = 1;
     }
+    const veiled = tall || document.documentElement.dataset.bare ? [0, 0] : veilAt(progress); // `bare`: for the pictures of tests/stills.mjs
+    blur.veil.sides.set(veiled[0], veiled[1]);
+    blur.veil.colour.lerpColors(VEIL[0], VEIL[1], dark);
+
+    // Mirror the active screens and lighting before drawing that side of the desk.
+    // Only the final canvas is clipped. Each reflection needs the whole room.
+    const draw = () => {
+      pool.draw(gl, scene, camera, Math.max(0.12, focus * 0.55));
+      blur.draw(gl, scene, camera, focus, open, step > 0 && !isPhone(), Math.floor(progress * 40000) % 211, part);
+    };
+    const edge = Math.round(width * (story.before?.line ?? 0));
+    const split = edge > 0 && edge < width;
+    if (split) gl.setScissorTest(true);
+    if (story.before && edge > 0) {
+      const { mix } = story.before;
+      if (split) gl.setScissor(0, 0, edge, height);
+      show(mixLamps(now.old, lamps, oldLamps(dark, now.before), mix),
+        { now: story.hub.next, next: compare.hub, mix },
+        { now: story.monitor.next, next: compare.monitor, mix });
+      draw();
+    }
+    if (edge < width) {
+      if (split) gl.setScissor(edge, 0, width - edge, height);
+      show(lamps, story.hub, story.monitor);
+      draw();
+    }
+    if (split) gl.setScissorTest(false);
     if (line.current && !useStore.getState().warm) {
       const at = story.before && story.before.line < 1 ? story.before.line : -1;
       line.current.style.transform = `translateX(${at < 0 ? -200 : at * width}px)`;
@@ -485,13 +495,14 @@ function Film({ line, fade, steps, step, sharpen }: Held) {
     }
 
     // The PC is on, so its fans turn: slowly, and faster when it works. While nothing else moves, about 30
-    // pictures a second are enough for that, and none where no fan can be seen.
+    // pictures a second are enough for that. Steam alone uses a slower cadence.
     const ownTurn = now.turned;
     now.turned = false;
-    if (!still && now.seen && fans.some((each) => inPicture(camera, each, 0.07, now.point))) {
-      world?.fans.forEach((fan, i) => fan.rotateZ(-Math.min(passed, 0.05) * (5.5 + story.load * 11) * (i % 2 ? 1 : 0.84)));
+    const spinning = fans.some((each) => inPicture(camera, each, 0.07, now.point));
+    if (!still && now.seen && (spinning || steam)) {
+      if (spinning) world?.fans.forEach((fan, i) => fan.rotateZ(-Math.min(passed, 0.05) * (5.5 + story.load * 11) * (i % 2 ? 1 : 0.84)));
       if (story.load > 0.001) invalidate();
-      else if (!now.turns) now.turns = window.setTimeout(() => { now.turns = 0; now.turned = true; invalidate(); }, isPhone() ? 38 : 26);
+      else if (!now.turns) now.turns = window.setTimeout(() => { now.turns = 0; now.turned = true; invalidate(); }, spinning ? (isPhone() ? 38 : 26) : 52);
     }
 
     // Fewer points if this computer cannot keep up, more again only after a new start. While pictures
@@ -523,7 +534,7 @@ function Film({ line, fade, steps, step, sharpen }: Held) {
     invalidate();
   }
 
-  return world ? <><primitive object={world.all} />{extra && <primitive object={extra} />}<primitive object={keys.glass} />{air && <><primitive object={air.halos.mesh} /><primitive object={air.rays.mesh} /></>}</> : null;
+  return world ? <><primitive object={world.all} />{extra && <primitive object={extra} />}<primitive object={keys.glass} />{air && <><primitive object={air.halos.mesh} /><primitive object={air.dust.mesh} /></>}</> : null;
 }
 
 export default function Stage({ line }: Pick<Held, 'line'>) {
