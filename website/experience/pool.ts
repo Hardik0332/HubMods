@@ -22,8 +22,9 @@ export function makePool(phone: boolean) {
 
   return {
     target,
-    fit(gl: THREE.WebGLRenderer) {
-      gl.getDrawingBufferSize(size).multiplyScalar(phone ? 0.55 : 0.92);
+    /** less: a slower device gets a smaller one. The wood is rough, so it shows only soft shapes of it. */
+    fit(gl: THREE.WebGLRenderer, less = 1) {
+      gl.getDrawingBufferSize(size).multiplyScalar((phone ? 0.55 : 0.92) * less);
       size.multiplyScalar(Math.min(1, 2048 / Math.max(size.x, size.y)));
       const [wide, high] = [Math.max(1, Math.round(size.x)), Math.max(1, Math.round(size.y))];
       if (target.width === wide && target.height === high) return;
@@ -31,8 +32,8 @@ export function makePool(phone: boolean) {
       gl.initRenderTarget(target);
     },
     /** near: nothing on the desk is closer to the camera than this. */
-    draw(gl: THREE.WebGLRenderer, scene: THREE.Scene, camera: THREE.PerspectiveCamera, near: number) {
-      this.fit(gl);
+    draw(gl: THREE.WebGLRenderer, scene: THREE.Scene, camera: THREE.PerspectiveCamera, near: number, less = 1) {
+      this.fit(gl, less);
       // Mirrored at the desk, and once more from left to right, so that fronts stay fronts.
       below.matrixWorld.copy(turn).multiply(camera.matrixWorld).multiply(side);
       below.matrixWorldInverse.copy(below.matrixWorld).invert();

@@ -208,7 +208,9 @@ export function makeShafts(depth, part, phone, few) {
         vec3 ray = normalize(path);
         float distanceInRoom = min(4., length(path));
         float jitter = fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(.06711056, .00583715))));
-        #ifndef JOIN
+        #ifdef CONTACTS
+        float lit = 0.;
+        #elif !defined(JOIN)
         // Skip the empty space on the viewer's side of the desk.
         float start = ray.z < -.01 ? clamp((uEye.z - .6) / -ray.z, 0., distanceInRoom) : 0.;
         float dt = (distanceInRoom - start) / float(STEPS);
@@ -244,7 +246,7 @@ export function makeShafts(depth, part, phone, few) {
         #endif
       }`,
   });
-  return { material: make('ALL'), rays: make('RAYS'), join: make('JOIN'), aim(camera) {
+  return { material: make('ALL'), rays: make('RAYS'), join: make('JOIN'), contacts: make('CONTACTS'), aim(camera) {
     uniforms.uScale.value.set(camera.projectionMatrix.elements[0]*.5, camera.projectionMatrix.elements[5]*.5);
     uniforms.uEye.value.setFromMatrixPosition(camera.matrixWorld);
     uniforms.uWorld.value.multiplyMatrices(camera.matrixWorld, camera.projectionMatrixInverse);

@@ -22,7 +22,7 @@ import { aim, hubCorners, hubFar, lampsAt, middleOf, mixLamps, newLamps, newPose
 import { forScreen, light, load, MIRRORED, readings, screens } from './materials/stored-light';
 import { roomLight } from './materials/room';
 import { airTime, makeShade } from './materials/sun';
-import { FIRST, LATER, SIDEBOARD, wantedAt } from './ahead';
+import { FIRST, keptAt, LATER, SIDEBOARD, wantedAt } from './ahead';
 import { meanOf, pictureWhileMoving } from './fetch-picture';
 import { makeTiles, makeTouch } from './materials/tiles';
 import { makePool } from './pool';
@@ -30,10 +30,23 @@ import { COUNT, newBuffers, placeTiles } from './tiles';
 
 type World = Awaited<ReturnType<typeof load>>;
 const isPhone = () => Math.min(innerWidth, innerHeight) < 600 || ((navigator as { deviceMemory?: number }).deviceMemory ?? 8) < 4;
+/** Phones, and computers with little memory. */
+const isSmall = () => isPhone() || ((navigator as { deviceMemory?: number }).deviceMemory ?? 8) <= 4;
 /** How brightly the lamps shine by themselves. */
 const LEVELS: [RegExp, number][] = [[/^wall_strip/, 6.5], [/^desk_strip/, 4], [/^bulb/, 44], [/^sign/, 3.4], [/^tiles/, 1.7], [/./, 1.9]];
 /** The colours of --veil-side in globals.css, by day and in the evening, as they are seen. */
 const VEIL = ['rgb(236, 235, 232)', 'rgb(5, 4, 4)'].map((each) => new THREE.Color().setStyle(each, THREE.LinearSRGBColorSpace));
+/** What is close is drawn first. What it hides is then left out by the graphics card, and not worked out in vain:
+ *  the wall is the largest thing of all, and hardly seen. The picture is the same in any order. */
+const CLOSE = [/^hub/, /^(keyboard|mouse|headphones|lamp_|used|devices?_)/, /^monitor/, /^pc_case_black/, /^(pc|case|card)_/, /^(desk|side)_/, /^potted/, /^backdrop/, /^(room|wall|floor)/];
+function closeFirst(all: THREE.Object3D) {
+  all.traverse((each) => {
+    const { material, name } = each as THREE.Mesh;
+    if (!material || [material].flat().some(({ transparent }) => transparent)) return; // those have an order of their own
+    const at = CLOSE.findIndex((what) => what.test(name));
+    each.renderOrder = (at < 0 ? CLOSE.length : at) - 20;
+  });
+}
 /** The lamps low enough to be mirrored in the desk. */
 const LOWEST = /_strip/;
 const CUP = new THREE.Vector3(.335, .156, -.01);
@@ -83,6 +96,7 @@ function useWorld() {
       document.documentElement.dataset.veil = 'drawn'; // no longer by the page
       scene.environment = room = around;
       made.all.updateMatrixWorld(true);
+      closeFirst(made.all);
       scene.add(made.all);
       // The programs for the graphics card are made beside the page, which can be scrolled meanwhile.
       await gl.compileAsync(made.all, camera, scene);
@@ -104,13 +118,29 @@ function useWorld() {
           screens.row[id].power.value = 0;
         }
         more.updateMatrixWorld(true);
+        closeFirst(more);
         await gl.compileAsync(more, camera, scene);
         if (gone) return;
         setExtra(more);
       };
       // Three at a time, always what is needed next from where the visitor is now.
       let everything = false;
+      // The graphics card of a small device does not keep all pictures: those of far chapters go, and come again
+      // from the memory of the browser when the visitor comes closer. Nothing that is on a screen now is let go.
+      let tidied = -1;
+      const tidy = () => {
+        const { chapter } = useStore.getState();
+        if (!isSmall() || everything || tidied === chapter || loading.current) return;
+        tidied = chapter;
+        const keepThem = keptAt(chapter, live.goal);
+        play.wants.forEach((name) => keepThem.add(name));
+        const shown = new Set<unknown>();
+        const look = (each: unknown) => { if (each && typeof each === 'object') { if ('value' in each) shown.add(each.value); else if (!(each instanceof THREE.Texture)) Object.values(each).forEach(look); } };
+        look(screens);
+        for (const [name, texture] of pictures.current) if (!keepThem.has(name) && !shown.has(texture)) { texture.dispose(); pictures.current.delete(name); asked.delete(name); }
+      };
       ask.current = () => {
+        tidy();
         while (!gone && loading.current < 3) {
           const name = [...play.wants, ...(everything ? LATER : moved() ? wantedAt(useStore.getState().chapter, live.goal, innerWidth / innerHeight < 0.8) : [])].find((each) => !FIRST.includes(each) && !asked.has(each));
           if (!name) break;
@@ -271,8 +301,9 @@ function inPicture(camera: THREE.PerspectiveCamera, middle: THREE.Vector3, size:
 /** How sharp it is drawn, best first: points for each point of the page, for the hub and for what is behind it.
  *  A slower device takes a later step. On a phone the hub stays sharp in every step: its screen has two or three
  *  points for each one of the page, and with fewer everything looks blurred there. And it saves points behind the
- *  hub only while the picture moves: as soon as it stands still, it is as sharp as in the first step. */
-type Step = readonly [hub: number, behind: number];
+ *  hub only while the picture moves: as soon as it stands still, it is as sharp as in the first step.
+ *  The last steps on a computer do the same. moving: the part of the points behind the hub that is left then. */
+type Step = readonly [hub: number, behind: number, moving: number];
 function stepsFor(): Step[] {
   const own = devicePixelRatio;
   if (!isPhone()) {
@@ -280,11 +311,14 @@ function stepsFor(): Step[] {
     // Give small bevels and screen labels extra samples on 1x displays.
     // Leave large canvases at native resolution and keep the adaptive steps.
     const start = innerWidth * innerHeight <= 2_100_000 ? Math.max(own, 1.5) : own;
-    for (let hub = Math.min(start, 2); ; hub = Math.max(1, hub - 0.25)) { steps.push([hub, Math.max(1, hub * 0.86)]); if (hub <= 1) return steps; }
+    for (let hub = Math.min(start, 2); ; hub = Math.max(1, hub - 0.25)) { steps.push([hub, Math.max(1, hub * 0.86), 1]); if (hub <= 1) return [...steps, [1, 1, 0.8], [1, 1, 0.64], [1, 1, 0.5]]; }
   }
   const full = own <= 2.85 ? own : 2.6; // exactly the points of the screen, if it can be
-  return ([[full, 1.75], [full, 1.25], [2, 1.25], [2, 1], [1.75, 0.9]] as Step[]).map(([hub, behind]) => [Math.min(hub, own), Math.min(behind, own)] as const);
+  const most = Math.min(1.75, own);
+  return [[full, 1.75], [full, 1.25], [2, 1.25], [2, 1], [1.75, 0.9]].map(([hub, behind]) => [Math.min(hub, own), most, Math.min(behind, own) / most] as const);
 }
+/** The mirror in the desk, for the slowest devices. */
+const lessOf = ([, , moving]: Step) => (!isPhone() && moving < 0.8 ? 0.7 : 1);
 type Held = { line: React.RefObject<HTMLDivElement | null>; fade: React.RefObject<HTMLCanvasElement | null>; steps: Step[]; step: number; sharpen: (to: number) => void };
 function Film({ line, fade, steps, step, sharpen }: Held) {
   const { world, extra, shadows, pictures, shine, loading, ask } = useWorld();
@@ -301,18 +335,25 @@ function Film({ line, fade, steps, step, sharpen }: Held) {
   useEffect(() => () => { blur.dispose(); pool.dispose(); }, [blur, pool]);
   const { gl, scene, size, invalidate } = useThree();
   const sharpness = useThree((state) => state.viewport.dpr);
-  useEffect(() => { blur.fit(gl, steps[isPhone() ? 0 : step][1]); pool.fit(gl); }, [blur, pool, gl, size, sharpness, steps, step]);
+  useEffect(() => { blur.fit(gl, steps[step][1]); pool.fit(gl, lessOf(steps[step])); }, [blur, pool, gl, size, sharpness, steps, step]);
   const camera = useThree((state) => state.camera) as THREE.PerspectiveCamera;
   const [way, middle, still, tall] = useMemo(() => { const shape = shapeOf(size.width, size.height); return [wayFor(size.width / size.height, shape), middleOf(shape), calm(), shape === 'tall'] as const; }, [size]);
-  const kept = useRef({ pose: newPose(), lamps: newLamps(), old: newLamps(), before: newLamps(), slow: 0, waits: [] as number[], low: 0, sure: false, last: 0, point: new THREE.Vector3(), key: '', at: 0, seen: true, turns: 0, turned: false, window: null as [number, number] | null, glow: newLamps(), was: -1, moved: 0, rest: 0 });
+  const kept = useRef({ pose: newPose(), lamps: newLamps(), old: newLamps(), before: newLamps(), slow: 0, waits: [] as number[], low: 0, sure: false, last: 0, point: new THREE.Vector3(), key: '', at: 0, seen: true, turns: 0, turned: false, window: null as [number, number] | null, glow: newLamps(), was: -1, moved: 0, rest: 0, quiet: '', nth: 0, crawl: 0, smooth: 0, lowered: 0, tries: 0, climbed: false, lastAt: -1, start: 0 });
 
   // The graphics part of a processor is known to be slow: it does not have to stutter first to show that.
   useEffect(() => {
     if (isPhone()) return;
     const context = gl.getContext();
     const name = String(context.getParameter(context.getExtension('WEBGL_debug_renderer_info')?.UNMASKED_RENDERER_WEBGL ?? context.RENDERER));
-    if (/Intel(?!.*Arc)|SwiftShader|Basic Render|llvmpipe/i.test(name)) sharpen(Math.max(0, steps.findIndex(([hub]) => hub <= 1.25)));
+    if (/Intel(?!.*Arc)|SwiftShader|Basic Render|llvmpipe/i.test(name)) sharpen(kept.current.start = Math.max(0, steps.findIndex(([hub]) => hub <= 1.25)));
   }, [gl, steps, sharpen]);
+
+  // For the tests: a certain step, and staying there.
+  useEffect(() => {
+    const set = (event: Event) => { const { detail } = event as CustomEvent<number>; kept.current.sure = true; kept.current.tries = 9; sharpen(Math.min(steps.length - 1, detail < 0 ? steps.length + detail : detail)); };
+    addEventListener('hubmods-step', set);
+    return () => removeEventListener('hubmods-step', set);
+  }, [steps, sharpen]);
 
   useEffect(() => {
     live.draw = invalidate;
@@ -346,12 +387,16 @@ function Film({ line, fade, steps, step, sharpen }: Held) {
     later.forEach((each) => { each.visible = true; });
     placeTiles({ from: 'deck', to: 'deck', a: '', b: '', way: 0, turn: true, lift: 1, rising: false, key: -1, deep: 0 }, keys.buffers, keys.metre);
     keys.changed();
+    scene.matrixWorldAutoUpdate = false; // paint does it, once for all steps of a picture
+    scene.updateMatrixWorld(true);
     gl.compile(scene, camera);
     gl.setScissorTest(true);
     gl.setScissor(0, 0, 1, 1);
     camera.layers.enable(SHARP);
     gl.render(scene, camera);
     blur.draw(gl, scene, camera, 1, 0.01);
+    blur.draw(gl, scene, camera, 1, 0.01, false, 0, 1, true);
+    blur.draw(gl, scene, camera, 1, 0.01, false, 0, 1, false, 0, 1, false, true);
     gl.setScissorTest(false);
     pool.draw(gl, scene, camera, 0.5);
     later.forEach((each) => { each.visible = false; });
@@ -370,6 +415,7 @@ function Film({ line, fade, steps, step, sharpen }: Held) {
   useEffect(() => {
     if (!extra) return;
     scene.add(extra);
+    extra.updateMatrixWorld(true);
     shadows.current?.draw(gl, scene, 1);
     const all: THREE.Object3D[] = [];
     extra.traverse((each) => { if (each.frustumCulled) { each.frustumCulled = false; all.push(each); } });
@@ -646,7 +692,7 @@ function Film({ line, fade, steps, step, sharpen }: Held) {
     const open = openAt(story.view) * (tall ? 0.5 : 1) * (1 - 0.75 * play.back.now); // on a small upright screen, a strong blur looks like a fault
     // A slow phone draws what is behind the hub with fewer points while it moves, and with all of them again as
     // soon as it stands still.
-    let part = isPhone() ? steps[step][1] / steps[0][1] : 1;
+    let part = steps[step][2];
     if (part < 1) {
       const here = performance.now();
       if (progress !== now.was) {
@@ -662,10 +708,18 @@ function Film({ line, fade, steps, step, sharpen }: Held) {
 
     // Mirror the active screens and lighting before drawing that side of the desk.
     // Only the final canvas is clipped. Each reflection needs the whole room.
+    // While only the fans, the steam and the leaves move, most of what the desk mirrors and of the light in the
+    // air stays as it is. They are made anew in turn, not all of it in each picture.
+    const same = [progress, live.moved, dark, live.power.hub, live.power.monitor, width, height, step, part, story.load.toFixed(2), pictures.current.size].join();
+    const calmNow = !still && now.seen && !busy && !story.before && same === now.quiet && (steam || fans.some((each) => inPicture(camera, each, 0.07, now.point)));
+    now.quiet = same;
+    now.nth = calmNow ? now.nth + 1 : 0;
     const draw = (from = 0, to = 1) => {
-      pool.draw(gl, scene, camera, Math.max(0.12, focus * 0.55));
-      blur.draw(gl, scene, camera, focus, open, step > 0 && !isPhone(), Math.floor(progress * 40000) % 211, part, step > 0, from, to);
+      if (now.nth % 3 !== 1 && now.nth % 3 !== 2) pool.draw(gl, scene, camera, Math.max(0.12, focus * 0.55), lessOf(steps[step]));
+      const dim = Math.max(blur.haze.r, blur.haze.g, blur.haze.b) < 0.002;
+      blur.draw(gl, scene, camera, focus, open, step > 0 && !isPhone(), Math.floor(progress * 40000) % 211, part, step > 0, from, to, now.nth % 2 === 1, dim);
     };
+    scene.updateMatrixWorld(); // once for all steps of this picture
     const edge = Math.round(width * (story.before?.line ?? 0));
     const split = edge > 0 && edge < width;
     if (split) gl.setScissorTest(true);
@@ -724,12 +778,33 @@ function Film({ line, fade, steps, step, sharpen }: Held) {
       else if (!now.turns) now.turns = window.setTimeout(() => { now.turns = 0; now.turned = true; invalidate(); }, spinning ? (isPhone() ? 38 : 26) : 52);
     }
 
-    // Fewer points if this computer cannot keep up, more again only after a new start. While pictures
-    // are still loading, pauses say nothing about its strength.
+    // Fewer points if this computer cannot keep up. While pictures are still loading, pauses say nothing about
+    // its strength.
     const time = performance.now();
     const between = time - now.last;
     now.last = time;
+    const travels = now.lastAt >= 0 && progress !== now.lastAt;
+    now.lastAt = progress;
+    // Perhaps it was slow only for a while, because of another program. If it has long been smooth since, it gets
+    // the step before back, while the picture stands still, and then the next one. If that is too much twice, not again.
+    if (travels) now.smooth = between < 21 ? now.smooth + 1 : Math.max(0, now.smooth - 12);
+    if (now.lowered && step > now.start && now.tries < 2 && now.smooth > 240 && !travels && time - now.lowered > (now.climbed ? 5000 : 15000)) {
+      [now.smooth, now.lowered, now.sure, now.low, now.waits, now.slow] = [0, time, false, 0, [], 0];
+      now.climbed = true;
+      sharpen(step - 1);
+      return;
+    }
     if (ownTurn) return; // it was asked for late, so it says nothing about the strength
+    // Hopeless: many pictures in a row that took longer than a tenth of a second each, though nothing is loading.
+    // First the lowest step at once. Only if it still crawls after several seconds of moving, the still pictures,
+    // which are smooth everywhere. A computer that is busy for a moment keeps the 3D.
+    const crawls = travels && live.power.hub > 0.99 && between > 110 && between < 1500 && !loading.current && !document.hidden;
+    now.crawl = crawls ? now.crawl + Math.min(between, 250) : travels ? 0 : now.crawl;
+    if (step < steps.length - 1 ? now.crawl > 900 : now.crawl > 7000) {
+      now.crawl = 0;
+      if (step < steps.length - 1) { now.lowered = time; sharpen(steps.length - 1); invalidate(); } else useStore.setState({ failed: true, slow: true, page: false });
+      return;
+    }
     if (now.sure || between >= 120 || loading.current) return;
     now.waits.push(between);
     if (now.waits.length > 60) now.waits.splice(0, 40);
@@ -743,6 +818,9 @@ function Film({ line, fade, steps, step, sharpen }: Held) {
       if (usual() > now.low * 1.15) { now.sure = true; sharpen(last); }
     } else if (now.slow > (between > 40 ? 8 : 14)) {
       const wait = usual();
+      now.smooth = 0;
+      now.lowered = time;
+      if (now.climbed) { now.climbed = false; now.tries++; }
       if (step < last) sharpen(Math.min(last, step + (wait > 40 ? 2 : 1))); // far too slow: not one by one
       // As low as it goes, and still slow. Perhaps the browser itself shows fewer pictures, as phones do to
       // save power: 30 a second, very evenly. Then full sharpness is just as fast, and a short try tells.

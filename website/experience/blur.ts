@@ -147,10 +147,12 @@ export function makeBlur(phone: boolean) {
     /** Draws the scene. focus: how far away the hub is. open: how wide the lens is, both in metres.
      *  coarse: this computer is slow, so from close by, where everything behind the hub is soft anyway,
      *  it gets fewer points. part: how much of its width and height it is drawn on, without making it anew. grain: a number that belongs to the place in the film, so that the same place always looks the same.
+     *  kept: nothing but small things moved since the last picture, so the light in the air is still right.
+     *  dim: no sun shines in, so there is no light in the air to work out, only the contacts.
      *  slow: works out the light in the air for fewer points. from, to: the part of the width that will be seen. */
-    draw(gl: THREE.WebGLRenderer, scene: THREE.Scene, camera: THREE.PerspectiveCamera, focus: number, open: number, coarse = false, grain = 0, part = 1, slow = false, from = 0, to = 1) {
+    draw(gl: THREE.WebGLRenderer, scene: THREE.Scene, camera: THREE.PerspectiveCamera, focus: number, open: number, coarse = false, grain = 0, part = 1, slow = false, from = 0, to = 1, kept = false, dim = false) {
       fit(gl);
-      uPart.value = coarse ? 0.68 + 0.32 * THREE.MathUtils.smoothstep(focus, 0.6, 1.1) : part;
+      uPart.value = Math.max(0.42, (coarse ? 0.68 + 0.32 * THREE.MathUtils.smoothstep(focus, 0.6, 1.1) : 1) * part);
       behind.viewport.set(0, 0, Math.ceil(behind.width * uPart.value), Math.ceil(behind.height * uPart.value));
       // The formula of a thin lens, as a radius in points of the smaller picture.
       // At the centre of the comparison the aperture reaches zero. Keep the
@@ -171,7 +173,9 @@ export function makeBlur(phone: boolean) {
       gl.render(scene, camera);
       light.lens.value.set(0, 0);
       shafts.aim(camera);
-      if (slow) { pass(gl, shafts.rays, few); pass(gl, shafts.join, volume); }
+      if (kept) { /* as it is */ }
+      else if (dim) pass(gl, shafts.contacts, volume);
+      else if (slow) { pass(gl, shafts.rays, few); pass(gl, shafts.join, volume); }
       else pass(gl, shafts.material, volume);
       pass(gl, gather, small);
       pass(gl, first, soft);
@@ -196,7 +200,7 @@ export function makeBlur(phone: boolean) {
       camera.layers.enable(0);
     },
     dispose() {
-      for (const each of [behind, small, soft, volume, few, shafts.material, shafts.rays, shafts.join, bright, spread, gather, first, second, pick, wash, lay]) each.dispose();
+      for (const each of [behind, small, soft, volume, few, shafts.material, shafts.rays, shafts.join, shafts.contacts, bright, spread, gather, first, second, pick, wash, lay]) each.dispose();
       sheet.geometry.dispose();
     },
   };
