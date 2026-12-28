@@ -1,12 +1,14 @@
 'use client';
 import { useEffect, useRef } from 'react';
-import { site, texts, type ChapterId, type Text } from '@/content/site';
+import { hands, site, texts, type ChapterId, type Text } from '@/content/site';
 import { chapters } from '@/experience/chapters';
 import * as icons from '@/interface/icons';
 import { readingsAt } from '@/interface/readings';
 import { goTo } from '@/lib/scroll';
+import { doStep, offerWindow, openApp, setWork } from '@/lib/play';
 import { live, useStore } from '@/lib/store';
 import { Getting } from './Getting';
+import { MiniPc } from './MiniPc';
 import { FirstButtons } from './DownloadButton';
 import { hasMore, MoreButton } from './Sheets';
 import { TourButton } from './TourButton';
@@ -15,6 +17,7 @@ function Words({ id, index }: { id: ChapterId; index: number }) {
   const text: Text = texts[id];
   const reads = useStore((state) => state.chapter === index && state.reading);
   const beat = useStore((state) => (state.chapter === index ? state.beat : 0));
+  const failed = useStore((state) => state.failed);
   const { stands } = chapters[index];
   const [top, right] = [stands === 'top', stands === 'right'];
   const quiet = top ? 'text-ink/80' : 'text-quiet-film';
@@ -31,7 +34,7 @@ function Words({ id, index }: { id: ChapterId; index: number }) {
         {text.title && <Title className={look}>{text.title}</Title>}
         {text.apps && <Apps apps={text.apps} />}
         {id === 'panel' && <Numbers />}
-        {text.text && <p className={`mt-3 text-body md:mt-5 md:text-intro low:mt-2 low:text-small ${quiet}`}>{text.text}</p>}
+        {text.text && <p className={`mt-3 text-body md:mt-5 md:text-intro low:mt-2 low:text-small ${id === 'try' ? 'max-md:hidden' : ''} ${quiet}`}>{text.text}</p>}
         {text.list && (
           <ul className="mt-3 grid w-full md:mt-5 low:mt-1">
             {text.list.map(({ name, text: what, chapter }) => (
@@ -51,12 +54,17 @@ function Words({ id, index }: { id: ChapterId; index: number }) {
         )}
         {text.steps && (
           <ol className="mt-2 grid gap-1 text-left md:mt-4 md:flex md:gap-14 flat:grid flat:gap-3 low:mt-2 low:gap-1">
-            {text.steps.map((what, i) => <li key={what} className="step flex items-baseline gap-3 md:block flat:flex"><b>{i + 1}</b>{what}</li>)}
+            {text.steps.map((what, i) => <li key={what}><button type="button" onClick={() => doStep(i)} className="step -mx-3 flex w-full items-baseline gap-3 rounded-2xl px-3 text-left transition-colors duration-200 hover:bg-ink/10 active:bg-ink/15 whitespace-nowrap md:block flat:flex"><b>{i + 1}</b>{what}</button></li>)}
           </ol>
         )}
-        {id === 'try' && <Said />}
-        {text.note && <p className={`mt-4 max-w-[640px] low:hidden text-small md:mt-6 ${quiet}`}>{text.note}</p>}
-        {hasMore(id) && <MoreButton id={id} className="mt-4 md:mt-6 low:mt-3 low:h-8" />}
+        {id === 'try' && <Trying />}
+        {text.note && <p className={`max-w-[640px] low:hidden text-small ${id === 'try' ? 'mt-1 max-md:hidden' : id === 'panel' ? 'mt-4 max-md:hidden md:mt-6' : 'mt-4 md:mt-6'} ${quiet}`}>{text.note}</p>}
+        {hasMore(id) && (
+          <div className="mt-4 flex flex-wrap gap-2.5 md:mt-6 low:mt-3">
+            {id === 'display' && !failed && <button type="button" onClick={offerWindow} className="button-quiet low:h-8">{hands.drag}</button>}
+            <MoreButton id={id} className="low:h-8" />
+          </div>
+        )}
         {id === 'tabs' && <TourButton className="mt-3 md:mt-5 low:mt-2 low:h-8" />}
         {index === 0 && (
           <div className="mt-4 flex flex-col items-start gap-2.5 md:mt-6 low:mt-3">
@@ -74,11 +82,14 @@ function Words({ id, index }: { id: ChapterId; index: number }) {
 /** The apps of the film as keys of the deck. The one that is in front on the monitor is lit. */
 function Apps({ apps }: { apps: NonNullable<Text['apps']> }) {
   const front = useStore((state) => state.front);
+  const picked = useStore((state) => state.picked);
   return (
     <ul className="mt-4 flex gap-2.5 md:mt-7 md:gap-3 low:mt-2">
       {apps.map(({ name, icon }, i) => {
         const Symbol = icons[icon as keyof typeof icons];
-        return <li key={name} aria-current={i === front ? 'true' : undefined} className="app"><Symbol aria-hidden strokeWidth={1.6} />{name}</li>;
+        const app = (['code', 'browser', 'document'] as const)[i];
+        const lit = picked ? picked === app : i === front;
+        return <li key={name}><button type="button" aria-pressed={lit} onClick={() => openApp(app)} className="app"><Symbol aria-hidden strokeWidth={1.6} />{name}</button></li>;
       })}
     </ul>
   );
@@ -87,6 +98,7 @@ function Apps({ apps }: { apps: NonNullable<Text['apps']> }) {
 /** The readings of the panel once more, in large. They follow the film like those on the hub. */
 function Numbers() {
   const all = useRef<HTMLDListElement>(null);
+  const slider = useRef<HTMLInputElement>(null);
   useEffect(() => {
     let last = -1;
     live.load = (load) => {
@@ -94,22 +106,38 @@ function Numbers() {
       if (step === last) return;
       last = step;
       const { now } = readingsAt(step / 90);
+      const { current: own } = slider;
+      if (own && document.activeElement !== own) own.value = String(Math.round(load * 100));
+      own?.style.setProperty('--at', `${Math.round(load * 100)}%`);
       all.current?.querySelectorAll('dd > b').forEach((each, i) => { each.textContent = [now.cpu.toFixed(0), now.gpu.toFixed(0), now.ram.toFixed(0), now.net.toFixed(1)][i]; });
     };
     live.load(0);
     return () => { live.load = null; };
   }, []);
   return (
+    <>
     <dl ref={all} aria-hidden className="numbers">
       {[['Processor', '%'], ['Graphics', '%'], ['Memory', '%'], ['Network', 'MB/s']].map(([name, unit]) => <div key={name}><dd><b />{unit}</dd><dt>{name}</dt></div>)}
     </dl>
+      <label className="mt-3 block w-full max-w-[420px] md:mt-6 low:mt-1"><span className="text-small text-ink">{hands.work}<span className="md:hidden"> ({hands.example})</span></span><input ref={slider} type="range" min={0} max={100} defaultValue={0} onChange={(event) => setWork(Number(event.target.value) / 100)} onPointerUp={(event) => event.currentTarget.blur()} className="slider block" /></label>
+    </>
   );
 }
 
-/** Says what a touch on the hub would do on a real PC. */
-function Said() {
+/** Beside the display to try: other layouts of the keys, the small PC that follows them, and what happened. */
+const LAYOUTS = [['keys', '32 keys'], ['large', '15 large keys'], ['dials', '4 dials'], ['xl', '36 keys, 6 dials']] as const;
+function Trying() {
   const said = useStore((state) => state.said);
-  return <p aria-live="polite" className="mt-4 min-h-14 text-body text-ink md:mt-6 md:text-intro low:mt-2 low:text-small">{said}</p>;
+  const layout = useStore((state) => state.layout);
+  const tab = useStore((state) => state.tab);
+  const failed = useStore((state) => state.failed);
+  return (
+    <>
+      {tab === 'deck' && !failed && <div role="group" aria-label="Layout of the keys" className="chips mt-3 md:mt-5 low:mt-2">{LAYOUTS.map(([id, name]) => <button key={id} type="button" aria-pressed={layout === id} onClick={() => useStore.setState({ layout: id })}>{name}</button>)}</div>}
+      {tab === 'deck' && <MiniPc />}
+      <p aria-live="polite" className="mt-2.5 min-h-6 text-small text-ink md:mt-4 md:min-h-7 md:text-body low:mt-1.5">{said}</p>
+    </>
+  );
 }
 
 /** Every text stands in the page where its chapter is, and stays in place while that lasts. */
