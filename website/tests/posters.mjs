@@ -8,7 +8,7 @@ const VIEWS = [['start', 2560, 1080, 1], ['start-middle', 1440, 900, 1.5], ['sta
 await Promise.all([...VIEWS, ...VIEWS.map(([name, ...how]) => [`${name}-evening`, ...how, true]), ['share', 1604, 842, 1.5, true], ['row', 3000, 864, 1], ['row-evening', 3000, 864, 1, true]].map(async ([name, width, height, scale, dark]) => {
   const { browser, tab } = await open(site.address, { width, height, scale, touch: /tall|flat/.test(name), dark });
   await settled(tab);
-  await tab.addStyleTag({ content: 'header, #film > :not(:first-child), #film [role=status], #film picture { visibility: hidden !important; } .z-10, #words { display: none; }' });
+  await tab.addStyleTag({ content: 'header, #film > :not(:first-child), #film [role=status], #film picture, #hub-page { visibility: hidden !important; } .z-10, .z-20, #words { display: none !important; }' });
   // Without the veil behind the text: until the 3D is there, the page draws it itself.
   await tab.evaluate(() => { document.documentElement.dataset.bare = 'yes'; });
   if (name.startsWith('row')) { // all devices on the sideboard, for the details below the film

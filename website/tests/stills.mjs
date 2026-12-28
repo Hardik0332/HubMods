@@ -5,7 +5,7 @@ import sharp from 'sharp';
 import { stills } from '../experience/journey.ts';
 import { chapters, open, place, serve, settled, spans } from './site.mjs';
 
-const HIDE = 'header, #film > :not(:first-child), #film [role=status], #film picture, #hub-page { visibility: hidden !important; } #words { display: none; } .z-10 { opacity: 0 !important; }';
+const HIDE = 'header, #film > :not(:first-child), #film [role=status], #film picture, #hub-page { visibility: hidden !important; } #words, .z-20 { display: none !important; } .z-10 { opacity: 0 !important; }';
 const site = await serve();
 fs.rmSync('public/stills', { recursive: true, force: true });
 fs.mkdirSync('public/stills', { recursive: true });
