@@ -8,18 +8,28 @@ export type Program = 'tasks' | 'draw' | 'sum';
 export const PROGRAMS: { id: Program; name: string; icon: keyof typeof icons; colour: string }[] = [
   { id: 'tasks', name: 'To do', icon: 'List', colour: '#3a6ea5' }, { id: 'draw', name: 'Draw', icon: 'Paintbrush', colour: '#b4553f' }, { id: 'sum', name: 'Calculator', icon: 'Calculator', colour: '#33353a' },
 ];
-/** A window as in Windows: it can be moved, brought to the front, made small or large, and closed. */
-export function Frame({ title, place, move, front, small, large, close, big, z, children }: { title: string; place: Rect; move: (place: Rect) => void; front: () => void; small: () => void; large: () => void; close: () => void; big: boolean; z: number; children: React.ReactNode }) {
-  const held = useRef<{ x: number; y: number; left: number; top: number; scale: number } | null>(null);
+/** A window as in Windows: it can be moved, brought to the front, made small or large, and closed.
+ *  under: the place under a finger, in points of the hub. Above its upper edge lies the monitor. */
+export function Frame({ title, place, under, move, leave, drop, front, small, large, close, big, away, z, children }: { title: string; place: Rect; under: (x: number, y: number) => [number, number] | null; move: (x: number, y: number, over: boolean) => void; leave: () => void; drop: () => void; front: () => void; small: () => void; large: () => void; close: () => void; big: boolean; away: boolean; z: number; children: React.ReactNode }) {
+  const held = useRef<{ x: number; y: number; moved: boolean } | null>(null);
   const at = big ? { x: 0, y: 0, w: WIDE, h: HIGH - 46 } : place;
+  const end = () => { const was = held.current; held.current = null; if (was?.moved) drop(); };
   return (
-    <div className="hub-window" onPointerDown={front} style={{ left: at.x, top: at.y, width: at.w, height: at.h, zIndex: z, ...(big ? { borderRadius: 0, paddingTop: 34 } : {}) }}>
+    <div className="hub-window" inert={away} onPointerDown={front} style={{ left: at.x, top: at.y, width: at.w, height: at.h, zIndex: z, ...(big ? { borderRadius: 0, paddingTop: 34 } : {}) }}>
       <header
-        onDoubleClick={large}
-        onPointerDown={(event) => { if (big || (event.target as Element).closest('button')) return; event.currentTarget.setPointerCapture(event.pointerId); held.current = { x: event.clientX, y: event.clientY, left: place.x, top: place.y, scale: event.currentTarget.getBoundingClientRect().width / place.w }; }}
-        onPointerMove={(event) => { const h = held.current; if (h) move({ ...place, x: Math.min(WIDE - 120, Math.max(160 - place.w, h.left + (event.clientX - h.x) / h.scale)), y: Math.min(HIGH - 100, Math.max(34, h.top + (event.clientY - h.y) / h.scale)) }); }}
-        onPointerUp={() => { held.current = null; }}
-        onPointerCancel={() => { held.current = null; }}
+        onDoubleClick={(event) => { if (!(event.target as Element).closest('button')) large(); }}
+        onPointerDown={(event) => { if (big || (event.target as Element).closest('button')) return; const from = under(event.clientX, event.clientY); if (!from) return; event.currentTarget.setPointerCapture(event.pointerId); held.current = { x: from[0] - place.x, y: from[1] - place.y, moved: false }; }}
+        onPointerMove={(event) => {
+          const h = held.current;
+          if (!h) return;
+          const now = under(event.clientX, event.clientY);
+          // Between the two screens there is nothing to lie on: it waits at the edge.
+          const page = event.currentTarget.closest('#hub-page')!.getBoundingClientRect();
+          if (now ? now[1] < 24 : event.clientY < page.top + page.height / 2) leave();
+          if (now) { h.moved = true; move(now[0] - h.x, now[1] - h.y, now[1] < 0); }
+        }}
+        onPointerUp={end}
+        onPointerCancel={end}
       >
         <span>{title}</span>
         <div className="hub-buttons">
@@ -60,7 +70,7 @@ export function Draw({ said }: { said: (what: string) => void }) {
         ref={sheet} width={1040} height={560} role="img" aria-label="A sheet to draw on"
         onPointerDown={(event) => { event.currentTarget.setPointerCapture(event.pointerId); last.current = null; line(at(event)); }}
         onPointerMove={(event) => { if (last.current) line(at(event)); }}
-        onPointerUp={() => { last.current = null; said('Your finger draws in Windows, like a mouse.'); }}
+        onPointerUp={() => { if (last.current) said('Your finger draws in Windows, like a mouse.'); last.current = null; }}
         onPointerCancel={() => { last.current = null; }}
       />
       <div>
