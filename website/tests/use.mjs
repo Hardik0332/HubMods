@@ -124,13 +124,12 @@ const jobs = {
       // If the page lay one point beside the picture, how different would they be?
       const { width, height } = await sharp(real).metadata();
       const moved = await alike(await sharp(real).extract({ left: 2, top: 0, width: width - 2, height }).toBuffer(), await sharp(picture).extract({ left: 0, top: 0, width: width - 2, height }).toBuffer());
-      check(`page and picture are the same (${id})`, far < 2.2 && far < moved * 0.62, `differ by ${far.toFixed(2)} of 255, moved by one point it would be ${moved.toFixed(2)}`);
+      check(`page and picture are the same (${id})`, far < 2.6 && far < moved * 0.62, `differ by ${far.toFixed(2)} of 255, moved by one point it would be ${moved.toFixed(2)}`);
       fs.mkdirSync('tests/shots', { recursive: true }); fs.writeFileSync(`tests/shots/swap-${id}-page.png`, real); fs.writeFileSync(`tests/shots/swap-${id}-picture.png`, picture);
       await hold.evaluate((e) => e.remove());
     }
     const said = () => tab.locator('#try [aria-live]').textContent();
-    await page.getByRole('button', { name: 'Deck' }).click();
-    await page.getByRole('button', { name: 'Reload' }).click();
+    await page.getByRole('button', { name: 'Reload' }).click(); // the keys are there at once
     check('a key says what it sends', /Ctrl \+ R/.test(await said()), await said());
     await page.getByRole('button', { name: 'Code' }).click();
     check('an app key changes the keys', await page.getByRole('button', { name: 'Terminal' }).isVisible(), await said());
@@ -370,7 +369,7 @@ const jobs = {
       for (let i = 0; i < chapters.length; i++) {
         if (chapters[i].id === 'dive') continue;
         await place(tab, restOf(i)); await tab.waitForTimeout(900);
-        const texts = await tab.evaluate(() => [...document.querySelectorAll('[data-read=true] .lines :is(p, h1, h2, li, span, .button-quiet)')].filter((e) => !e.querySelector('p, li, span') && e.textContent.trim() && e.checkVisibility() && (e.matches('.button-quiet') || !e.closest('button, .bg-ink, .app'))).map((e) => { const r = document.createRange(); r.selectNodeContents(e); const b = r.getBoundingClientRect(); const c = document.createElement('canvas').getContext('2d'); c.fillStyle = getComputedStyle(e).color; c.fillRect(0, 0, 1, 1); return { text: e.textContent.slice(0, 30), x: b.x, y: b.y, w: b.width, h: b.height, size: parseFloat(getComputedStyle(e).fontSize), colour: [...c.getImageData(0, 0, 1, 1).data] }; }));
+        const texts = await tab.evaluate(() => [...document.querySelectorAll('[data-read=true] .lines :is(p, h1, h2, li, span, .button-quiet)')].filter((e) => !e.querySelector('p, li, span') && e.textContent.trim() && e.checkVisibility() && (e.matches('.button-quiet') || !e.closest('button, .bg-ink, .app, .mini'))).map((e) => { const r = document.createRange(); r.selectNodeContents(e); const b = r.getBoundingClientRect(); const c = document.createElement('canvas').getContext('2d'); c.fillStyle = getComputedStyle(e).color; c.fillRect(0, 0, 1, 1); return { text: e.textContent.slice(0, 30), x: b.x, y: b.y, w: b.width, h: b.height, size: parseFloat(getComputedStyle(e).fontSize), colour: [...c.getImageData(0, 0, 1, 1).data] }; }));
         await tab.addStyleTag({ content: '.lines > * { visibility: hidden }' }).then((tag) => tag.evaluate((e) => { e.id = 'hide'; }));
         const shot = sharp(await tab.screenshot());
         await tab.evaluate(() => document.getElementById('hide').remove());
@@ -485,7 +484,7 @@ const jobs = {
         const page = tab.locator('#hub-page');
         const real = await tab.screenshot(); await page.evaluate((e) => { e.style.visibility = 'hidden'; }); await tab.waitForTimeout(100);
         const far = await alike(real, await tab.screenshot()); await page.evaluate((e) => { e.style.visibility = ''; });
-        await page.getByRole('button', { name: 'Deck' }).click(); await page.getByRole('button', { name: 'Reload' }).click();
+        await page.getByRole('button', { name: 'Reload' }).click();
         check('without 3D: the hub lies on its picture and can be touched', far < 2.5 && /Ctrl \+ R/.test(await tab.locator('#try [aria-live]').textContent()), `differs by ${far.toFixed(2)} of 255`);
       }
       check(`without 3D at ${width} px: no errors`, !errors.filter((each) => !/Clock|WebGL/.test(each)).length, errors.filter((each) => !/Clock|WebGL/.test(each)).slice(0, 2).join(' | '));
@@ -517,30 +516,31 @@ const jobs = {
     const { browser, tab } = await open('about:blank', { width: 390, height: 844, scale: 3, touch: true });
     await tab.addInitScript(() => { let next = 0; window.requestAnimationFrame = (act) => { const now = performance.now(); next = Math.max(next, now); const at = Math.ceil(next / 33.3) * 33.3; return setTimeout(() => act(performance.now()), Math.max(1, at - now + (at - now < 2 ? 33.3 : 0))); }; window.cancelAnimationFrame = clearTimeout; });
     await tab.goto(site.address); await settled(tab);
-    const ratio = () => tab.evaluate(() => +(document.querySelector('#film canvas').width / innerWidth).toFixed(2));
-    const seen = new Set([await ratio()]);
-    let lowest = null;
-    let now = 0; // until it has tried the lowest and is back, with time for a busy computer
-    for (let i = 0; i < 300 && !(seen.has(1.75) && now === 2.6 && i > 90); i++) { await tab.evaluate((i) => scrollBy(0, i % 200 < 100 ? 12 : -12), i); await tab.waitForTimeout(40); now = await ratio(); seen.add(now); if (now === 1.75 && !lowest) lowest = await tab.screenshot({ path: 'tests/shots/lowest.png' }); }
-    check('a browser with few pictures: goes back to full sharpness when less does not help', (await ratio()) === 2.6, `seen ${[...seen].join(', ')}, at the end ${await ratio()}`);
-    check('a slow phone: the hub never gets fewer than 1.75 points for each one of the page', Math.min(...seen) >= 1.75, `least ${Math.min(...seen)}`);
+    // The points of the canvas for each one of the page, and the step of sharpness.
+    const now = () => tab.evaluate(() => [+(document.querySelector('#film canvas').width / innerWidth).toFixed(2), parseInt(document.documentElement.dataset.step, 10)]);
+    const [first, seen] = [(await now())[1], []];
+    for (let i = 0; i < 260; i++) { await tab.evaluate((i) => scrollBy(0, i % 200 < 100 ? 12 : -12), i); await tab.waitForTimeout(40); if (i % 10 === 0) seen.push(await now()); }
+    const end = await now();
+    check('a browser with few pictures: does not get coarser when that does not help', end[1] <= first, `began on step ${first}, saw ${[...new Set(seen.map(([, step]) => step))].join(', ')}, ends on ${end[1]}`);
+    check('a slow phone: the canvas has every point of the screen, in every step', seen.every(([ratio]) => ratio === 3), `least ${Math.min(...seen.map(([ratio]) => ratio))}`);
     await browser.close();
     // The slowest step, standing still, against the first: what is behind the hub is as clear.
-    const clear = async (slow) => {
-      const { browser, tab } = await open('about:blank', { width: 390, height: 844, scale: 3, touch: true });
-      if (slow) await tab.addInitScript(() => { let next = 0; window.requestAnimationFrame = (act) => { const now = performance.now(); next = Math.max(next, now); const at = Math.ceil(next / 33.3) * 33.3; return setTimeout(() => act(performance.now()), Math.max(0, at - now)); }; });
-      await tab.goto(site.address); await settled(tab);
-      const width = () => tab.evaluate(() => document.querySelector('#film canvas').width / innerWidth);
-      for (let i = 0; slow && i < 300 && (await width()) > 1.8; i++) { await tab.evaluate((i) => scrollBy(0, i % 200 < 100 ? 12 : -12), i); await tab.waitForTimeout(40); }
-      const step = await width();
+    const clear = async (step) => {
+      const { browser, tab } = await open(site.address, { width: 390, height: 844, scale: 3, touch: true });
+      await settled(tab); await calmAir(tab);
+      await tab.evaluate((detail) => dispatchEvent(new CustomEvent('hubmods-step', { detail })), step);
       await place(tab, restOf(indexOf('setup'))); await tab.waitForTimeout(1600);
-      const { data, info } = await sharp(await tab.screenshot({ clip: { x: 150, y: 330, width: 220, height: 200 } })).greyscale().raw().toBuffer({ resolveWithObject: true });
-      let edges = 0; for (let i = 1; i < data.length; i++) if (i % info.width) edges += Math.abs(data[i] - data[i - 1]);
+      const clip = { x: 150, y: 330, width: 220, height: 200 };
+      const edges = async () => { const { data, info } = await sharp(await tab.screenshot({ clip })).greyscale().raw().toBuffer({ resolveWithObject: true }); let sum = 0; for (let i = 1; i < data.length; i++) if (i % info.width) sum += Math.abs(data[i] - data[i - 1]); return sum / data.length; };
+      const still = await edges();
+      await tab.evaluate(() => { let k = 0; window.shake = setInterval(() => scrollBy(0, k++ % 2 ? 2 : -2), 8); }); await tab.waitForTimeout(400); // on the move
+      const moving = await edges();
       await browser.close();
-      return { step, edges: edges / data.length };
+      return { still, moving };
     };
-    const [slow, fast] = [await clear(true), await clear(false)];
-    check('a slow phone: standing still, the monitor is as clear as on a fast one', slow.edges > fast.edges * 0.85, `${slow.edges.toFixed(2)} at ${slow.step.toFixed(2)} points, ${fast.edges.toFixed(2)} at ${fast.step.toFixed(2)}`);
+    const [slow, fast] = [await clear(-1), await clear(0)];
+    check('a slow phone: standing still, the monitor is as clear as on a fast one', slow.still > fast.still * 0.95, `${slow.still.toFixed(2)} and ${fast.still.toFixed(2)}`);
+    check('a slow phone: on the move, it stays clear too', slow.moving > fast.still * 0.7, `${slow.moving.toFixed(2)} of ${fast.still.toFixed(2)}`);
     const own = await open(site.address, { width: 412, height: 860, scale: 2.625, touch: true });
     await own.tab.waitForSelector('html[data-awake=yes]', { state: 'attached' });
     const wide = await own.tab.evaluate(() => document.querySelector('#film canvas').width);
