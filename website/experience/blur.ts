@@ -50,7 +50,8 @@ export function makeBlur(phone: boolean) {
   const uPoint = { value: new THREE.Vector2() };
   const uPart = { value: 1 }; // how much of its width and height the first picture is drawn on
   const volume = new THREE.WebGLRenderTarget(1, 1, { depthBuffer: false, format: THREE.RGFormat });
-  const shafts = makeShafts(behind.depthTexture, uPart, phone);
+  const few = new THREE.WebGLRenderTarget(1, 1, { depthBuffer: false, format: THREE.RedFormat }); // the same on a quarter of the points, for slower devices
+  const shafts = makeShafts(behind.depthTexture, uPart, phone, few.texture);
   const haze = { value: new THREE.Color() };
   const gather = make({ uIn: { value: behind.texture }, uPoint, uPart }, `uniform sampler2D uIn; uniform vec2 uPoint; uniform float uPart; varying vec2 vAt;
     void main() {
@@ -132,9 +133,10 @@ export function makeBlur(phone: boolean) {
     if (behind.width === wide && behind.height === high) return;
     behind.setSize(wide, high);
     for (const each of [small, soft, volume]) each.setSize(Math.ceil(wide / HALF), Math.ceil(high / HALF));
+    few.setSize(Math.ceil(wide / HALF / 2), Math.ceil(high / HALF / 2));
     for (const each of [bright, spread]) each.setSize(Math.ceil(wide / HALF / 4), Math.ceil(high / HALF / 4));
     uPoint.value.set(1 / small.width, 1 / small.height);
-    for (const each of [behind, small, soft, volume, bright, spread]) gl.initRenderTarget(each); // now, not in the middle of a scroll
+    for (const each of [behind, small, soft, volume, few, bright, spread]) gl.initRenderTarget(each); // now, not in the middle of a scroll
   };
 
   return {
@@ -144,8 +146,9 @@ export function makeBlur(phone: boolean) {
     veil: { colour: lay.uniforms.uVeil.value as THREE.Color, sides: lay.uniforms.uSides.value as THREE.Vector2 },
     /** Draws the scene. focus: how far away the hub is. open: how wide the lens is, both in metres.
      *  coarse: this computer is slow, so from close by, where everything behind the hub is soft anyway,
-     *  it gets fewer points. part: how much of its width and height it is drawn on, without making it anew. grain: a number that belongs to the place in the film, so that the same place always looks the same. */
-    draw(gl: THREE.WebGLRenderer, scene: THREE.Scene, camera: THREE.PerspectiveCamera, focus: number, open: number, coarse = false, grain = 0, part = 1) {
+     *  it gets fewer points. part: how much of its width and height it is drawn on, without making it anew. grain: a number that belongs to the place in the film, so that the same place always looks the same.
+     *  slow: works out the light in the air for fewer points. from, to: the part of the width that will be seen. */
+    draw(gl: THREE.WebGLRenderer, scene: THREE.Scene, camera: THREE.PerspectiveCamera, focus: number, open: number, coarse = false, grain = 0, part = 1, slow = false, from = 0, to = 1) {
       fit(gl);
       uPart.value = coarse ? 0.68 + 0.32 * THREE.MathUtils.smoothstep(focus, 0.6, 1.1) : part;
       behind.viewport.set(0, 0, Math.ceil(behind.width * uPart.value), Math.ceil(behind.height * uPart.value));
@@ -156,11 +159,20 @@ export function makeBlur(phone: boolean) {
       light.lens.value.set(Math.max(radius, 1e-6), 1 / focus);
       camera.layers.set(0);
       light.poolAt.value.set(1 / behind.viewport.z, 1 / behind.viewport.w);
+      // What is not seen is not drawn, but for a margin: the blur, the glow and the contacts look beside themselves.
+      const beside = Math.max(0.07, 128 / behind.viewport.z);
+      const [left, right] = [Math.max(0, from - beside), Math.min(1, to + beside)];
+      for (const each of [behind, volume, few]) {
+        const wide = each === behind ? behind.viewport.z : each.width;
+        each.scissorTest = right - left < 1;
+        each.scissor.set(Math.floor(left * wide), 0, Math.ceil((right - left) * wide) + 1, each.height);
+      }
       gl.setRenderTarget(behind);
       gl.render(scene, camera);
       light.lens.value.set(0, 0);
       shafts.aim(camera);
-      pass(gl, shafts.material, volume);
+      if (slow) { pass(gl, shafts.rays, few); pass(gl, shafts.join, volume); }
+      else pass(gl, shafts.material, volume);
       pass(gl, gather, small);
       pass(gl, first, soft);
       pass(gl, second, small);
@@ -184,7 +196,7 @@ export function makeBlur(phone: boolean) {
       camera.layers.enable(0);
     },
     dispose() {
-      for (const each of [behind, small, soft, volume, shafts.material, bright, spread, gather, first, second, pick, wash, lay]) each.dispose();
+      for (const each of [behind, small, soft, volume, few, shafts.material, shafts.rays, shafts.join, bright, spread, gather, first, second, pick, wash, lay]) each.dispose();
       sheet.geometry.dispose();
     },
   };

@@ -135,8 +135,10 @@ export function makeDust() {
 
 /** Integrate shafts of light between the lens and the first opaque surface.
  *  Each step looks up the same shadow map and leaf silhouettes as the desk.
- *  The short paths in a close-up need finer sampling than a distant wall. */
-export function makeShafts(depth, part, phone) {
+ *  The short paths in a close-up need finer sampling than a distant wall.
+ *  On slower devices the light in the air is worked out for fewer points (`rays`), and `join` lays it back
+ *  along the edges of things, together with the contacts, which need every point. */
+export function makeShafts(depth, part, phone, few) {
   const uniforms = {
     uAirTime: airTime, uDepth: { value: depth }, uPart: part, uScale: { value: new THREE.Vector2() }, uWorld: { value: new THREE.Matrix4() },
     uEye: { value: new THREE.Vector3() }, uDir: { value: WAY }, uRight: { value: ACROSS }, uUp: { value: UP },
@@ -144,11 +146,12 @@ export function makeShafts(depth, part, phone) {
     uCentre: { value: PLACES[0] }, uOther: { value: PLACES[1] },
     uSpacing: { value: new THREE.Vector2(...PANES.wide) }, uOpen: { value: new THREE.Vector2(...PANES.open) },
   };
-  const material = new THREE.ShaderMaterial({
-    depthTest: false, depthWrite: false, uniforms, defines: { STEPS: phone ? 18 : 36, NEIGHBOURS: phone ? 6 : 12 },
+  uniforms.uFew = { value: few };
+  const make = (what) => new THREE.ShaderMaterial({
+    depthTest: false, depthWrite: false, uniforms, defines: { STEPS: phone ? 18 : 36, NEIGHBOURS: phone ? 6 : 12, [what]: 1 },
     vertexShader: 'varying vec2 vAt; void main() { vAt = position.xy * .5 + .5; gl_Position = vec4(position.xy, 0., 1.); }',
     fragmentShader: `varying vec2 vAt;
-      uniform sampler2D uDepth, uLeaves;
+      uniform sampler2D uDepth, uLeaves, uFew;
       uniform highp sampler2DShadow uShade;
       uniform vec3 uEye, uDir, uRight, uUp, uCentre, uOther;
       uniform vec2 uSpacing, uOpen, uShadeOn;
@@ -177,6 +180,27 @@ export function makeShafts(depth, part, phone) {
         return clamp(1.7*total/float(NEIGHBOURS),0.,.8);
       }
       ${BLIND}
+      // How far away a point is, for comparing neighbours.
+      float away(vec2 at) {
+        vec4 q = uWorld * vec4(vec3(at, textureLod(uDepth, at * uPart, 0.).r) * 2. - 1., 1.);
+        return distance(q.xyz / q.w, uEye);
+      }
+      // The light of the nearest few points that lie as far away as this one.
+      float laidBack(float far) {
+        vec2 many = vec2(textureSize(uFew, 0));
+        vec2 at = vAt * many - .5;
+        vec2 middle = floor(at + .5);
+        float sum = 0., all = 0.;
+        for (int i = 0; i < 9; i++) {
+          vec2 one = clamp(middle + vec2(float(i % 3), float(i / 3)) - 1., vec2(0.), many - 1.);
+          vec2 off = one - at;
+          vec2 where = (one + .5) / many;
+          float w = exp(-dot(off, off) * .9) / (.0004 + pow(abs(away(where) - far) / far, 2.));
+          sum += w * texelFetch(uFew, ivec2(one), 0).r;
+          all += w;
+        }
+        return sum / all;
+      }
       void main() {
         float depth = texture2D(uDepth, vAt * uPart).r;
         vec4 pos = uWorld * vec4(vec3(vAt, depth) * 2. - 1., 1.);
@@ -184,6 +208,7 @@ export function makeShafts(depth, part, phone) {
         vec3 ray = normalize(path);
         float distanceInRoom = min(4., length(path));
         float jitter = fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(.06711056, .00583715))));
+        #ifndef JOIN
         // Skip the empty space on the viewer's side of the desk.
         float start = ray.z < -.01 ? clamp((uEye.z - .6) / -ray.z, 0., distanceInRoom) : 0.;
         float dt = (distanceInRoom - start) / float(STEPS);
@@ -208,11 +233,18 @@ export function makeShafts(depth, part, phone) {
         }
         float phase = .72 + 1.2 * pow(max(0., dot(ray, uDir)), 3.);
         phase *= 1. + 1.45 * (1. - smoothstep(.015, .19, slope));
-        float occlusion = contact(pos.xyz / pos.w, jitter, max(.04, length(path)));
-        gl_FragColor = vec4(1. - exp(-volume * dt * phase * 2.65), occlusion, 0., 1.);
+        float lit = 1. - exp(-volume * dt * phase * 2.65);
+        #else
+        float lit = laidBack(length(path));
+        #endif
+        #ifdef RAYS
+        gl_FragColor = vec4(lit, 0., 0., 1.);
+        #else
+        gl_FragColor = vec4(lit, contact(pos.xyz / pos.w, jitter, max(.04, length(path))), 0., 1.);
+        #endif
       }`,
   });
-  return { material, aim(camera) {
+  return { material: make('ALL'), rays: make('RAYS'), join: make('JOIN'), aim(camera) {
     uniforms.uScale.value.set(camera.projectionMatrix.elements[0]*.5, camera.projectionMatrix.elements[5]*.5);
     uniforms.uEye.value.setFromMatrixPosition(camera.matrixWorld);
     uniforms.uWorld.value.multiplyMatrices(camera.matrixWorld, camera.projectionMatrixInverse);
