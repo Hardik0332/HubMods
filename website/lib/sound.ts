@@ -78,9 +78,13 @@ export function hearFans(work: number) {
   air.tone.frequency.setTargetAtTime(260 + 620 * to, room.currentTime, 0.12);
 }
 
+/** What else wants to begin with the first press on the switch. */
+const others: (() => void)[] = [];
+export const atSwitch = (what: () => void) => { others.push(what); };
+export const soundRoom = () => room;
+
 /** Has to be called by a press of the visitor: browsers allow sound only then. */
 export function switchSound(on: boolean) {
-  useStore.setState({ sound: on });
   if (on && !room) {
     room = new AudioContext({ latencyHint: 'interactive' });
     hiss = room.createBuffer(1, room.sampleRate * 2, room.sampleRate);
@@ -93,5 +97,7 @@ export function switchSound(on: boolean) {
     document.addEventListener('visibilitychange', () => { if (document.hidden) room?.suspend(); else if (useStore.getState().sound) room?.resume(); });
   }
   if (!room) return;
-  if (on) room.resume().then(() => hear('on')); else { hearFans(0); room.suspend(); }
+  if (on) others.forEach((each) => each());
+  useStore.setState({ sound: on });
+  if (on) room.resume().then(() => hear('on')); else { hearFans(0); const now = room; setTimeout(() => { if (!useStore.getState().sound) now.suspend(); }, 450); } // the music fades out first
 }
