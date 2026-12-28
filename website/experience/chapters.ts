@@ -138,6 +138,7 @@ export const chapters: Chapter[] = [
   {
     id: 'try', length: 100, stands: 'left', light: CLOSE, lens: 9, rest: [0.25, 0.8], text: [0.16, 0.86],
     view: SQUARE, tall: SQUARE_TALL,
+    hub: [[0.03, 'deck-browser']], monitor: [[0.03, 'browser']],
   },
   {
     id: 'anywhere', length: 280, stands: 'top', light: ROW, lens: 14, rest: [0.24, 0.84], text: [0.16, 0.89],

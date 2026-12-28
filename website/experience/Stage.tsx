@@ -8,12 +8,14 @@ import { READINGS_AREA } from '@/interface/data';
 import { drawReadings, readingsAt } from '@/interface/readings';
 import { layOn } from '@/lib/corners';
 import { calm } from '@/lib/scroll';
+import { letGo, movedOn, play, type Slot } from '@/lib/play';
 import { live, useStore } from '@/lib/store';
 import { makeBlur, SHARP } from './blur';
 import { makeDust, makeHalos } from './materials/air';
 import { compare } from './chapters';
+import { lampOf, makeHands, SHARE } from './hands';
 import { ROW, WORDS } from './row';
-import { aim, hubFar, lampsAt, middleOf, mixLamps, newLamps, newPose, oldLamps, openAt, sceneAt, shapeOf, slidAt, stillAt, veilAt, viewAt, wayFor, type Lamps, type Scene } from './journey';
+import { aim, hubCorners, hubFar, lampsAt, middleOf, mixLamps, newLamps, newPose, oldLamps, openAt, sceneAt, shapeOf, slidAt, smooth, stillAt, veilAt, viewAt, wayFor, windowParts, type Lamps, type Scene } from './journey';
 import { forScreen, light, load, MIRRORED, readings, screens } from './materials/stored-light';
 import { roomLight } from './materials/room';
 import { airTime, makeShade } from './materials/sun';
@@ -32,6 +34,7 @@ const VEIL = ['rgb(236, 235, 232)', 'rgb(5, 4, 4)'].map((each) => new THREE.Colo
 /** The lamps low enough to be mirrored in the desk. */
 const LOWEST = /_strip/;
 const CUP = new THREE.Vector3(.335, .156, -.01);
+const HUB_MIDDLE = hubCorners().reduce((sum, each) => sum.add(each), new THREE.Vector3()).multiplyScalar(0.25);
 
 function useWorld() {
   const gl = useThree((state) => state.gl);
@@ -104,7 +107,7 @@ function useWorld() {
       let everything = false;
       ask.current = () => {
         while (!gone && loading.current < 3) {
-          const name = (everything ? LATER : moved() ? wantedAt(useStore.getState().chapter, live.goal, innerWidth / innerHeight < 0.8) : []).find((each) => !asked.has(each));
+          const name = [...play.wants, ...(everything ? LATER : moved() ? wantedAt(useStore.getState().chapter, live.goal, innerWidth / innerHeight < 0.8) : [])].find((each) => !FIRST.includes(each) && !asked.has(each));
           if (!name) break;
           loading.current++;
           fetchOnce(name).finally(() => {
@@ -159,6 +162,50 @@ function useReadings() {
       texture.needsUpdate = true;
     };
     draw(0);
+    return { draw, texture };
+  }, []);
+}
+
+/** The small message on the monitor, as Windows shows one when the volume changes. */
+const NOTE = { w: 1180, h: 250 };
+function useNote() {
+  return useMemo(() => {
+    const canvas = document.createElement('canvas');
+    [canvas.width, canvas.height] = [NOTE.w, NOTE.h];
+    const pen = canvas.getContext('2d')!;
+    const texture = forScreen(new THREE.CanvasTexture(canvas));
+    screens.monitor.note.picture.value = texture;
+    screens.monitor.note.at.value.set(0.5 - NOTE.w / 6880, 108 / 1440, NOTE.w / 3440, NOTE.h / 1440);
+    const draw = ({ title, keys, level }: typeof play.note) => {
+      const font = (weight: number, size: number) => { pen.font = `${weight} ${size}px "Inter Variable", sans-serif`; };
+      pen.clearRect(0, 0, NOTE.w, NOTE.h);
+      pen.textBaseline = 'middle';
+      font(600, 62);
+      const caps = keys.map((key) => { font(550, 46); return pen.measureText(key).width + 56; });
+      font(600, 62);
+      const own = pen.measureText(title).width;
+      const wide = Math.min(NOTE.w - 20, own + 130 + (caps.length ? 50 + caps.reduce((a, b) => a + b + 16, 0) : 0));
+      const left = (NOTE.w - wide) / 2;
+      pen.fillStyle = 'rgba(20, 21, 24, .94)';
+      pen.beginPath(); pen.roundRect(left, 10, wide, NOTE.h - 20, 44); pen.fill();
+      pen.strokeStyle = 'rgba(255, 255, 255, .16)'; pen.lineWidth = 3; pen.stroke();
+      const middle = level >= 0 ? 98 : NOTE.h / 2;
+      pen.fillStyle = '#fff';
+      pen.fillText(title, left + 64, middle, wide - 128);
+      let x = left + 64 + own + 50;
+      keys.forEach((key, i) => {
+        pen.fillStyle = 'rgba(255, 255, 255, .15)';
+        pen.beginPath(); pen.roundRect(x, middle - 44, caps[i], 88, 18); pen.fill();
+        pen.fillStyle = '#fff'; font(550, 46);
+        pen.fillText(key, x + 28, middle + 2);
+        x += caps[i] + 16;
+      });
+      if (level >= 0) {
+        pen.fillStyle = 'rgba(255, 255, 255, .2)'; pen.beginPath(); pen.roundRect(left + 64, 178, wide - 128, 14, 7); pen.fill();
+        pen.fillStyle = '#ffb454'; pen.beginPath(); pen.roundRect(left + 64, 178, Math.max(14, (wide - 128) * level), 14, 7); pen.fill();
+      }
+      texture.needsUpdate = true;
+    };
     return { draw, texture };
   }, []);
 }
@@ -237,6 +284,8 @@ type Held = { line: React.RefObject<HTMLDivElement | null>; fade: React.RefObjec
 function Film({ line, fade, steps, step, sharpen }: Held) {
   const { world, extra, shadows, pictures, shine, loading, ask } = useWorld();
   const numbers = useReadings();
+  const message = useNote();
+  const hands = useMemo(() => (world ? makeHands(world.all) : null), [world]);
   const keys = useTiles(world);
   const air = useAir(world);
   const blur = useMemo(() => makeBlur(isPhone()), []);
@@ -247,7 +296,7 @@ function Film({ line, fade, steps, step, sharpen }: Held) {
   useEffect(() => { blur.fit(gl, steps[isPhone() ? 0 : step][1]); pool.fit(gl); }, [blur, pool, gl, size, sharpness, steps, step]);
   const camera = useThree((state) => state.camera) as THREE.PerspectiveCamera;
   const [way, middle, still, tall] = useMemo(() => { const shape = shapeOf(size.width, size.height); return [wayFor(size.width / size.height, shape), middleOf(shape), calm(), shape === 'tall'] as const; }, [size]);
-  const kept = useRef({ pose: newPose(), lamps: newLamps(), old: newLamps(), before: newLamps(), slow: 0, waits: [] as number[], low: 0, sure: false, last: 0, point: new THREE.Vector3(), key: '', at: 0, seen: true, turns: 0, turned: false, was: -1, moved: 0, rest: 0 });
+  const kept = useRef({ pose: newPose(), lamps: newLamps(), old: newLamps(), before: newLamps(), slow: 0, waits: [] as number[], low: 0, sure: false, last: 0, point: new THREE.Vector3(), key: '', at: 0, seen: true, turns: 0, turned: false, window: null as [number, number] | null, glow: newLamps(), was: -1, moved: 0, rest: 0 });
 
   // The graphics part of a processor is known to be slow: it does not have to stutter first to show that.
   useEffect(() => {
@@ -264,6 +313,20 @@ function Film({ line, fade, steps, step, sharpen }: Held) {
 
   // The font of the numbers can come later than the first drawing.
   useEffect(() => { document.fonts?.load('600 27px "Inter Variable"').then(() => { numbers.draw(0, true); invalidate(); }); return () => numbers.texture.dispose(); }, [numbers, invalidate]);
+  useEffect(() => () => message.texture.dispose(), [message]);
+
+  // What lies under a finger.
+  useEffect(() => {
+    if (!hands) return;
+    live.hands = {
+      at: (x, y) => {
+        const { window: own } = play;
+        return hands.at(camera, x, y, size.width, size.height, extra, own ? [own.x, own.y] : live.shown.window);
+      },
+      desktop: (x, y) => hands.desktop(camera, x, y, size.width, size.height),
+    };
+    return () => { live.hands = null; };
+  }, [hands, camera, size, extra]);
 
   // Everything is there: first the hub wakes, then the monitor.
   useEffect(() => {
@@ -341,11 +404,114 @@ function Film({ line, fade, steps, step, sharpen }: Held) {
     paint(progress, 0);
   }, 1);
 
+  /** How far a lamp is on: as the light of the day says, or as it was switched by hand. */
+  function lampOn(mesh: string, usual: number, before: boolean | null) {
+    const own = before ? undefined : play.lamps.get(lampOf(mesh));
+    return own ? (own.on ? flicker(own.t) : 1 - smooth(own.t * 2.5)) * (own.on || usual > 0 || own.t < 0.4 ? 1 : 0) : usual;
+  }
+
+  /** What the visitor does, on top of the story. Says whether something is still on its way. */
+  function playOn(progress: number, passed: number, story: Scene) {
+    const now = kept.current;
+    const time = still ? 1 : Math.min(passed, 0.05);
+    let busy = false;
+    const near = (from: number, to: number, speed: number) => { const at = still ? to : from + (to - from) * (1 - Math.exp(-time * speed)); if (Math.abs(to - at) < 0.0004) return to; busy = true; return at; };
+    if (movedOn()) letGo();
+
+    // Looking around. Let go, the view waits a moment and turns back.
+    const { turn } = play;
+    if (!turn.held && (turn.toX || turn.toY)) { busy = true; if (performance.now() - turn.since > 900) turn.toX = turn.toY = 0; }
+    const speed = turn.held ? 14 : turn.toX || turn.toY ? 8 : 2.6;
+    [turn.x, turn.y] = [near(turn.x, turn.toX, speed), near(turn.y, turn.toY, speed)];
+    if (turn.x || turn.y) {
+      const { eye, look } = now.pose;
+      const away = now.point.copy(eye).sub(look);
+      const [far, flat] = [away.length(), Math.hypot(away.x, away.z)];
+      const [around, up] = [Math.atan2(away.x, away.z) + turn.x, THREE.MathUtils.clamp(Math.atan2(away.y, flat) + turn.y, 0.03, 1.2)];
+      eye.set(Math.sin(around) * Math.cos(up), Math.sin(up), Math.cos(around) * Math.cos(up)).multiplyScalar(far).add(look);
+      eye.z = Math.max(eye.z, -0.2);
+    }
+    play.back.now = near(play.back.now, play.back.to, 3.4);
+    if (play.back.now) {
+      const { eye, look } = now.pose;
+      const by = smooth(play.back.now);
+      eye.sub(look).multiplyScalar(1 + (tall ? 0.95 : 0.8) * by).add(look);
+      for (const each of [eye, look]) each.y += (tall ? 0.085 : 0.07) * by;
+    }
+
+    // Pictures that were chosen, over those of the story. They wait until they are loaded.
+    const step = (each: Slot, prefix: string) => {
+      if (each.mix >= 1) return;
+      if (each.to && !pictures.current.has(prefix + each.to)) return;
+      each.mix = still ? 1 : Math.min(1, each.mix + time / 0.55);
+      busy = true;
+    };
+    const over = <T extends string>(each: Slot, { now: a, next: b, mix }: { now: T; next: T; mix: number }) => {
+      if (!each.to && each.mix >= 1) return { now: a, next: b, mix };
+      const main = mix >= 0.5 ? b : a;
+      return { now: (each.from ?? main) as T, next: (each.to ?? main) as T, mix: smooth(each.mix) };
+    };
+    step(play.hub, 'hub-');
+    step(play.monitor, 'monitor-');
+    for (const each of play.row.values()) step(each, '');
+    [story.hub, story.monitor] = [over(play.hub, story.hub), over(play.monitor, story.monitor)];
+    // The keys that stand out of the glass turn over to the chosen ones.
+    const turning = play.hub.to || play.hub.mix < 1;
+    if (story.tiles?.to === 'deck' && turning && story.hub.now.startsWith('deck') && story.hub.next.startsWith('deck')) {
+      const { tiles } = story;
+      const main = tiles.way > 0.5 ? tiles.b : tiles.a;
+      Object.assign(tiles, { a: play.hub.from ?? main, b: play.hub.to ?? main, way: play.hub.mix, turn: true, key: -1, deep: 0 });
+    }
+
+    // The finger of the visitor, and the key it presses.
+    if (play.touch) {
+      const { touch } = play;
+      touch.t += still ? 1 : time / 0.6;
+      if (touch.t >= 1) play.touch = null;
+      else {
+        busy = true;
+        story.touch = { x: touch.x, y: touch.y, on: smooth(Math.min(1, touch.t * 8)) * (1 - smooth((touch.t - 0.6) / 0.4)), ring: touch.t, onKey: Boolean(story.tiles) };
+        if (story.tiles && story.tiles.to === 'deck') Object.assign(story.tiles, { key: touch.key, deep: Math.sin(Math.PI * Math.min(1, touch.t * 1.5)) });
+      }
+    }
+
+    // The window, dragged by hand.
+    now.window = story.window && story.window.on > 0.5 ? [story.window.monitor[0] * 3440, (1 - story.window.monitor[1] - story.window.monitor[3]) * 1440] : null;
+    if (play.window) {
+      const { window: own } = play;
+      [own.x, own.y, own.mix] = [near(own.x, own.toX, 16), near(own.y, own.toY, 16), near(own.mix, +own.held, 14)];
+      story.window = { on: 1, held: own.mix, ...windowParts(own.x, own.y) };
+      story.hub = { now: 'display-empty', next: 'display-empty', mix: 1 };
+      story.monitor = { now: 'desktop', next: 'desktop', mix: 1 };
+      story.touch = story.tiles = null;
+    }
+
+    // The work of the PC: what a slider says, or more for a while.
+    const { work } = play;
+    if (!work.held && work.until && performance.now() > work.until) Object.assign(work, { to: 0, until: 0 });
+    if (work.until) busy = true;
+    work.now = near(work.now, work.to, 3.2);
+    if (work.held) story.load = work.now; else story.load = Math.max(story.load, work.now);
+    if (work.now > 0) busy = true;
+
+    for (const lamp of play.lamps.values()) if (lamp.t < 1) { lamp.t = still ? 1 : Math.min(1, lamp.t + time / 0.7); busy = true; }
+    if (play.blink < 1) { play.blink = still ? 1 : Math.min(1, play.blink + time / 1.3); busy = true; }
+
+    // The message on the monitor.
+    const { note } = play;
+    if (note.fresh) { message.draw(note); note.fresh = false; }
+    if (note.t < 2.6) { note.t += still ? 0 : time; busy = !still || busy; }
+    screens.monitor.note.on.value = note.t < 2.6 ? smooth(note.t / 0.16) * (1 - smooth((note.t - 2.2) / 0.4)) : 0;
+    if (still && note.t < 2.6) screens.monitor.note.on.value = 1;
+    return busy;
+  }
+
   function paint(progress: number, passed: number) {
     const now = kept.current;
     ask.current();
     const story: Scene = sceneAt(progress, live.moved, middle);
     way(viewAt(progress), now.pose, slidAt(progress));
+    const busy = playOn(progress, passed, story);
     aim(camera, now.pose);
 
     const dark = live.dark;
@@ -365,7 +531,7 @@ function Film({ line, fade, steps, step, sharpen }: Held) {
         screen.power.value = power;
         screen.panel.value.set(+a.startsWith('panel'), +b.startsWith('panel'));
       };
-      set(screens.hub, 'hub', hub, live.power.hub);
+      set(screens.hub, 'hub', hub, live.power.hub * (play.blink < 0.5 ? 1 - smooth(play.blink * 5) : smooth((play.blink - 0.55) * 3)));
       set(screens.monitor, 'monitor', monitor, live.power.monitor * lamps.monitor);
       const send = (out: THREE.Color, prefix: string, { now: a, next: b, mix }: { now: string; next: string; mix: number }, power: number) => {
         const [one, two] = [shine.current.get(`${prefix}-${a}`), shine.current.get(`${prefix}-${b}`)];
@@ -375,28 +541,22 @@ function Film({ line, fade, steps, step, sharpen }: Held) {
       send(light.hub.value, 'hub', hub, live.power.hub);
       const strength = Math.max(lamps.inside.r, 0.05);
       world?.shining.inside.forEach((material) => { (material as THREE.MeshStandardMaterial).emissiveIntensity = 0.35 + strength * 0.6; });
-      world?.shining.lamp.forEach((material) => { (material as THREE.MeshStandardMaterial).emissiveIntensity = lamps.on * 2.2; });
+      world?.shining.lamp.forEach((material) => { (material as THREE.MeshStandardMaterial).emissiveIntensity = lampOn('lamp_light', lamps.on, story.before && lamps !== now.lamps) * 2.2; });
       if (air) {
         air.order.forEach(({ each, late }, i) => {
-          const on = flicker((dark - late * 0.75) / 0.25) * lamps.on;
+          const on = lampOn(each.name, flicker((dark - late * 0.75) / 0.25) * lamps.on, story.before && lamps !== now.lamps);
           (each.material as THREE.MeshStandardMaterial).emissiveIntensity = on * (LEVELS.find(([what]) => what.test(each.name))?.[1] ?? 2);
           air.halos.levels.setX(i, on);
           if (LOWEST.test(each.name)) each.layers[on > 0 ? 'enable' : 'disable'](MIRRORED); // when it is off, the desk need not mirror it
         });
         air.halos.levels.needsUpdate = true;
-        air.halos.mesh.visible = lamps.on * dark > 0.001;
+        air.halos.mesh.visible = lamps.on * dark > 0.001 || play.lamps.size > 0;
         air.dust.strength.value = (1 - dark) * lamps.rays * 0.48;
         air.dust.mesh.visible = steam || air.dust.strength.value > 0.01;
         blur.haze.setRGB(0.87 - dark * 0.52, 0.58, 0.29 + dark * 0.6).multiplyScalar(lamps.rays);
       }
     };
 
-    // What the visitor chose on the page stays on the glass until the chapter is over.
-    const { chosen } = live;
-    if (chosen && story.page) {
-      story.hub = { now: chosen.hub, next: chosen.hub, mix: 1 };
-      if (chosen.monitor) story.monitor = { now: chosen.monitor, next: chosen.monitor, mix: 1 };
-    }
     numbers.draw(story.load);
     live.load?.(story.load);
     screens.hub.gloss.value = 1 - story.plain;
@@ -437,14 +597,31 @@ function Film({ line, fade, steps, step, sharpen }: Held) {
     }
 
     const lamps = lampsAt(story.view, dark, now.lamps);
+    if (play.lamps.size) {
+      // Each lamp gives its share of the light in the room.
+      let [all, own] = [0, 0];
+      for (const [name, share] of Object.entries(SHARE)) { all += share; own += share * lampOn(name, dark, false); }
+      lampsAt(story.view, 1, now.glow);
+      lamps.glow.copy(now.glow.glow).multiplyScalar((own / all) * (1 - 0.3 * (1 - dark)));
+    }
     keys.uniforms.uMirror.value = 0.35 + lamps.mirror.g * 0.65;
     light.sweep.value = still ? 0 : .165 + .19 * story.load;
     lamps.inside.multiplyScalar(1 + story.load * 1.6); // the PC gets to work
 
     const { width, height } = size;
-    if (extra) story.row.forEach(({ power }, i) => { screens.row[ROW[i].id].power.value = power; });
+    if (extra) story.row.forEach(({ power }, i) => {
+      const { id, shows } = ROW[i];
+      const [screen, own] = [screens.row[id], play.row.get(id)];
+      screen.power.value = power;
+      if (!own) return;
+      const [a, b] = [own.from ?? shows, own.to ?? shows];
+      const [one, two] = [pictures.current.get(a), pictures.current.get(b)];
+      if (!one || !two) return;
+      [screen.now.value, screen.next.value, screen.mix.value] = [one, two, smooth(own.mix)];
+      screen.panel.value.set(+a.startsWith('hub-panel'), +b.startsWith('hub-panel'));
+    });
     const focus = hubFar(now.pose, story.view);
-    const open = openAt(story.view) * (tall ? 0.5 : 1); // on a small upright screen, a strong blur looks like a fault
+    const open = openAt(story.view) * (tall ? 0.5 : 1) * (1 - 0.75 * play.back.now); // on a small upright screen, a strong blur looks like a fault
     // A slow phone draws what is behind the hub with fewer points while it moves, and with all of them again as
     // soon as it stands still.
     let part = isPhone() ? steps[step][1] / steps[0][1] : 1;
@@ -492,6 +669,18 @@ function Film({ line, fade, steps, step, sharpen }: Held) {
     }
 
     // The words about each device stand under it.
+    if (hands && live.marks) {
+      const where: Record<string, [number, number] | null> = {};
+      for (const name of ['monitor', 'hub', 'pc', 'tiles_glow_left', 'lamp_light']) {
+        const middle = name === 'hub' ? now.point.copy(HUB_MIDDLE) : hands.middle(name, now.point);
+        if (!middle) continue;
+        const { x, y, z } = middle.project(camera);
+        where[name] = z < 1 && Math.abs(x) < 0.97 && Math.abs(y) < 0.94 ? [((x + 1) / 2) * width, ((1 - y) / 2) * height] : null;
+      }
+      live.marks(where);
+    }
+    live.shown = { hub: story.hub.mix >= 0.5 ? story.hub.next : story.hub.now, monitor: story.monitor.mix >= 0.5 ? story.monitor.next : story.monitor.now, window: now.window };
+    if (busy) invalidate();
     if (extra) live.words?.(story.row.map(({ words }) => words), (i) => { now.point.set(ROW[i].x, WORDS.y, WORDS.z).project(camera); return [((now.point.x + 1) / 2) * width, ((1 - now.point.y) / 2) * height]; });
 
     // Where the picture can be touched, a real page lies exactly on the glass.

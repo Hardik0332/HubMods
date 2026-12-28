@@ -54,6 +54,8 @@ export const readings = { picture: picture(), at: { value: new THREE.Vector4(0, 
  *  window: a window that moves over the picture, its place (at), and a second state of it (held). */
 const newScreen = () => ({
   now: picture(), next: picture(), mix: { value: 1 }, power: { value: 1 }, bare: { value: new THREE.Vector2() }, gloss: { value: 1 }, panel: { value: new THREE.Vector2() },
+  /** A small message that lies over everything: its picture, where, and how clearly it is seen. */
+  note: { picture: picture(), at: { value: new THREE.Vector4(0, 0, 1, 1) }, on: { value: 0 } },
   window: { free: picture(), held: picture(), mix: { value: 0 }, on: { value: 0 }, at: { value: new THREE.Vector4(0, 0, 1, 1) }, above: { value: 0 } },
 });
 export const screens = { hub: newScreen(), monitor: newScreen(), /** the devices on the sideboard, by the id they have in row.js */ row: /** @type {Record<string, ReturnType<typeof newScreen>>} */ (Object.fromEntries(ROW.map(({ id }) => [id, newScreen()]))) };
@@ -207,12 +209,12 @@ function lay(material, { picture, monitor, part, inside, screen, taps, slats, co
     }
     if (!material.transparent) focus(shader);
     if (screen) {
-      const { now, next, mix, power, bare, gloss, panel, window: w } = screen;
-      Object.assign(shader.uniforms, { uNow: now, uNext: next, uMix: mix, uPower: power, uBare: bare, uGloss: gloss, uPanel: panel, uReadings: readings.picture, uReadingsAt: readings.at, uFree: w.free, uHeld: w.held, uHold: w.mix, uWindowOn: w.on, uWindowAt: w.at, uAbove: w.above });
+      const { now, next, mix, power, bare, gloss, panel, note, window: w } = screen;
+      Object.assign(shader.uniforms, { uNow: now, uNext: next, uMix: mix, uPower: power, uBare: bare, uGloss: gloss, uPanel: panel, uReadings: readings.picture, uReadingsAt: readings.at, uFree: w.free, uHeld: w.held, uHold: w.mix, uWindowOn: w.on, uWindowAt: w.at, uAbove: w.above, uNote: note.picture, uNoteAt: note.at, uNoteOn: note.on });
       shader.vertexShader = shader.vertexShader.replace('#include <common>', '#include <common>\nvarying vec2 vShownAt;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvShownAt = uv;');
       shader.fragmentShader = shader.fragmentShader
         .replace('#include <common>', `#include <common>
-          uniform sampler2D uNow, uNext, uFree, uHeld; uniform float uMix, uPower, uGloss, uHold, uWindowOn, uAbove; uniform vec2 uPanel, uBare; uniform vec4 uWindowAt; varying vec2 vShownAt;
+          uniform sampler2D uNow, uNext, uFree, uHeld, uNote; uniform vec4 uNoteAt; uniform float uNoteOn, uMix, uPower, uGloss, uHold, uWindowOn, uAbove; uniform vec2 uPanel, uBare; uniform vec4 uWindowAt; varying vec2 vShownAt;
           ${READINGS_GLSL}
           vec3 shown() {
             vec2 at = vShownAt;
@@ -221,6 +223,11 @@ function lay(material, { picture, monitor, part, inside, screen, taps, slats, co
             if (uWindowOn > 0. && at.y > uAbove && w.x > 0. && w.y > 0. && w.x < 1. && w.y < 1.) {
               vec4 over = mix(texture2D(uFree, w), texture2D(uHeld, w), uHold);
               colour = mix(colour, over.rgb, over.a * uWindowOn);
+            }
+            vec2 n = (at - uNoteAt.xy) / uNoteAt.zw;
+            if (uNoteOn > 0. && n.x > 0. && n.y > 0. && n.x < 1. && n.y < 1.) {
+              vec4 over = texture2D(uNote, n);
+              colour = mix(colour, over.rgb, over.a * uNoteOn);
             }
             return colour * (1. - (at.y < .925 ? uBare.x : uBare.y)) * uPower;
           }`)
