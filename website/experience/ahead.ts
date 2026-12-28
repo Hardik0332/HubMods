@@ -48,3 +48,5 @@ export function wantedAt(chapter: number, goal: number, upright: boolean): strin
   for (let i = 1; i <= BACK; i++) near.push(chapter - i);
   return [...new Set([...(upright ? [] : [SIDEBOARD]), ...near.flatMap((i) => [...(needs[i] ?? []), ...(i === chapter && ['tabs', 'try'].includes(chapters[i].id) ? chosen : [])])])].filter((name) => !FIRST.includes(name));
 }
+/** What a device with little memory keeps: only what is close. */
+export const keptAt = (chapter: number, goal: number) => new Set([...FIRST, ...ROW_PICTURES, ...wantedAt(chapter, goal, false)]);
