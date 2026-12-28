@@ -21,14 +21,15 @@ function useReadings(canvas: React.RefObject<HTMLCanvasElement | null>, on: bool
   useEffect(() => {
     const pen = canvas.current?.getContext('2d');
     if (!on || !pen) return;
+    if (play.busy > 0.02) last.current = readingsAt(play.busy);
     const next = (move: boolean) => {
       const { now, past } = last.current;
       if (move) {
         const to = { ...now };
         const older = { ...past };
-        // With more work from the slider, the numbers go up.
-        const busy = play.work.held ? play.work.to : 0;
-        const go = (name: keyof Readings, by: number, low: number, high: number) => { const aim = CALM[name] * 1.6 + (BUSY[name] - CALM[name] * 1.6) * busy; to[name] = Math.min(high, Math.max(low, now[name] + (Math.random() - 0.5) * by + (aim - now[name]) * (0.12 + 0.3 * busy))); older[name] = [...past[name].slice(1), to[name] * (name === 'net' ? 8 : 1)]; };
+        // The more the PC has to do, the higher the numbers, as beside the hub.
+        const { busy } = play;
+        const go = (name: keyof Readings, by: number, low: number, high: number) => { const aim = CALM[name] * 1.6 + (BUSY[name] - CALM[name] * 1.6) * busy; to[name] = Math.min(high, Math.max(low, now[name] + (Math.random() - 0.5) * by * (1 - 0.8 * busy) + (aim - now[name]) * (0.12 + 0.3 * busy))); older[name] = [...past[name].slice(1), to[name] * (name === 'net' ? 8 : 1)]; };
         go('cpu', 26, 3, 96); go('gpu', 14, 1, 97); go('ram', 1.6, 34, 76); go('net', 3, 0.1, 12); go('video', 1, 18, 82);
         last.current = { now: to, past: older };
         setShown(last.current);

@@ -20,6 +20,8 @@ export const play = {
   at: -1,
   /** The work of the PC, 0 to 1. held: a slider says how much. until: when it is done by itself. */
   work: { now: 0, to: 0, held: false, until: 0 },
+  /** How busy the PC is right now, by the story or by hand. */
+  busy: 0,
   /** Lamps that were switched by hand: on or off, and how far they are. */
   lamps: new Map<string, { on: boolean; t: number }>(),
   /** A finger on the glass of the hub, in its points, and the key below it. */

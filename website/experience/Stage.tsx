@@ -508,6 +508,7 @@ function Film({ line, fade, steps, step, sharpen }: Held) {
     if (work.held) story.load = work.now; else story.load = Math.max(story.load, work.now);
     if (work.now > 0) busy = true;
     hearFans(story.load);
+    play.busy = story.load;
 
     for (const lamp of play.lamps.values()) if (lamp.t < 1) { lamp.t = still ? 1 : Math.min(1, lamp.t + time / 0.7); busy = true; }
     if (play.blink < 1) { play.blink = still ? 1 : Math.min(1, play.blink + time / 1.3); busy = true; }
