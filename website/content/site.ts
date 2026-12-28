@@ -148,8 +148,8 @@ export const nav: { name: string; to: ChapterId; from: ChapterId[] }[] = [
 /** What can be done with the things on the desk. */
 export const hands = {
   all: 'Things on the desk to try', hint: 'Press the keys. Drag to look around.',
-  hub: 'Press a key', monitor: 'Switch the app', pc: 'Give the PC some work', lamp: 'Switch the lamp', on: 'Turn on', off: 'Turn off', music: 'Play or pause', device: 'Change what it shows', window: 'Drag me to the display', drag: 'Drag it yourself',
-  landed: 'Now the window is on your display', further: 'Drag it down to the display', shut: 'The window is closed. “Drag it yourself” opens it again', work: 'Give your PC some work', example: 'example numbers', calm: 'Resting', busy: 'Busy',
+  hub: 'Press a key', monitor: 'Switch the app', lamp: 'Switch the lamp', on: 'Turn on', off: 'Turn off', music: 'Play or pause', device: 'Change what it shows', window: 'Drag me to the display', drag: 'Drag it yourself',
+  landed: 'Now the window is on your display', further: 'Drag it down to the display', 
 } as const;
 
 /** Quiet clicks for keys and lamps. Every visit begins without them. */
