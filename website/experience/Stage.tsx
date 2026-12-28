@@ -249,6 +249,14 @@ function Film({ line, fade, steps, step, sharpen }: Held) {
   const [way, middle, still, tall] = useMemo(() => { const shape = shapeOf(size.width, size.height); return [wayFor(size.width / size.height, shape), middleOf(shape), calm(), shape === 'tall'] as const; }, [size]);
   const kept = useRef({ pose: newPose(), lamps: newLamps(), old: newLamps(), before: newLamps(), slow: 0, waits: [] as number[], low: 0, sure: false, last: 0, point: new THREE.Vector3(), key: '', at: 0, seen: true, turns: 0, turned: false, was: -1, moved: 0, rest: 0 });
 
+  // The graphics part of a processor is known to be slow: it does not have to stutter first to show that.
+  useEffect(() => {
+    if (isPhone()) return;
+    const context = gl.getContext();
+    const name = String(context.getParameter(context.getExtension('WEBGL_debug_renderer_info')?.UNMASKED_RENDERER_WEBGL ?? context.RENDERER));
+    if (/Intel(?!.*Arc)|SwiftShader|Basic Render|llvmpipe/i.test(name)) sharpen(Math.max(0, steps.findIndex(([hub]) => hub <= 1.25)));
+  }, [gl, steps, sharpen]);
+
   useEffect(() => {
     live.draw = invalidate;
     return () => { live.draw = () => {}; };
@@ -342,7 +350,7 @@ function Film({ line, fade, steps, step, sharpen }: Held) {
 
     const dark = live.dark;
     const steam = inPicture(camera, CUP, .078, now.point);
-    if (still) airTime.value = 0;
+    if (still || document.documentElement.dataset.air === 'still') airTime.value = 0; // the second is for tests that compare pictures
     else if (now.seen) airTime.value += Math.min(.07, passed);
     const show = (lamps: Lamps, hub: Scene['hub'], monitor: Scene['monitor']) => {
       for (const name of ['sky', 'key', 'glow', 'inside', 'mirror', 'wall'] as const) light[name].value.copy(lamps[name]);
@@ -455,9 +463,9 @@ function Film({ line, fade, steps, step, sharpen }: Held) {
 
     // Mirror the active screens and lighting before drawing that side of the desk.
     // Only the final canvas is clipped. Each reflection needs the whole room.
-    const draw = () => {
+    const draw = (from = 0, to = 1) => {
       pool.draw(gl, scene, camera, Math.max(0.12, focus * 0.55));
-      blur.draw(gl, scene, camera, focus, open, step > 0 && !isPhone(), Math.floor(progress * 40000) % 211, part);
+      blur.draw(gl, scene, camera, focus, open, step > 0 && !isPhone(), Math.floor(progress * 40000) % 211, part, step > 0, from, to);
     };
     const edge = Math.round(width * (story.before?.line ?? 0));
     const split = edge > 0 && edge < width;
@@ -468,12 +476,12 @@ function Film({ line, fade, steps, step, sharpen }: Held) {
       show(mixLamps(now.old, lamps, oldLamps(dark, now.before), mix),
         { now: story.hub.next, next: compare.hub, mix },
         { now: story.monitor.next, next: compare.monitor, mix });
-      draw();
+      draw(0, edge / width);
     }
     if (edge < width) {
       if (split) gl.setScissor(edge, 0, width - edge, height);
       show(lamps, story.hub, story.monitor);
-      draw();
+      draw(edge / width, 1);
     }
     if (split) gl.setScissorTest(false);
     if (line.current && !useStore.getState().warm) {
@@ -516,20 +524,19 @@ function Film({ line, fade, steps, step, sharpen }: Held) {
     if (now.waits.length > 60) now.waits.splice(0, 40);
     // Before / After draws the desk twice, but the camera stands still there: it may take longer.
     now.slow = between > (story.before ? 30 : 21) ? now.slow + 1 : Math.max(0, now.slow - 0.5);
-    const usual = () => { const middle = now.waits.slice(-15).sort((x, y) => x - y)[7]; [now.waits, now.slow] = [[], 0]; return middle; }; // one long pause does not count
+    const usual = () => { const some = now.waits.slice(-15).sort((x, y) => x - y); const middle = some[some.length >> 1]; [now.waits, now.slow] = [[], 0]; return middle; }; // one long pause does not count
+    const last = steps.length - 1;
     if (now.low) {
+      // Trying full sharpness, and staying there as long as it is no slower than the lowest was.
       if (now.waits.length < 18) return;
-      now.sure = true;
-      if (usual() > now.low * 1.2) sharpen(steps.length - 1);
-    } else if (now.slow > 14) {
+      if (usual() > now.low * 1.15) { now.sure = true; sharpen(last); }
+    } else if (now.slow > (between > 40 ? 8 : 14)) {
       const wait = usual();
-      if (step < steps.length - 1) sharpen(step + 1);
-      else {
-        // As low as it goes, and still slow. Perhaps the browser itself shows fewer pictures, as
-        // phones do to save power. Then full sharpness is just as fast: a short try tells.
-        now.low = wait;
-        sharpen(0);
-      }
+      if (step < last) sharpen(Math.min(last, step + (wait > 40 ? 2 : 1))); // far too slow: not one by one
+      // As low as it goes, and still slow. Perhaps the browser itself shows fewer pictures, as phones do to
+      // save power: 30 a second, very evenly. Then full sharpness is just as fast, and a short try tells.
+      else if (wait > 31 && wait < 36) { now.low = wait; sharpen(0); }
+      else now.sure = true;
     } else return;
     invalidate();
   }
