@@ -5,7 +5,7 @@ import sharp from 'sharp';
 import * as THREE from 'three';
 import { site as about } from '../content/site.ts';
 import { FIRST, LATER, needsOf, SIDEBOARD } from '../experience/ahead.ts';
-import { pace } from '../experience/chapters.ts';
+import { compare, pace } from '../experience/chapters.ts';
 import { aim, newPose, shapeOf, stills, viewAt, wayFor } from '../experience/journey.ts';
 import { chapters, open, place, restOf, serve, settled, spans } from './site.mjs';
 
@@ -293,6 +293,22 @@ const jobs = {
   async line() {
     const { browser, tab } = await open(site.address);
     await settled(tab);
+    // The desk should change as smoothly across the comparison boundary as it
+    // does one scroll pixel to either side. Include the mat and the mug.
+    const span = spans[indexOf('compare')];
+    const length = await tab.evaluate(() => document.getElementById('film').offsetHeight - innerHeight);
+    for (const [name, at] of [['entering', compare.arrives[0]], ['leaving', compare.line.at(-1)[0]]]) {
+      const edge = Math.floor(length * (span.from + span.size * at));
+      const frames = [];
+      for (const offset of [-1, 0, 1, 2]) {
+        await place(tab, (edge + offset) / length);
+        await tab.waitForTimeout(350);
+        frames.push(await tab.screenshot({ clip: { x: 280, y: 680, width: 840, height: 150 } }));
+      }
+      const [left, change, right] = await Promise.all(frames.slice(1).map((frame, i) => alike(frames[i], frame)));
+      check(`desk reflections stay continuous when ${name} the comparison`, change < Math.max(5, 2 * left, 2 * right),
+        [left, change, right].map((n) => n.toFixed(2)).join(' / '));
+    }
     await place(tab, restOf(indexOf('compare')));
     await tab.waitForTimeout(900);
     const handle = tab.getByRole('slider');
