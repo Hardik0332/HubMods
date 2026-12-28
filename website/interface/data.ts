@@ -110,12 +110,15 @@ const GAP = 12;
 export const KEY = (WIDE - 9 * GAP) / 8;
 export const keyAt = (i: number): Rect => ({ x: GAP + (i % 8) * (KEY + GAP), y: 53 + Math.floor(i / 8) * (KEY + GAP), w: KEY, h: KEY });
 
-/** The songs of the panel. All of them are free of rights, and none of them is played. */
+/** The songs of the panel. All of them may be used freely: see public/music/README.txt.
+ *  from: the second just before the first note. long: from there to the end, in seconds. gain: makes them equally loud. */
 export const SONGS = [
-  { name: 'Gymnopédie No. 1', by: 'Erik Satie', long: 216, cover: '' },
-  { name: 'Clair de lune', by: 'Debussy', long: 302, cover: 'radial-gradient(circle at 68% 30%, #f3ead2 0 13%, #31507a 14%, #14233c 70%)' },
-  { name: 'Prelude in C', by: 'Johann Sebastian Bach', long: 138, cover: 'linear-gradient(150deg, #c9793f, #7b3327 55%, #2c1716)' },
+  { name: 'Gymnopédie No. 1', by: 'Erik Satie', long: 181, cover: '', file: '/music/gymnopedie-1.mp3', from: 2.05, gain: 1.5 },
+  { name: 'Clair de lune', by: 'Debussy', long: 301, cover: 'radial-gradient(circle at 68% 30%, #f3ead2 0 13%, #31507a 14%, #14233c 70%)', file: '/music/clair-de-lune.mp3', from: 2.3, gain: 1 },
+  { name: 'Prelude in C', by: 'Johann Sebastian Bach', long: 156, cover: 'linear-gradient(150deg, #c9793f, #7b3327 55%, #2c1716)', file: '/music/prelude-in-c.mp3', from: 1.3, gain: 2.2 },
 ];
+/** Minutes and seconds. */
+export const clock = (s: number) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`;
 
 /** The window that moves from the monitor to the hub. */
 export const WINDOW: Rect = { x: 212, y: 76, w: 600, h: 420 };
@@ -133,5 +136,6 @@ export const PANEL = {
   net: { x: 184, y: 493, w: 156, h: 84 },
   memory: { x: 350, y: 397, w: 656, h: 180 },
 } satisfies Record<string, Rect>;
-/** The part of the panel whose numbers change. readings.ts draws it. */
-export const READINGS_AREA: Rect = { x: 18, y: 397, w: 988, h: 180 };
+/** The parts of the panel that change: its numbers, and on the 3D the song too. readings.ts draws them. */
+export const NUMBERS_AREA: Rect = { x: 18, y: 397, w: 988, h: 180 };
+export const READINGS_AREA: Rect = { x: 18, y: 16, w: 988, h: 561 };
