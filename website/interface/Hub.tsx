@@ -3,7 +3,7 @@ import { useRef } from 'react';
 import type { Past, Readings } from './readings';
 import * as icons from './icons';
 import { PROGRAMS as OWN, type Program } from './Apps';
-import { COLOURS, DECKS, HIGH, KEY, keyAt, PANEL, READINGS_AREA, SONGS, TASKS, WIDE, WINDOW, type App, type Key, type Rect } from './data';
+import { clock, COLOURS, DECKS, HIGH, KEY, keyAt, NUMBERS_AREA, PANEL, SONGS, TASKS, WIDE, WINDOW, type App, type Key, type Rect } from './data';
 import './hub.css';
 
 export type Tab = 'deck' | 'display' | 'panel';
@@ -142,14 +142,13 @@ export function Display({ children, go, open, opened = [] }: { children?: React.
   );
 }
 
-const clock = (s: number) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`;
-/** Without `readings` the places of the numbers stay empty: the 3D screen draws them itself. */
+/** Without `player` the places of the numbers and of the song stay empty: the 3D screen draws them itself. */
 /** What was chosen on the panel, and what changes it. */
 export type PanelUse = { half: boolean; warm: boolean; detail: Measure | null; list: boolean; now: Readings; past: Past; set: (what: Partial<Pick<PanelUse, 'half' | 'warm' | 'detail' | 'list'>>) => void; song: (which: number) => void };
 export type Measure = 'cpu' | 'gpu' | 'ram' | 'net';
 const MEASURES = { cpu: ['Processor', '#3fc9b5', '%'], gpu: ['Graphics card', '#9ccc4e', '%'], ram: ['Memory', '#c7a6f2', '%'], net: ['Network', '#f0a948', 'MB/s'] } as const;
 type Player = { song: number; volume: number; skip: (by: number) => void; seek: (share: number) => void; loud: (share: number) => void };
-export function Panel({ readings, plays = true, second = 78, play, go, ways = true, player, use }: { use?: PanelUse; ways?: boolean; readings?: React.Ref<HTMLCanvasElement>; plays?: boolean; second?: number; play?: () => void; go?: (tab: Tab) => void; player?: Player }) {
+export function Panel({ readings, plays = false, second = 0, play, go, ways = true, player, use }: { use?: PanelUse; ways?: boolean; readings?: React.Ref<HTMLCanvasElement>; plays?: boolean; second?: number; play?: () => void; go?: (tab: Tab) => void; player?: Player }) {
   const { name, by, long, cover } = SONGS[player?.song ?? 0];
   /** A bar that can be moved with a finger, a little higher than it looks. */
   const reach = (label: string, value: number, to: (share: number) => void) => <input type="range" min={0} max={100} value={Math.round(value)} aria-label={label} onChange={(event) => to(Number(event.target.value) / 100)} className="hub-reach" />;
@@ -171,12 +170,12 @@ export function Panel({ readings, plays = true, second = 78, play, go, ways = tr
         <div style={{ position: 'absolute', left: 24, top: 24, width: 190, height: 190, borderRadius: 18, overflow: 'hidden' }}>{cover ? <i style={{ display: 'block', height: 190, background: cover }} /> : /* eslint-disable-next-line @next/next/no-img-element */ <img src="/textures/cover.webp" alt="" width={190} height={190} />}</div>
         <div style={{ position: 'absolute', left: 238, top: 76 }}>
           <div className="hub-label" style={{ color: '#e39b62' }}>NOW PLAYING</div>
-          <div style={{ fontSize: 31, fontWeight: 650, letterSpacing: '-0.02em', margin: '7px 0 4px' }}>{name}</div>
-          <div style={{ fontSize: 19, color: '#a5a5aa' }}>{by}</div>
+          <div style={{ fontSize: 31, fontWeight: 650, letterSpacing: '-0.02em', margin: '7px 0 4px' }}>{player && name}</div>
+          <div style={{ fontSize: 19, color: '#a5a5aa' }}>{player && by}</div>
         </div>
         <div className="hub-bar" style={{ position: 'absolute', left: 24, right: 24, top: 238 }}><i style={{ width: `${(second / long) * 100}%` }} /></div>
         {player && <div style={{ position: 'absolute', left: 24, right: 24, top: 222 }}>{reach('Place in the song', (second / long) * 100, player.seek)}</div>}
-        <div style={{ position: 'absolute', left: 24, right: 24, top: 252, display: 'flex', justifyContent: 'space-between', fontSize: 14, color: '#a5a5aa', fontVariantNumeric: 'tabular-nums' }}><span>{clock(second)}</span><span>{clock(long)}</span></div>
+        <div style={{ position: 'absolute', left: 24, right: 24, top: 252, display: 'flex', justifyContent: 'space-between', fontSize: 14, color: '#a5a5aa', fontVariantNumeric: 'tabular-nums' }}>{player && <><span>{clock(second)}</span><span>{clock(long)}</span></>}</div>
         {use && <button type="button" className="hub-part" aria-label="Choose a song" onClick={() => use.set({ list: true })} style={{ left: 24, top: 24, width: 600, height: 190 }} />}
         {use?.list && (
           <div className="hub-list">
@@ -185,7 +184,7 @@ export function Panel({ readings, plays = true, second = 78, play, go, ways = tr
           </div>
         )}
         {player ? <button type="button" aria-label="Song before" onClick={() => player.skip(-1)} style={{ position: 'absolute', left: 34, top: 285, padding: 14 }}><Icon name="SkipBack" size={28} stroke={2} /></button> : <div style={{ position: 'absolute', left: 48, top: 299 }}><Icon name="SkipBack" size={28} stroke={2} /></div>}
-        {play ? <button type="button" aria-label={plays ? 'Pause' : 'Play'} onClick={play} style={round}>{inside}</button> : <div style={round}>{inside}</div>}
+        {play ? <button type="button" aria-label={plays ? 'Pause' : 'Play'} onClick={play} style={round}>{inside}</button> : null}
         {player ? <button type="button" aria-label="Next song" onClick={() => player.skip(1)} style={{ position: 'absolute', left: 208, top: 285, padding: 14 }}><Icon name="SkipForward" size={28} stroke={2} /></button> : <div style={{ position: 'absolute', left: 222, top: 299 }}><Icon name="SkipForward" size={28} stroke={2} /></div>}
         <div style={{ position: 'absolute', left: 340, right: 28, top: 301, display: 'flex', alignItems: 'center', gap: 16 }}><Icon name="Volume2" size={24} stroke={2} /><div style={{ flex: 1, position: 'relative' }}><div className="hub-bar"><i style={{ width: `${player?.volume ?? 42}%` }} /></div>{player && <div style={{ position: 'absolute', inset: '-19px 0 auto' }}>{reach('Volume', player.volume, player.loud)}</div>}</div></div>
       </div>
@@ -224,7 +223,7 @@ export function Panel({ readings, plays = true, second = 78, play, go, ways = tr
           })()}
         </>
       )}
-      {readings && <canvas ref={readings} width={READINGS_AREA.w * 2} height={READINGS_AREA.h * 2} role="img" aria-label="Made-up readings of the PC" style={{ position: 'absolute', ...at(READINGS_AREA) }} />}
+      {readings && <canvas ref={readings} width={NUMBERS_AREA.w * 2} height={NUMBERS_AREA.h * 2} role="img" aria-label="Made-up readings of the PC" style={{ position: 'absolute', ...at(NUMBERS_AREA) }} />}
       {ways && <Ways now="panel" go={go} />}
     </div>
   );

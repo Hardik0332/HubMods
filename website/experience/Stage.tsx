@@ -9,6 +9,7 @@ import { drawReadings, readingsAt } from '@/interface/readings';
 import { layOn } from '@/lib/corners';
 import { calm } from '@/lib/scroll';
 import { hearFans } from '@/lib/sound';
+import { showSong, useMusic } from '@/lib/music';
 import { letGo, movedOn, play, type Slot } from '@/lib/play';
 import { live, useStore } from '@/lib/store';
 import { makeBlur, SHARP } from './blur';
@@ -188,12 +189,14 @@ function useReadings() {
     const { x, y, w, h } = READINGS_AREA;
     readings.picture.value = texture;
     readings.at.value.set(x / 1024, 1 - (y + h) / 600, w / 1024, h / 600);
-    let shown = -1;
+    let shown = '';
     const draw = (load: number, again = false) => {
       const now = Math.round(load * 90) / 90;
-      if (now === shown && !again) return;
-      shown = now;
-      drawReadings(pen, readingsAt(now));
+      const { which, second, plays } = useMusic.getState();
+      const key = [now, which, second, plays].join();
+      if (key === shown && !again) return;
+      shown = key;
+      drawReadings(pen, readingsAt(now), { which, second, plays });
       texture.needsUpdate = true;
     };
     draw(0);
@@ -376,6 +379,8 @@ function Film({ line, fade, steps, step, sharpen }: Held) {
   // The font of the numbers can come later than the first drawing.
   useEffect(() => { document.fonts?.load('600 27px "Inter Variable"').then(() => { numbers.draw(0, true); invalidate(); }); return () => numbers.texture.dispose(); }, [numbers, invalidate]);
   useEffect(() => () => message.texture.dispose(), [message]);
+  // The time and the bar of the song go on, also while nothing else moves.
+  useEffect(() => useMusic.subscribe(() => { if (live.shown.hub.startsWith('panel')) invalidate(); }), [invalidate]);
 
   // What lies under a finger.
   useEffect(() => {
@@ -774,6 +779,7 @@ function Film({ line, fade, steps, step, sharpen }: Held) {
       live.marks(where);
     }
     live.shown = { hub: story.hub.mix >= 0.5 ? story.hub.next : story.hub.now, monitor: story.monitor.mix >= 0.5 ? story.monitor.next : story.monitor.now, window: now.window };
+    showSong(live.shown.hub.startsWith('panel') && live.power.hub > 0.99);
     if (busy) invalidate();
     if (extra) live.words?.(story.row.map(({ words }) => words), (i) => { now.point.set(ROW[i].x, WORDS.y, WORDS.z).project(camera); return [((now.point.x + 1) / 2) * width, ((1 - now.point.y) / 2) * height]; });
 

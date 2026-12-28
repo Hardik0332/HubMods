@@ -1,6 +1,6 @@
 // Draws the numbers of the panel. The 3D screen and the version that can be touched both use this,
 // so they always look the same.
-import { PANEL, READINGS_AREA } from './data';
+import { clock, NUMBERS_AREA, PANEL, READINGS_AREA, SONGS } from './data';
 
 export type Readings = { cpu: number; gpu: number; ram: number; net: number; video: number };
 export const CALM: Readings = { cpu: 12, gpu: 6, ram: 38, net: 1.4, video: 21 };
@@ -23,13 +23,56 @@ export function readingsAt(load: number): { now: Readings; past: Past } {
 }
 
 const FONT = '"Inter Variable", sans-serif';
-export function drawReadings(pen: CanvasRenderingContext2D, { now, past }: { now: Readings; past: Past }) {
+export type Song = { which: number; second: number; plays: boolean };
+/** What the panel plays, exactly where the page has it (Panel in Hub.tsx). */
+function drawSong(pen: CanvasRenderingContext2D, { which, second, plays }: Song) {
+  const { name, by, long } = SONGS[which];
+  const [x, y] = [PANEL.music.x + 1, PANEL.music.y + 1]; // inside its border
+  if (which) { // the picture of the first song is in the texture
+    pen.save();
+    pen.beginPath(); pen.roundRect(x + 24, y + 24, 190, 190, 18); pen.clip();
+    const [left, top] = [x + 24, y + 24];
+    const fill = which === 1 ? pen.createRadialGradient(left + 129, top + 57, 0, left + 129, top + 57, 185) : pen.createLinearGradient(left + 48, top + 13, left + 142, top + 177);
+    for (const [at, colour] of which === 1 ? [[0, '#f3ead2'], [0.13, '#f3ead2'], [0.14, '#31507a'], [0.7, '#14233c']] as const : [[0, '#c9793f'], [0.55, '#7b3327'], [1, '#2c1716']] as const) fill.addColorStop(at, colour);
+    pen.fillStyle = fill; pen.fillRect(left, top, 190, 190);
+    pen.restore();
+  }
+  pen.textAlign = 'left';
+  pen.fillStyle = '#f4f3f0';
+  pen.font = `650 31px ${FONT}`;
+  pen.letterSpacing = '-0.62px';
+  pen.fillText(name, x + 238, y + 129);
+  pen.letterSpacing = '0px';
+  pen.fillStyle = '#a5a5aa';
+  pen.font = `400 19px ${FONT}`;
+  pen.fillText(by, x + 238, y + 158.5);
+  pen.font = `400 14px ${FONT}`;
+  pen.fontVariantCaps = 'normal';
+  pen.fillText(clock(second), x + 24, y + 265.5);
+  pen.textAlign = 'right';
+  pen.fillText(clock(long), x + 630, y + 265.5);
+  pen.fillStyle = '#f4f3f0';
+  if (second) { pen.beginPath(); pen.roundRect(x + 24, y + 238, Math.max(5, (606 * second) / long), 5, 2.5); pen.fill(); }
+  pen.beginPath(); pen.arc(x + 149, y + 313, 33, 0, 7); pen.fill();
+  pen.save();
+  pen.translate(x + 135, y + 299); pen.scale(28 / 24, 28 / 24);
+  pen.strokeStyle = '#111'; pen.lineWidth = 2.4; pen.lineCap = pen.lineJoin = 'round';
+  pen.beginPath();
+  if (plays) { pen.roundRect(14, 3, 5, 18, 1); pen.roundRect(5, 3, 5, 18, 1); } else { pen.moveTo(5.5, 3.6); pen.lineTo(19.6, 12); pen.lineTo(5.5, 20.4); pen.closePath(); }
+  pen.stroke();
+  pen.restore();
+}
+
+/** song: only for the 3D. The page has it as real buttons. */
+export function drawReadings(pen: CanvasRenderingContext2D, { now, past }: { now: Readings; past: Past }, song?: Song) {
+  const area = song ? READINGS_AREA : NUMBERS_AREA;
   const { width } = pen.canvas;
-  const scale = width / READINGS_AREA.w;
-  pen.setTransform(scale, 0, 0, scale, -READINGS_AREA.x * scale, -READINGS_AREA.y * scale);
-  pen.clearRect(READINGS_AREA.x, READINGS_AREA.y, READINGS_AREA.w, READINGS_AREA.h);
+  const scale = width / area.w;
+  pen.setTransform(scale, 0, 0, scale, -area.x * scale, -area.y * scale);
+  pen.clearRect(area.x, area.y, area.w, area.h);
   pen.textBaseline = 'alphabetic';
   pen.fontKerning = 'normal';
+  if (song) drawSong(pen, song);
   const stat = (name: 'cpu' | 'gpu' | 'ram' | 'net', value: string, unit: string, colour: string) => {
     const { x, y, w, h } = PANEL[name];
     pen.textAlign = 'left';

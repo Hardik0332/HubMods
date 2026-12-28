@@ -10,6 +10,7 @@ import { chapters, type HubPicture } from '@/experience/chapters';
 import { newPc, pressOnPc, usePc } from '@/lib/pc';
 import { choose, openApp, play, pressKey, tell } from '@/lib/play';
 import { goTo } from '@/lib/scroll';
+import { chooseSong, playSong, seek, showSong, skip, songVolume, useMusic } from '@/lib/music';
 import { hear, hearVolume } from '@/lib/sound';
 import { live, useStore } from '@/lib/store';
 
@@ -68,23 +69,21 @@ export function HubPage() {
   const [small, setSmall] = useState<Program[]>([]);
   const [big, setBig] = useState<Program | null>(null);
   const [panel, setPanel] = useState<Pick<PanelUse, 'half' | 'warm' | 'detail' | 'list'>>({ half: false, warm: false, detail: null, list: false });
-  const [song, setSong] = useState({ which: 0, plays: true, second: 78, volume: 42 });
+  const song = useMusic();
   const [dials, setDials] = useState(TURNS.map((value, i) => ({ value, angle: angles[i] })));
   const readings = useRef<HTMLCanvasElement>(null);
   const shown: Tab = trying ? tab : 'deck';
   const says = (said: string) => { tell(said); useStore.setState({ used: true }); };
   const measured = useReadings(readings, on && shown === 'panel');
-  useEffect(() => {
-    if (!on || shown !== 'panel' || !song.plays) return;
-    const timer = setInterval(() => setSong((now) => (now.second + 1 < SONGS[now.which].long ? { ...now, second: now.second + 1 } : { ...now, which: (now.which + 1) % SONGS.length, second: 0 })), 1000);
-    return () => clearInterval(timer);
-  }, [on, shown, song.plays]);
+  // The song is heard while the panel is on the hub. With the 3D, the stage knows that best.
+  const failed = useStore((state) => state.failed);
+  useEffect(() => { if (failed) showSong(chapters[chapter].id === 'panel' || (on && shown === 'panel')); }, [failed, chapter, on, shown]);
 
   const anew = (list: boolean[], windows: Program[]) => {
     // In its own chapter the story shows the keys of the browser. After a jump, `live.shown` still has those of before.
     const shows = chapter === TRY ? (play.hub.to ?? '') : live.shown.hub;
     setApp((['browser', 'code', 'document'] as const).find((each) => shows === `deck-${each}`) ?? 'browser');
-    where.current = START; setPlaces(START); setOpened(windows); setSmall([]); setBig(null); setSong({ which: 0, plays: true, second: 78, volume: 42 }); setDone(list);
+    where.current = START; setPlaces(START); setOpened(windows); setSmall([]); setBig(null); setDone(list);
     setPanel({ half: false, warm: false, detail: null, list: false });
     setDials(TURNS.map((value, i) => ({ value, angle: angles[i] })));
   };
@@ -255,15 +254,15 @@ export function HubPage() {
               if (what.detail) says({ cpu: 'How busy the processor is.', gpu: 'How busy the graphics card is.', ram: 'How much memory is in use.', net: 'What goes through your network.' }[what.detail]);
               if (what.list) says('Choose a song.');
             },
-            song: (which) => { setSong({ ...song, which, second: 0, plays: true }); setPanel({ ...panel, list: false }); says(`Your PC plays ${SONGS[which].name}.`); },
+            song: (which) => { chooseSong(which); setPanel({ ...panel, list: false }); says(`Your PC plays ${SONGS[which].name}.`); },
           }}
           readings={readings} plays={song.plays} second={song.second} go={go}
-          play={() => { setSong({ ...song, plays: !song.plays }); says(song.plays ? 'Your PC pauses the music.' : 'Your PC plays the music.'); }}
+          play={() => { playSong(!song.plays); says(song.plays ? 'Your PC pauses the music.' : 'Your PC plays the music.'); }}
           player={{
             song: song.which, volume: song.volume,
-            skip: (by) => { const which = (song.which + by + SONGS.length) % SONGS.length; setSong({ ...song, which, second: 0, plays: true }); says(`Next on your PC: ${SONGS[which].name}.`); },
-            seek: (share) => { setSong({ ...song, second: Math.round(share * (SONGS[song.which].long - 1)) }); says('The song jumps to another place.'); },
-            loud: (share) => { setSong({ ...song, volume: share * 100 }); says(`Volume ${Math.round(share * 100)} %.`); },
+            skip: (by) => { const which = (song.which + by + SONGS.length) % SONGS.length; skip(by); says(`Next on your PC: ${SONGS[which].name}.`); },
+            seek: (share) => { seek(share); says('The song jumps to another place.'); },
+            loud: (share) => { songVolume(share); says(`Volume ${Math.round(share * 100)} %.`); },
           }}
         />
       )}
