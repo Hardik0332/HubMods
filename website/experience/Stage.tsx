@@ -38,7 +38,7 @@ const LEVELS: [RegExp, number][] = [[/^wall_strip/, 6.5], [/^desk_strip/, 4], [/
 const VEIL = ['rgb(236, 235, 232)', 'rgb(5, 4, 4)'].map((each) => new THREE.Color().setStyle(each, THREE.LinearSRGBColorSpace));
 /** What is close is drawn first. What it hides is then left out by the graphics card, and not worked out in vain:
  *  the wall is the largest thing of all, and hardly seen. The picture is the same in any order. */
-const CLOSE = [/^hub_screen/, /^hub_glass/, /^hub/, /^(keyboard|mouse|headphones|lamp_|used|devices?_)/, /^monitor/, /^pc_case_black/, /^(pc|case|card)_/, /^(desk|side)_/, /^potted/, /^backdrop/, /^(room|wall|floor)/];
+const CLOSE = [/^hub_screen$/, /^hub_glass/, /^hub_screen_edge/, /^hub/, /^(keyboard|mouse|headphones|lamp_|used|devices?_)/, /^monitor/, /^pc_case_black/, /^(pc|case|card)_/, /^(desk|side)_/, /^potted/, /^backdrop/, /^(room|wall|floor)/];
 function closeFirst(all: THREE.Object3D) {
   all.traverse((each) => {
     const { material, name } = each as THREE.Mesh;
@@ -302,7 +302,7 @@ function inPicture(camera: THREE.PerspectiveCamera, middle: THREE.Vector3, size:
  *  A slower device takes a later step. moving, whole, mirror: the parts of the points that are left while the picture
  *  moves: behind the hub, of the finished picture (only on phones), and in the mirror of the desk. As soon as it
  *  stands still, every phone shows each point of its screen, in every step: with fewer it looks blurred there. */
-type Step = readonly [hub: number, behind: number, moving: number, whole: number, mirror: number];
+type Step = readonly [hub: number, behind: number, moving: number, whole: number, mirror: number, glides?: boolean];
 function stepsFor(): Step[] {
   const own = devicePixelRatio;
   if (!isPhone()) {
@@ -312,16 +312,17 @@ function stepsFor(): Step[] {
     const start = innerWidth * innerHeight <= 2_100_000 ? Math.max(own, 1.5) : own;
     for (let hub = Math.min(start, 2); ; hub = Math.max(1, hub - 0.25)) { steps.push([hub, Math.max(1, hub * 0.86), 1, 1, 1]); if (hub <= 1) return [...steps, [1, 1, 0.8, 1, 1], [1, 1, 0.64, 1, 0.7], [1, 1, 0.5, 1, 0.7]]; }
   }
-  const full = Math.min(own, 3.5) + 0.002; // a trace more, so that rounding does not leave out the last row of the screen
+  const full = Math.min(own, 3.5) + 0.0003; // a trace more, so that rounding does not leave out the last row of the screen
   // More points for what is behind the hub take up to 30 MB more. Not every phone tells how much memory it has.
   const most = Math.min(((navigator as { deviceMemory?: number }).deviceMemory ?? 0) >= 6 ? 2.5 : 2, own);
-  return [[own, 1.75, 1], [2.1, 1.3, 0.75], [1.75, 1.1, 0.55], [1.45, 0.9, 0.55], [1.2, 0.75, 0.55]].map(([whole, behind, mirror]) => [full, most, Math.min(1, behind / most), Math.min(1, whole / own), mirror] as const);
+  // whole: only for Before / After, where the camera stands still. Elsewhere all but the first glide (blur.ts).
+  return [[own, 1.75, 1], [1.9, 1.75, 0.75], [1.7, 1.45, 0.55], [1.5, 1.2, 0.55], [1.3, 1, 0.55]].map(([whole, behind, mirror], i) => [full, most, Math.min(1, behind / most), Math.min(1, whole / own), mirror, i > 0] as const);
 }
 /** The step a phone begins with. It goes up by itself as long as the picture stays smooth, and down if not. */
 function firstStep(gl: THREE.WebGLRenderer) {
   const context = gl.getContext();
   const name = String(context.getParameter(context.getExtension('WEBGL_debug_renderer_info')?.UNMASKED_RENDERER_WEBGL ?? context.RENDERER));
-  if (isPhone()) return /Apple/.test(name) ? 0 : /Adreno\D*([2-5]\d\d|6[01]\d)\b|Mali-([4T]|G[35]\d|G68)|PowerVR|Tegra/i.test(name) ? 3 : 1;
+  if (isPhone()) return /Apple/.test(name) ? 0 : /Adreno\D*([2-5]\d\d|6[01]\d)\b|Mali-([4T]|G[35]\d|G68)|PowerVR|Tegra/i.test(name) ? 2 : 1;
   // The graphics part of a processor is known to be slow: it does not have to stutter first to show that.
   return /Intel(?!.*Arc)|SwiftShader|Basic Render|llvmpipe/i.test(name) ? -1 : 0;
 }
@@ -342,9 +343,11 @@ function Film({ line, fade, steps, step, sharpen }: Held) {
   const { gl, scene, size, invalidate } = useThree();
   const sharpness = useThree((state) => state.viewport.dpr);
   useEffect(() => { const [, behind, moving, whole] = steps[step]; blur.fit(gl, behind, isPhone() ? (moving < 1 ? [moving] : []) : step ? [...new Set([moving, 0.68 * moving])].filter((each) => each < 1) : [], whole); pool.fit(gl); pool.fit(gl, steps[step][4]); }, [blur, pool, gl, size, sharpness, steps, step]);
+  // The room is kept in numbers with more than 256 steps, which almost every device can draw into.
+  const canGlide = useMemo(() => isPhone() && (gl.extensions.has('EXT_color_buffer_float') || gl.extensions.has('EXT_color_buffer_half_float')), [gl]);
   const camera = useThree((state) => state.camera) as THREE.PerspectiveCamera;
   const [way, middle, still, tall] = useMemo(() => { const shape = shapeOf(size.width, size.height); return [wayFor(size.width / size.height, shape), middleOf(shape), calm(), shape === 'tall'] as const; }, [size]);
-  const kept = useRef({ pose: newPose(), lamps: newLamps(), old: newLamps(), before: newLamps(), slow: 0, waits: [] as number[], low: 0, sure: false, last: 0, point: new THREE.Vector3(), key: '', at: 0, seen: true, turns: 0, turned: false, window: null as [number, number] | null, glow: newLamps(), was: -1, moved: 0, rest: 0, quiet: '', nth: 0, crawl: 0, smooth: 0, lowered: 0, turn: 0, tries: 0, climbed: false, lastAt: -1, start: 0 });
+  const kept = useRef({ pose: newPose(), lamps: newLamps(), old: newLamps(), before: newLamps(), slow: 0, waits: [] as number[], low: 0, sure: false, last: 0, point: new THREE.Vector3(), key: '', at: 0, seen: true, turns: 0, turned: false, window: null as [number, number] | null, glow: newLamps(), was: -1, moved: 0, rest: 0, quiet: '', nth: 0, crawl: 0, smooth: 0, lowered: 0, fell: null as [number, number] | null, tries: 0, climbed: false, lastAt: -1, start: 0 });
 
   useEffect(() => {
     const first = firstStep(gl);
@@ -405,6 +408,7 @@ function Film({ line, fade, steps, step, sharpen }: Held) {
     blur.draw(gl, scene, camera, 1, 0.01, false, 0, 1, true);
     blur.draw(gl, scene, camera, 1, 0.01, false, 0, 1, false, 0, 1, false, true);
     blur.show(gl);
+    if (canGlide) for (let i = 0; i < 3; i++) blur.glide(gl, scene, camera, 1, 0.01, 0, false, () => {});
     gl.setScissorTest(false);
     pool.draw(gl, scene, camera, 0.5);
     later.forEach((each) => { each.visible = false; });
@@ -417,7 +421,7 @@ function Film({ line, fade, steps, step, sharpen }: Held) {
       invalidate();
     }, 350);
     return () => { clearTimeout(begin); wake?.kill(); };
-  }, [world, gl, scene, camera, invalidate, still, keys, blur, pool, air]);
+  }, [world, gl, scene, camera, invalidate, still, keys, blur, pool, air, canGlide]);
 
   // The sideboard comes last. It is drawn once on a single point too, with its shadows.
   useEffect(() => {
@@ -700,15 +704,15 @@ function Film({ line, fade, steps, step, sharpen }: Held) {
     const open = openAt(story.view) * (tall ? 0.5 : 1) * (1 - 0.75 * play.back.now); // on a small upright screen, a strong blur looks like a fault
     // A slow phone draws what is behind the hub with fewer points while it moves, and with all of them again as
     // soon as it stands still.
-    let [, , part, whole, mirror] = steps[step];
-    if (part < 1 || whole < 1) {
+    let [, , part, whole, mirror, glides] = steps[step];
+    if (part < 1 || whole < 1 || glides) {
       const here = performance.now();
       if (progress !== now.was || (busy && isPhone())) {
         [now.was, now.moved] = [progress, here];
         clearTimeout(now.rest);
         now.rest = window.setTimeout(() => { now.turned = true; invalidate(); }, 160);
       }
-      if (here - now.moved > 150) part = whole = mirror = 1;
+      if (here - now.moved > 150) [part, whole, mirror, glides] = [1, 1, 1, false];
     }
     const veiled = tall || document.documentElement.dataset.bare ? [0, 0] : veilAt(progress); // `bare`: for the pictures of tests/stills.mjs
     blur.veil.sides.set(veiled[0], veiled[1]);
@@ -722,10 +726,8 @@ function Film({ line, fade, steps, step, sharpen }: Held) {
     const calmNow = !still && now.seen && !busy && !story.before && same === now.quiet && (steam || fans.some((each) => inPicture(camera, each, 0.07, now.point)));
     now.quiet = same;
     now.nth = calmNow ? now.nth + 1 : 0;
-    // The slowest phones make the mirror anew only for every second picture while it moves.
-    now.turn = whole < 0.7 && !story.before ? now.turn + 1 : 0;
     const draw = (from = 0, to = 1) => {
-      if (now.nth % 3 !== 1 && now.nth % 3 !== 2 && now.turn % 2 === 0) pool.draw(gl, scene, camera, Math.max(0.12, focus * 0.55), mirror);
+      if (now.nth % 3 !== 1 && now.nth % 3 !== 2) pool.draw(gl, scene, camera, Math.max(0.12, focus * 0.55), mirror);
       const dim = Math.max(blur.haze.r, blur.haze.g, blur.haze.b) < 0.002;
       blur.draw(gl, scene, camera, focus, open, step > 0 && !isPhone(), Math.floor(progress * 40000) % 211, part, step > 0, from, to, now.nth % 2 === 1, dim, whole);
     };
@@ -744,7 +746,8 @@ function Film({ line, fade, steps, step, sharpen }: Held) {
     if (edge < width) {
       if (split) gl.setScissor(edge, 0, width - edge, height);
       show(lamps, story.hub, story.monitor);
-      draw(edge / width, 1);
+      if (glides && canGlide && !story.before && live.power.hub > 0.99) blur.glide(gl, scene, camera, focus, open, Math.floor(progress * 40000) % 211, Math.max(blur.haze.r, blur.haze.g, blur.haze.b) < 0.002, (from) => pool.draw(gl, scene, from, Math.max(0.12, focus * 0.55), mirror));
+      else draw(edge / width, 1);
     }
     if (split) gl.setScissorTest(false);
     blur.show(gl);
@@ -824,7 +827,8 @@ function Film({ line, fade, steps, step, sharpen }: Held) {
     if (now.waits.length > 60) now.waits.splice(0, 40);
     // Before / After draws the desk twice, but the camera stands still there: it may take longer.
     now.slow = between > (story.before ? 30 : 21) ? now.slow + 1 : Math.max(0, now.slow - 0.5);
-    const usual = () => { const some = now.waits.slice(-15).sort((x, y) => x - y); const middle = some[some.length >> 1]; [now.waits, now.slow] = [[], 0]; return middle; }; // one long pause does not count
+    // The middle one, so that one long pause does not count. Phones that glide need the mean: every second picture takes longer.
+    const usual = () => { const some = now.waits.slice(isPhone() ? -24 : -15).sort((x, y) => x - y); const inner = some.slice(3, -3); const middle = isPhone() && inner.length ? inner.reduce((x, y) => x + y, 0) / inner.length : some[some.length >> 1]; [now.waits, now.slow] = [[], 0]; return middle; };
     const last = steps.length - 1;
     if (now.low) {
       // Trying full sharpness, and staying there as long as it is no slower than the lowest was.
@@ -835,7 +839,11 @@ function Film({ line, fade, steps, step, sharpen }: Held) {
       now.smooth = 0;
       now.lowered = time;
       if (now.climbed) { now.climbed = false; now.tries++; }
-      if (step < last) sharpen(Math.min(last, step + (wait > 40 ? 2 : 1))); // far too slow: not one by one
+      // On phones, fewer points only help if the graphics card is what takes so long. If the last step down made
+      // it hardly faster, the processor is, and it goes back to where it was: just as fast, and sharper.
+      if (isPhone() && now.fell && wait > now.fell[1] * 0.94) { sharpen(now.fell[0]); [now.fell, now.sure] = [null, true]; invalidate(); return; }
+      now.fell = isPhone() && step ? [step, wait] : null;
+      if (step < last) sharpen(Math.min(last, step + (wait > 40 || (isPhone() && step === 1) ? 2 : 1))); // far too slow: not one by one
       // As low as it goes, and still slow. Perhaps the browser itself shows fewer pictures, as phones do to
       // save power: 30 a second, very evenly. Then full sharpness is just as fast, and a short try tells.
       else if (wait > 31 && wait < 36) { now.low = wait; sharpen(0); }
@@ -860,7 +868,7 @@ export default function Stage({ line }: Pick<Held, 'line'>) {
         frameloop="demand"
         dpr={steps[step][0]}
         camera={{ near: 0.03, far: 14 }}
-        gl={{ antialias: !isPhone(), depth: !isPhone(), powerPreference: 'high-performance', toneMapping: THREE.ACESFilmicToneMapping }}
+        gl={{ antialias: !isPhone(), powerPreference: 'high-performance', toneMapping: THREE.ACESFilmicToneMapping }}
         // Asking for the errors of a program makes the browser wait until it is ready, in the middle of a scroll.
         onCreated={({ gl }) => { gl.debug.checkShaderErrors = process.env.NODE_ENV !== 'production'; }}
         fallback={null}
