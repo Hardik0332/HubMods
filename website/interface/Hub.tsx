@@ -1,5 +1,6 @@
 // The three tabs of the hub. Without functions they are only pictures.
 import { useRef } from 'react';
+import type { Past, Readings } from './readings';
 import * as icons from './icons';
 import { PROGRAMS as OWN, type Program } from './Apps';
 import { COLOURS, DECKS, HIGH, KEY, keyAt, PANEL, READINGS_AREA, SONGS, TASKS, WIDE, WINDOW, type App, type Key, type Rect } from './data';
@@ -130,13 +131,12 @@ export function Window({ done, tick, place = WINDOW, hold }: { done: readonly bo
     </div>
   );
 }
-const PROGRAMS: [string, string][] = [['Folder', '#d8923c'], ['Globe', '#3a6ea5'], ['SquareTerminal', '#33353a'], ['FileText', '#3d7f6b'], ['Music', '#b4553f'], ['Settings', '#777a80']];
 export function Display({ children, go, open, opened = [] }: { children?: React.ReactNode; go?: (tab: Tab) => void; open?: (id: Program) => void; opened?: Program[] }) {
   return (
     <div className="hub">
       <Paper />
       {children}
-      <div className="hub-task">{open ? OWN.map(({ id, name, icon, colour }) => <button key={id} type="button" onClick={() => open(id)} aria-pressed={opened.includes(id)} className="hub-open"><i style={{ background: colour }}><Icon name={icon} size={18} /></i>{name}</button>) : PROGRAMS.map(([name, colour]) => <i key={name} style={{ background: colour }}><Icon name={name} size={18} /></i>)}<time>10:24</time></div>
+      <div className="hub-task">{OWN.map(({ id, name, icon, colour }) => { const inside = <><i style={{ background: colour }}><Icon name={icon} size={18} /></i>{name}</>; return open ? <button key={id} type="button" onClick={() => open(id)} aria-pressed={opened.includes(id)} className="hub-open">{inside}</button> : <span key={id} aria-pressed={opened.includes(id)} className="hub-open">{inside}</span>; })}<time>10:24</time></div>
       <Ways now="display" go={go} />
     </div>
   );
@@ -144,8 +144,12 @@ export function Display({ children, go, open, opened = [] }: { children?: React.
 
 const clock = (s: number) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`;
 /** Without `readings` the places of the numbers stay empty: the 3D screen draws them itself. */
+/** What was chosen on the panel, and what changes it. */
+export type PanelUse = { half: boolean; warm: boolean; detail: Measure | null; list: boolean; now: Readings; past: Past; set: (what: Partial<Pick<PanelUse, 'half' | 'warm' | 'detail' | 'list'>>) => void; song: (which: number) => void };
+export type Measure = 'cpu' | 'gpu' | 'ram' | 'net';
+const MEASURES = { cpu: ['Processor', '#3fc9b5', '%'], gpu: ['Graphics card', '#9ccc4e', '%'], ram: ['Memory', '#c7a6f2', '%'], net: ['Network', '#f0a948', 'MB/s'] } as const;
 type Player = { song: number; volume: number; skip: (by: number) => void; seek: (share: number) => void; loud: (share: number) => void };
-export function Panel({ readings, plays = true, second = 78, play, go, ways = true, player }: { ways?: boolean; readings?: React.Ref<HTMLCanvasElement>; plays?: boolean; second?: number; play?: () => void; go?: (tab: Tab) => void; player?: Player }) {
+export function Panel({ readings, plays = true, second = 78, play, go, ways = true, player, use }: { use?: PanelUse; ways?: boolean; readings?: React.Ref<HTMLCanvasElement>; plays?: boolean; second?: number; play?: () => void; go?: (tab: Tab) => void; player?: Player }) {
   const { name, by, long, cover } = SONGS[player?.song ?? 0];
   /** A bar that can be moved with a finger, a little higher than it looks. */
   const reach = (label: string, value: number, to: (share: number) => void) => <input type="range" min={0} max={100} value={Math.round(value)} aria-label={label} onChange={(event) => to(Number(event.target.value) / 100)} className="hub-reach" />;
@@ -156,11 +160,11 @@ export function Panel({ readings, plays = true, second = 78, play, go, ways = tr
     <div className="hub hub-panel">
       <div style={{ position: 'absolute', left: 22, top: 100 }}>
         <div style={{ fontSize: 16, color: '#a5a5aa', display: 'flex', alignItems: 'center', gap: 8 }}><i style={{ width: 9, height: 9, borderRadius: 9, background: '#4ec07f' }} />Demo data</div>
-        <div style={{ fontSize: 104, fontWeight: 250, letterSpacing: '-0.045em', lineHeight: 1.08, marginLeft: -5, fontVariantNumeric: 'tabular-nums' }}>10:24</div>
+        <div style={{ fontSize: 104, fontWeight: 250, letterSpacing: '-0.045em', lineHeight: 1.08, marginLeft: -5, fontVariantNumeric: 'tabular-nums' }}>10:24{use?.half && <span style={{ fontSize: 24, fontWeight: 500, letterSpacing: 0, marginLeft: 10 }}>AM</span>}</div>
         <div style={{ fontSize: 22, color: '#e2e1de' }}>Friday, 25 December</div>
         <div style={{ display: 'flex', alignItems: 'center', gap: 14, marginTop: 22 }}>
-          <Icon name="CloudSun" size={42} stroke={1.5} /><span style={{ fontSize: 42, fontWeight: 300 }}>19°</span>
-          <span style={{ fontSize: 16, lineHeight: 1.4, color: '#a5a5aa' }}><b style={{ color: '#f4f3f0', fontWeight: 550 }}>Partly cloudy</b><br />High 24° Low 13°</span>
+          <Icon name="CloudSun" size={42} stroke={1.5} /><span style={{ fontSize: 42, fontWeight: 300 }}>{use?.warm ? '66°' : '19°'}</span>
+          <span style={{ fontSize: 16, lineHeight: 1.4, color: '#a5a5aa' }}><b style={{ color: '#f4f3f0', fontWeight: 550 }}>Partly cloudy</b><br />{use?.warm ? 'High 75° Low 55°' : 'High 24° Low 13°'}</span>
         </div>
       </div>
       <div className="hub-card" style={at(music)}>
@@ -173,6 +177,13 @@ export function Panel({ readings, plays = true, second = 78, play, go, ways = tr
         <div className="hub-bar" style={{ position: 'absolute', left: 24, right: 24, top: 238 }}><i style={{ width: `${(second / long) * 100}%` }} /></div>
         {player && <div style={{ position: 'absolute', left: 24, right: 24, top: 222 }}>{reach('Place in the song', (second / long) * 100, player.seek)}</div>}
         <div style={{ position: 'absolute', left: 24, right: 24, top: 252, display: 'flex', justifyContent: 'space-between', fontSize: 14, color: '#a5a5aa', fontVariantNumeric: 'tabular-nums' }}><span>{clock(second)}</span><span>{clock(long)}</span></div>
+        {use && <button type="button" className="hub-part" aria-label="Choose a song" onClick={() => use.set({ list: true })} style={{ left: 24, top: 24, width: 600, height: 190 }} />}
+        {use?.list && (
+          <div className="hub-list">
+            <div className="hub-label" style={{ color: '#e39b62', margin: '2px 14px 12px' }}>CHOOSE A SONG</div>
+            {SONGS.map((each, i) => <button key={each.name} type="button" aria-pressed={i === (player?.song ?? 0)} onClick={() => use.song(i)}><i style={{ width: 58, height: 58, borderRadius: 10, background: each.cover || '#d9d8d4 url(/textures/cover.webp) center / cover' }} /><span style={{ flex: 1, fontSize: 22, fontWeight: 600 }}>{each.name}<br /><span style={{ fontSize: 16, fontWeight: 400, color: '#a5a5aa' }}>{each.by}</span></span><span style={{ fontSize: 16, color: '#a5a5aa' }}>{clock(each.long)}</span></button>)}
+          </div>
+        )}
         {player ? <button type="button" aria-label="Song before" onClick={() => player.skip(-1)} style={{ position: 'absolute', left: 34, top: 285, padding: 14 }}><Icon name="SkipBack" size={28} stroke={2} /></button> : <div style={{ position: 'absolute', left: 48, top: 299 }}><Icon name="SkipBack" size={28} stroke={2} /></div>}
         {play ? <button type="button" aria-label={plays ? 'Pause' : 'Play'} onClick={play} style={round}>{inside}</button> : <div style={round}>{inside}</div>}
         {player ? <button type="button" aria-label="Next song" onClick={() => player.skip(1)} style={{ position: 'absolute', left: 208, top: 285, padding: 14 }}><Icon name="SkipForward" size={28} stroke={2} /></button> : <div style={{ position: 'absolute', left: 222, top: 299 }}><Icon name="SkipForward" size={28} stroke={2} /></div>}
@@ -190,6 +201,29 @@ export function Panel({ readings, plays = true, second = 78, play, go, ways = tr
           </div>
         ))}
       </div>
+      {use && (
+        <>
+          <button type="button" className="hub-part" aria-label={use.half ? 'Clock with 24 hours' : 'Clock with 12 hours'} onClick={() => use.set({ half: !use.half })} style={{ left: 10, top: 92, width: 322, height: 170 }} />
+          <button type="button" className="hub-part" aria-label={use.warm ? 'Weather in Celsius' : 'Weather in Fahrenheit'} onClick={() => use.set({ warm: !use.warm })} style={{ left: 10, top: 268, width: 322, height: 74 }} />
+          {(['cpu', 'gpu', 'ram', 'net'] as const).map((name) => <button key={name} type="button" className="hub-part" aria-label={`More about ${MEASURES[name][0]}`} aria-pressed={use.detail === name} onClick={() => use.set({ detail: use.detail === name ? null : name })} style={at(PANEL[name])} />)}
+          {use.detail && (() => {
+            const [title, colour, unit] = MEASURES[use.detail];
+            const all = use.past[use.detail];
+            return (
+              <div className="hub-more" style={{ ...at(memory), zIndex: 3 }}>
+                <div className="hub-label" style={{ color: colour }}>{title.toUpperCase()}</div>
+                <div style={{ fontSize: 50, fontWeight: 300, lineHeight: 1.1, marginTop: 14, fontVariantNumeric: 'tabular-nums' }}>{use.now[use.detail].toFixed(use.detail === 'net' ? 1 : 0)}<span style={{ fontSize: 20, marginLeft: 8, color: '#a5a5aa' }}>{unit}</span></div>
+                <div style={{ fontSize: 15, color: '#a5a5aa', marginTop: 6 }}>The last {all.length} seconds</div>
+                <svg width="390" height="124" viewBox="0 0 390 124" preserveAspectRatio="none" style={{ position: 'absolute', right: 22, top: 40 }} aria-hidden>
+                  <polyline points={`0,124 ${all.map((each, i) => `${((i * 390) / (all.length - 1)).toFixed(1)},${(118 - Math.min(110, each * 1.1)).toFixed(1)}`).join(' ')} 390,124`} fill={`${colour}2b`} stroke="none" />
+                  <polyline points={all.map((each, i) => `${((i * 390) / (all.length - 1)).toFixed(1)},${(118 - Math.min(110, each * 1.1)).toFixed(1)}`).join(' ')} fill="none" stroke={colour} strokeWidth="3" />
+                </svg>
+                <button type="button" aria-label="Close" onClick={() => use.set({ detail: null })} style={{ position: 'absolute', right: 8, top: 4, padding: 10 }}><Icon name="X" size={20} /></button>
+              </div>
+            );
+          })()}
+        </>
+      )}
       {readings && <canvas ref={readings} width={READINGS_AREA.w * 2} height={READINGS_AREA.h * 2} role="img" aria-label="Made-up readings of the PC" style={{ position: 'absolute', ...at(READINGS_AREA) }} />}
       {ways && <Ways now="panel" go={go} />}
     </div>

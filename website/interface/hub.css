@@ -43,10 +43,16 @@
 
 /* What can be used on the page, and only there. */
 .hub-open { height: 38px; display: flex; align-items: center; gap: 9px; padding: 0 14px 0 5px !important; border-radius: 10px; font-size: 15px !important; font-weight: 550 !important; }
-.hub-open:hover, .hub-open[aria-pressed="true"] { background: #0000000f; }
-.hub-close { display: grid; width: 46px; height: 46px; margin-right: -18px; place-content: center; }
-.hub-close:hover { background: #c42b1c; color: #fff; }
-.hub-window header .hub-close svg { opacity: 1; }
+.hub-open { position: relative; }
+button.hub-open:hover { background: #0000000f; }
+.hub-open[aria-pressed="true"]::after { content: ""; position: absolute; left: 12px; bottom: 0; width: 18px; height: 3px; border-radius: 3px; background: #3a6ea5; }
+.hub-window header { position: relative; }
+.hub-buttons { position: absolute; right: 7px; top: 0; display: flex; }
+.hub-buttons button { display: grid; width: 42px; height: 46px; place-content: center; }
+.hub-buttons button:hover { background: #00000014; }
+.hub-buttons .hub-close:hover { background: #c42b1c; color: #fff; }
+.hub-buttons .hub-close:hover svg { opacity: 1; }
+.hub-window > :not(header) { height: calc(100% - 46px); }
 .hub-draw { height: calc(100% - 46px); display: flex; flex-direction: column; background: #fff; }
 .hub-draw canvas { flex: 1; min-height: 0; width: 100%; touch-action: none; cursor: crosshair; }
 .hub-draw > div { display: flex; align-items: center; gap: 12px; padding: 10px 16px; background: #f4f2ee; }
@@ -57,6 +63,7 @@
 .hub-sum output { grid-column: 1 / -1; padding: 0 10px; font-size: 46px; font-weight: 500; line-height: 62px; text-align: right; font-variant-numeric: tabular-nums; }
 .hub-sum button { border-radius: 10px; background: #fff; font-size: 25px; font-weight: 500; box-shadow: 0 1px 2px #0002; }
 .hub-sum button[data-sign="true"] { background: #e2dfd8; }
+.hub-sum button[aria-pressed="true"] { background: #e08a2e; color: #fff; }
 .hub-sum button:active { transform: scale(0.95); }
 .hub-turn { position: absolute; touch-action: none; cursor: grab; border-radius: 50%; }
 .hub-turn:active { cursor: grabbing; }
@@ -64,3 +71,12 @@
 .hub-reach::-webkit-slider-thumb { appearance: none; width: 20px; height: 20px; border-radius: 50%; background: #f4f3f0; opacity: 0; }
 .hub-reach::-moz-range-thumb { width: 20px; height: 20px; border: 0; border-radius: 50%; background: #f4f3f0; opacity: 0; }
 .hub-reach:hover::-webkit-slider-thumb, .hub-reach:focus-visible::-webkit-slider-thumb { opacity: 1; }
+
+/* The parts of the panel that can be pressed lie over the numbers. */
+.hub-part { position: absolute; z-index: 2; border-radius: 20px; }
+.hub-part:hover { background: #ffffff0d !important; }
+.hub-part[aria-pressed="true"] { box-shadow: inset 0 0 0 2px #ffffff52; }
+.hub-more { position: absolute; z-index: 2; border-radius: 24px; background: #17161a; border: 1px solid #ffffff22; padding: 18px 22px; }
+.hub-list { position: absolute; inset: 0; z-index: 3; border-radius: 24px; background: #18161a; padding: 18px 20px; }
+.hub-list button { width: 100%; height: 84px; display: flex; align-items: center; gap: 18px; padding: 0 14px !important; border-radius: 16px; text-align: left; }
+.hub-list button:hover, .hub-list button[aria-pressed="true"] { background: #ffffff12; }

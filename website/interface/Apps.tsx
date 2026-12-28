@@ -8,18 +8,25 @@ export type Program = 'tasks' | 'draw' | 'sum';
 export const PROGRAMS: { id: Program; name: string; icon: keyof typeof icons; colour: string }[] = [
   { id: 'tasks', name: 'To do', icon: 'List', colour: '#3a6ea5' }, { id: 'draw', name: 'Draw', icon: 'Paintbrush', colour: '#b4553f' }, { id: 'sum', name: 'Calculator', icon: 'Calculator', colour: '#33353a' },
 ];
-/** A window that can be moved, brought to the front and closed. */
-export function Frame({ title, place, move, close, front, z, children }: { title: string; place: Rect; move: (place: Rect) => void; close: () => void; front: () => void; z: number; children: React.ReactNode }) {
+/** A window as in Windows: it can be moved, brought to the front, made small or large, and closed. */
+export function Frame({ title, place, move, front, small, large, close, big, z, children }: { title: string; place: Rect; move: (place: Rect) => void; front: () => void; small: () => void; large: () => void; close: () => void; big: boolean; z: number; children: React.ReactNode }) {
   const held = useRef<{ x: number; y: number; left: number; top: number; scale: number } | null>(null);
+  const at = big ? { x: 0, y: 0, w: WIDE, h: HIGH - 46 } : place;
   return (
-    <div className="hub-window" onPointerDown={front} style={{ left: place.x, top: place.y, width: place.w, height: place.h, zIndex: z }}>
+    <div className="hub-window" onPointerDown={front} style={{ left: at.x, top: at.y, width: at.w, height: at.h, zIndex: z, ...(big ? { borderRadius: 0, paddingTop: 34 } : {}) }}>
       <header
-        onPointerDown={(event) => { if ((event.target as Element).closest('button')) return; event.currentTarget.setPointerCapture(event.pointerId); held.current = { x: event.clientX, y: event.clientY, left: place.x, top: place.y, scale: event.currentTarget.getBoundingClientRect().width / place.w }; }}
+        onDoubleClick={large}
+        onPointerDown={(event) => { if (big || (event.target as Element).closest('button')) return; event.currentTarget.setPointerCapture(event.pointerId); held.current = { x: event.clientX, y: event.clientY, left: place.x, top: place.y, scale: event.currentTarget.getBoundingClientRect().width / place.w }; }}
         onPointerMove={(event) => { const h = held.current; if (h) move({ ...place, x: Math.min(WIDE - 120, Math.max(160 - place.w, h.left + (event.clientX - h.x) / h.scale)), y: Math.min(HIGH - 100, Math.max(34, h.top + (event.clientY - h.y) / h.scale)) }); }}
         onPointerUp={() => { held.current = null; }}
         onPointerCancel={() => { held.current = null; }}
       >
-        <span>{title}</span><button type="button" aria-label={`Close ${title}`} onClick={close} className="hub-close"><icons.X size={22} aria-hidden /></button>
+        <span>{title}</span>
+        <div className="hub-buttons">
+          <button type="button" aria-label={`Minimise ${title}`} onClick={small}><icons.ChevronDown size={20} aria-hidden /></button>
+          <button type="button" aria-label={`${big ? 'Restore' : 'Maximise'} ${title}`} onClick={large}><icons.Square size={16} aria-hidden /></button>
+          <button type="button" aria-label={`Close ${title}`} onClick={close} className="hub-close"><icons.X size={20} aria-hidden /></button>
+        </div>
       </header>
       {children}
     </div>
@@ -78,7 +85,7 @@ export function Sum({ said }: { said: (what: string) => void }) {
   return (
     <div className="hub-sum">
       <output aria-live="polite">{shown}</output>
-      {SIGNS.map((key) => <button key={key} type="button" data-sign={/\D/.test(key)} aria-label={{ '÷': 'divided by', '×': 'times', '−': 'minus', '+': 'plus', C: 'clear', '=': 'equals' }[key] ?? key} onClick={() => press(key)}>{key}</button>)}
+      {SIGNS.map((key) => <button key={key} type="button" data-sign={/\D/.test(key)} aria-pressed={sign !== '' && key === sign} aria-label={{ '÷': 'divided by', '×': 'times', '−': 'minus', '+': 'plus', C: 'clear', '=': 'equals' }[key] ?? key} onClick={() => press(key)}>{key}</button>)}
     </div>
   );
 }
