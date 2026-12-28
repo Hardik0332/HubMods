@@ -40,3 +40,27 @@
 .hub-dial { position: absolute; border-radius: 50%; background: radial-gradient(#444851, #23262c 72%); box-shadow: inset 0 0 0 4px #565b65; }
 .hub-dial::after { content: ""; position: absolute; left: 47%; top: 9%; width: 6%; height: 24%; border-radius: 99px; background: #ffb454; }
 .hub-point { position: absolute; display: grid; place-content: center; border-radius: 18px; background: #141414; color: #fff; }
+
+/* What can be used on the page, and only there. */
+.hub-open { height: 38px; display: flex; align-items: center; gap: 9px; padding: 0 14px 0 5px !important; border-radius: 10px; font-size: 15px !important; font-weight: 550 !important; }
+.hub-open:hover, .hub-open[aria-pressed="true"] { background: #0000000f; }
+.hub-close { display: grid; width: 46px; height: 46px; margin-right: -18px; place-content: center; }
+.hub-close:hover { background: #c42b1c; color: #fff; }
+.hub-window header .hub-close svg { opacity: 1; }
+.hub-draw { height: calc(100% - 46px); display: flex; flex-direction: column; background: #fff; }
+.hub-draw canvas { flex: 1; min-height: 0; width: 100%; touch-action: none; cursor: crosshair; }
+.hub-draw > div { display: flex; align-items: center; gap: 12px; padding: 10px 16px; background: #f4f2ee; }
+.hub-draw > div button { width: 38px; height: 38px; border-radius: 50%; }
+.hub-draw > div button[aria-pressed="true"] { box-shadow: 0 0 0 3px #f4f2ee, 0 0 0 6px #1f2023; }
+.hub-draw > div .hub-clear { width: auto; margin-left: auto; padding: 0 18px !important; border-radius: 10px; background: #1f2023; color: #fff; font-size: 16px; font-weight: 550; }
+.hub-sum { display: grid; grid-template-columns: repeat(4, 1fr); gap: 7px; padding: 12px; height: calc(100% - 46px); grid-template-rows: 66px; grid-auto-rows: 1fr; background: #f4f2ee; }
+.hub-sum output { grid-column: 1 / -1; padding: 0 10px; font-size: 46px; font-weight: 500; line-height: 62px; text-align: right; font-variant-numeric: tabular-nums; }
+.hub-sum button { border-radius: 10px; background: #fff; font-size: 25px; font-weight: 500; box-shadow: 0 1px 2px #0002; }
+.hub-sum button[data-sign="true"] { background: #e2dfd8; }
+.hub-sum button:active { transform: scale(0.95); }
+.hub-turn { position: absolute; touch-action: none; cursor: grab; border-radius: 50%; }
+.hub-turn:active { cursor: grabbing; }
+.hub-reach { position: absolute; inset: 0; width: 100%; height: 40px; margin: 0; appearance: none; background: none; cursor: pointer; }
+.hub-reach::-webkit-slider-thumb { appearance: none; width: 20px; height: 20px; border-radius: 50%; background: #f4f3f0; opacity: 0; }
+.hub-reach::-moz-range-thumb { width: 20px; height: 20px; border: 0; border-radius: 50%; background: #f4f3f0; opacity: 0; }
+.hub-reach:hover::-webkit-slider-thumb, .hub-reach:focus-visible::-webkit-slider-thumb { opacity: 1; }

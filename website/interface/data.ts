@@ -110,6 +110,13 @@ const GAP = 12;
 export const KEY = (WIDE - 9 * GAP) / 8;
 export const keyAt = (i: number): Rect => ({ x: GAP + (i % 8) * (KEY + GAP), y: 53 + Math.floor(i / 8) * (KEY + GAP), w: KEY, h: KEY });
 
+/** The songs of the panel. All of them are free of rights, and none of them is played. */
+export const SONGS = [
+  { name: 'Gymnopédie No. 1', by: 'Erik Satie', long: 216, cover: '' },
+  { name: 'Clair de lune', by: 'Debussy', long: 302, cover: 'radial-gradient(circle at 68% 30%, #f3ead2 0 13%, #31507a 14%, #14233c 70%)' },
+  { name: 'Prelude in C', by: 'Johann Sebastian Bach', long: 138, cover: 'linear-gradient(150deg, #c9793f, #7b3327 55%, #2c1716)' },
+];
+
 /** The window that moves from the monitor to the hub. */
 export const WINDOW: Rect = { x: 212, y: 76, w: 600, h: 420 };
 /** Around its picture there is room for its shadow. */

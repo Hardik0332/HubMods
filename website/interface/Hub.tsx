@@ -1,6 +1,8 @@
 // The three tabs of the hub. Without functions they are only pictures.
+import { useRef } from 'react';
 import * as icons from './icons';
-import { COLOURS, DECKS, HIGH, KEY, keyAt, PANEL, READINGS_AREA, TASKS, WIDE, WINDOW, type App, type Key, type Rect } from './data';
+import { PROGRAMS as OWN, type Program } from './Apps';
+import { COLOURS, DECKS, HIGH, KEY, keyAt, PANEL, READINGS_AREA, SONGS, TASKS, WIDE, WINDOW, type App, type Key, type Rect } from './data';
 import './hub.css';
 
 export type Tab = 'deck' | 'display' | 'panel';
@@ -50,13 +52,17 @@ export function Deck({ app, press, large = false, go }: { app: App; press?: (key
 }
 
 /** The app's other layouts, only as pictures: 8 keys with an info bar, with 4 dials, or 36 keys with 6 dials. */
-export function Mixed({ kind }: { kind: 'info' | 'dials' | 'xl' }) {
+export function Mixed({ kind, press, turn, dials, go }: { kind: 'info' | 'dials' | 'xl'; press?: (key: Key) => void; turn?: (i: number, by: number) => void; dials?: { value: string; angle: number }[]; go?: (tab: Tab) => void }) {
+  const held = useRef<{ i: number; at: number } | null>(null);
+  /** Which way a finger lies from the middle of a dial, in degrees. */
+  const angle = (event: React.PointerEvent) => { const { left, top, width, height } = event.currentTarget.getBoundingClientRect(); return (Math.atan2(event.clientY - top - height / 2, event.clientX - left - width / 2) * 180) / Math.PI; };
   const [across, down, size, left, top, step] = { info: [4, 2, 206, 78, 40, 220], dials: [4, 2, 150, 107, 34, 220], xl: [9, 4, 92, 27, 30, 109] }[kind];
   const all = [...DECKS.browser.slice(0, 24), ...DECKS.document.slice(0, 6), ...DECKS.browser.slice(26)];
   const turns = [['Volume', '42 %'], ['Brightness', '80 %'], ['Zoom', '100 %'], ['Scroll', ''], ['Microphone', 'On'], ['Undo', '']];
   const bar = { info: { x: 336, y: 504, w: 352, h: 72 }, dials: { x: 72, y: 368, w: 880, h: 68 }, xl: { x: 27, y: 452, w: 964, h: 50 } }[kind];
   const count = { info: 0, dials: 4, xl: 6 }[kind];
   const round = kind === 'xl' ? 74 : 124;
+  const Tag = press ? 'button' : 'div';
   return (
     <div className="hub">
       {Array.from({ length: across * down }, (_, i) => {
@@ -65,16 +71,30 @@ export function Mixed({ kind }: { kind: 'info' | 'dials' | 'xl' }) {
         const part = size / KEY;
         const high = kind === 'info' ? 224 : kind === 'dials' ? 164 : 105;
         return (
-          <div key={i} className="hub-key" style={{ ...at({ x: left + (i % across) * step, y: top + Math.floor(i / across) * high, w: size, h: size }), background: `linear-gradient(135deg, ${from}, ${to})` }}>
+          <Tag key={i} {...(press ? { type: 'button' as const, onClick: () => press(key) } : {})} className="hub-key" style={{ ...at({ x: left + (i % across) * step, y: top + Math.floor(i / across) * high, w: size, h: size }), background: `linear-gradient(135deg, ${from}, ${to})` }}>
             {key.icon[0] === '=' ? <b style={{ fontSize: 29 * part }}>{key.icon.slice(1)}</b> : <Icon name={key.icon} stroke={1.6} />}
             <span style={{ fontSize: 15 * part }}>{key.label}</span>
-          </div>
+          </Tag>
         );
       })}
       <div className={`hub-strip ${kind === 'xl' ? 'six' : ''}`} style={at(bar)}>
-        {kind === 'info' ? <div style={{ gridAutoFlow: 'column', justifyContent: 'space-between', alignItems: 'center', fontSize: 30 }}>10:24<em style={{ fontSize: 20 }}>Fri 25 Dec</em></div> : turns.slice(0, count).map(([name, value]) => <div key={name} style={{ gridAutoFlow: 'column', justifyContent: 'space-between' }}>{name}<em>{value}</em></div>)}
+        {kind === 'info' ? <div style={{ gridAutoFlow: 'column', justifyContent: 'space-between', alignItems: 'center', fontSize: 30 }}>10:24<em style={{ fontSize: 20 }}>Fri 25 Dec</em></div> : turns.slice(0, count).map(([name, value], i) => <div key={name} style={{ gridAutoFlow: 'column', justifyContent: 'space-between' }}>{name}<em>{dials?.[i]?.value ?? value}</em></div>)}
       </div>
-      {Array.from({ length: count }, (_, i) => <i key={i} className="hub-dial" style={{ left: bar.x + (bar.w / count) * (i + 0.5) - round / 2, top: kind === 'xl' ? 514 : 454, width: round, height: round, transform: `rotate(${[-60, 40, 0, 110, -20, 75][i]}deg)` }} />)}
+      {Array.from({ length: count }, (_, i) => {
+        const place = { left: bar.x + (bar.w / count) * (i + 0.5) - round / 2, top: kind === 'xl' ? 514 : 454, width: round, height: round };
+        const look = (by: number) => ({ transform: `rotate(${by}deg)` });
+        if (!turn) return <i key={i} className="hub-dial" style={{ ...place, ...look([-60, 40, 0, 110, -20, 75][i]) }} />;
+        return (
+          <button
+            key={i} type="button" role="slider" aria-label={turns[i][0]} aria-valuetext={dials?.[i]?.value} aria-valuenow={dials?.[i]?.angle ?? 0} className="hub-turn" style={place}
+            onPointerDown={(event) => { event.currentTarget.setPointerCapture(event.pointerId); held.current = { i, at: angle(event) }; }}
+            onPointerMove={(event) => { const h = held.current; if (h?.i !== i) return; const now = angle(event); turn(i, ((now - h.at + 540) % 360) - 180); h.at = now; }}
+            onPointerUp={() => { held.current = null; }} onPointerCancel={() => { held.current = null; }}
+            onKeyDown={(event) => { const by = { ArrowRight: 15, ArrowUp: 15, ArrowLeft: -15, ArrowDown: -15 }[event.key]; if (by) { event.preventDefault(); turn(i, by); } }}
+          ><i className="hub-dial" style={{ inset: 0, ...look(dials?.[i]?.angle ?? 0) }} /></button>
+        );
+      })}
+      {go && <Ways now="deck" go={go} />}
       {kind === 'info' && [78, 712].map((x, i) => <div key={x} className="hub-point" style={{ left: x, top: 504, width: 234, height: 72 }}><Icon name={i ? 'ChevronRight' : 'ChevronLeft'} size={44} stroke={2.4} /></div>)}
     </div>
   );
@@ -91,26 +111,32 @@ function Paper() {
   );
 }
 
+export function Tasks({ done, tick }: { done: readonly boolean[]; tick?: (i: number) => void }) {
+  return (
+    <ul>
+      {TASKS.map(([name], i) => {
+        const inside = <><Icon name={done[i] ? 'CircleCheck' : 'Circle'} size={27} stroke={2} />{name}</>;
+        return <li key={name}>{tick ? <button type="button" aria-pressed={done[i]} className={done[i] ? 'done' : ''} onClick={() => tick(i)}>{inside}</button> : <div className={done[i] ? 'done' : ''}>{inside}</div>}</li>;
+      })}
+    </ul>
+  );
+}
+
 export function Window({ done, tick, place = WINDOW, hold }: { done: readonly boolean[]; tick?: (i: number) => void; place?: Rect; hold?: React.HTMLAttributes<HTMLElement> }) {
   return (
     <div className="hub-window" style={at(place)}>
       <header {...hold}><span>To do</span><Icon name="ChevronDown" size={20} /><Icon name="Square" size={16} /><Icon name="X" size={20} /></header>
-      <ul>
-        {TASKS.map(([name], i) => {
-          const inside = <><Icon name={done[i] ? 'CircleCheck' : 'Circle'} size={27} stroke={2} />{name}</>;
-          return <li key={name}>{tick ? <button type="button" aria-pressed={done[i]} className={done[i] ? 'done' : ''} onClick={() => tick(i)}>{inside}</button> : <div className={done[i] ? 'done' : ''}>{inside}</div>}</li>;
-        })}
-      </ul>
+      <Tasks done={done} tick={tick} />
     </div>
   );
 }
 const PROGRAMS: [string, string][] = [['Folder', '#d8923c'], ['Globe', '#3a6ea5'], ['SquareTerminal', '#33353a'], ['FileText', '#3d7f6b'], ['Music', '#b4553f'], ['Settings', '#777a80']];
-export function Display({ children, go }: { children?: React.ReactNode; go?: (tab: Tab) => void }) {
+export function Display({ children, go, open, opened = [] }: { children?: React.ReactNode; go?: (tab: Tab) => void; open?: (id: Program) => void; opened?: Program[] }) {
   return (
     <div className="hub">
       <Paper />
       {children}
-      <div className="hub-task">{PROGRAMS.map(([name, colour]) => <i key={name} style={{ background: colour }}><Icon name={name} size={18} /></i>)}<time>10:24</time></div>
+      <div className="hub-task">{open ? OWN.map(({ id, name, icon, colour }) => <button key={id} type="button" onClick={() => open(id)} aria-pressed={opened.includes(id)} className="hub-open"><i style={{ background: colour }}><Icon name={icon} size={18} /></i>{name}</button>) : PROGRAMS.map(([name, colour]) => <i key={name} style={{ background: colour }}><Icon name={name} size={18} /></i>)}<time>10:24</time></div>
       <Ways now="display" go={go} />
     </div>
   );
@@ -118,7 +144,11 @@ export function Display({ children, go }: { children?: React.ReactNode; go?: (ta
 
 const clock = (s: number) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`;
 /** Without `readings` the places of the numbers stay empty: the 3D screen draws them itself. */
-export function Panel({ readings, plays = true, second = 78, play, go, ways = true }: { ways?: boolean; readings?: React.Ref<HTMLCanvasElement>; plays?: boolean; second?: number; play?: () => void; go?: (tab: Tab) => void }) {
+type Player = { song: number; volume: number; skip: (by: number) => void; seek: (share: number) => void; loud: (share: number) => void };
+export function Panel({ readings, plays = true, second = 78, play, go, ways = true, player }: { ways?: boolean; readings?: React.Ref<HTMLCanvasElement>; plays?: boolean; second?: number; play?: () => void; go?: (tab: Tab) => void; player?: Player }) {
+  const { name, by, long, cover } = SONGS[player?.song ?? 0];
+  /** A bar that can be moved with a finger, a little higher than it looks. */
+  const reach = (label: string, value: number, to: (share: number) => void) => <input type="range" min={0} max={100} value={Math.round(value)} aria-label={label} onChange={(event) => to(Number(event.target.value) / 100)} className="hub-reach" />;
   const { music, memory } = PANEL;
   const round = { position: 'absolute', left: 116, top: 280, width: 66, height: 66, borderRadius: 66, background: '#f4f3f0', color: '#111', display: 'grid', placeContent: 'center' } as const;
   const inside = <Icon name={plays ? 'Pause' : 'Play'} size={28} stroke={2.4} />;
@@ -134,18 +164,19 @@ export function Panel({ readings, plays = true, second = 78, play, go, ways = tr
         </div>
       </div>
       <div className="hub-card" style={at(music)}>
-        <div style={{ position: 'absolute', left: 24, top: 24, width: 190, height: 190, borderRadius: 18, overflow: 'hidden' }}>{/* eslint-disable-next-line @next/next/no-img-element */}<img src="/textures/cover.webp" alt="" width={190} height={190} /></div>
+        <div style={{ position: 'absolute', left: 24, top: 24, width: 190, height: 190, borderRadius: 18, overflow: 'hidden' }}>{cover ? <i style={{ display: 'block', height: 190, background: cover }} /> : /* eslint-disable-next-line @next/next/no-img-element */ <img src="/textures/cover.webp" alt="" width={190} height={190} />}</div>
         <div style={{ position: 'absolute', left: 238, top: 76 }}>
           <div className="hub-label" style={{ color: '#e39b62' }}>NOW PLAYING</div>
-          <div style={{ fontSize: 31, fontWeight: 650, letterSpacing: '-0.02em', margin: '7px 0 4px' }}>Gymnopédie No. 1</div>
-          <div style={{ fontSize: 19, color: '#a5a5aa' }}>Erik Satie</div>
+          <div style={{ fontSize: 31, fontWeight: 650, letterSpacing: '-0.02em', margin: '7px 0 4px' }}>{name}</div>
+          <div style={{ fontSize: 19, color: '#a5a5aa' }}>{by}</div>
         </div>
-        <div className="hub-bar" style={{ position: 'absolute', left: 24, right: 24, top: 238 }}><i style={{ width: `${(second / 216) * 100}%` }} /></div>
-        <div style={{ position: 'absolute', left: 24, right: 24, top: 252, display: 'flex', justifyContent: 'space-between', fontSize: 14, color: '#a5a5aa', fontVariantNumeric: 'tabular-nums' }}><span>{clock(second)}</span><span>3:36</span></div>
-        <div style={{ position: 'absolute', left: 48, top: 299 }}><Icon name="SkipBack" size={28} stroke={2} /></div>
+        <div className="hub-bar" style={{ position: 'absolute', left: 24, right: 24, top: 238 }}><i style={{ width: `${(second / long) * 100}%` }} /></div>
+        {player && <div style={{ position: 'absolute', left: 24, right: 24, top: 222 }}>{reach('Place in the song', (second / long) * 100, player.seek)}</div>}
+        <div style={{ position: 'absolute', left: 24, right: 24, top: 252, display: 'flex', justifyContent: 'space-between', fontSize: 14, color: '#a5a5aa', fontVariantNumeric: 'tabular-nums' }}><span>{clock(second)}</span><span>{clock(long)}</span></div>
+        {player ? <button type="button" aria-label="Song before" onClick={() => player.skip(-1)} style={{ position: 'absolute', left: 34, top: 285, padding: 14 }}><Icon name="SkipBack" size={28} stroke={2} /></button> : <div style={{ position: 'absolute', left: 48, top: 299 }}><Icon name="SkipBack" size={28} stroke={2} /></div>}
         {play ? <button type="button" aria-label={plays ? 'Pause' : 'Play'} onClick={play} style={round}>{inside}</button> : <div style={round}>{inside}</div>}
-        <div style={{ position: 'absolute', left: 222, top: 299 }}><Icon name="SkipForward" size={28} stroke={2} /></div>
-        <div style={{ position: 'absolute', left: 340, right: 28, top: 301, display: 'flex', alignItems: 'center', gap: 16 }}><Icon name="Volume2" size={24} stroke={2} /><div className="hub-bar" style={{ flex: 1 }}><i style={{ width: '42%' }} /></div></div>
+        {player ? <button type="button" aria-label="Next song" onClick={() => player.skip(1)} style={{ position: 'absolute', left: 208, top: 285, padding: 14 }}><Icon name="SkipForward" size={28} stroke={2} /></button> : <div style={{ position: 'absolute', left: 222, top: 299 }}><Icon name="SkipForward" size={28} stroke={2} /></div>}
+        <div style={{ position: 'absolute', left: 340, right: 28, top: 301, display: 'flex', alignItems: 'center', gap: 16 }}><Icon name="Volume2" size={24} stroke={2} /><div style={{ flex: 1, position: 'relative' }}><div className="hub-bar"><i style={{ width: `${player?.volume ?? 42}%` }} /></div>{player && <div style={{ position: 'absolute', inset: '-19px 0 auto' }}>{reach('Volume', player.volume, player.loud)}</div>}</div></div>
       </div>
       {([['cpu', 'CPU', '#3fc9b5'], ['gpu', 'GPU', '#9ccc4e'], ['ram', 'RAM', '#c7a6f2'], ['net', 'NETWORK', '#f0a948']] as const).map(([name, label, colour]) => (
         <div key={name} className="hub-card" style={at(PANEL[name])}><div className="hub-label" style={{ position: 'absolute', left: 16, top: 14, color: colour }}>{label}</div></div>
