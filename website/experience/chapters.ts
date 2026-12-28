@@ -25,11 +25,11 @@ export type Light = { sky: [string, number]; key: [string, number]; glow: [strin
 /** Light mode: the sun shines in, and the lamps are off. Dark mode: it is evening, and they are on. */
 export type Lights = { day: Light; evening: Light };
 
-const DAY: Light = { sky: ['#dfe8f5', 0.74], key: ['#ffe6c4', 2.4], glow: ['#ffb45c', 0], inside: ['#ffd6a6', 0.4], mirror: ['#ffffff', 0.9], wall: ['#ffffff', 1], screens: 0.3, monitor: 0.7, lift: 0.2, shape: 1, rays: 1, turn: 0 };
-const EVENING: Light = { sky: ['#b9c0cc', 0.15], key: ['#b8c8e4', 0.13], glow: ['#ffb468', 1.55], inside: ['#ffae5c', 1], mirror: ['#ffc083', 0.34], wall: ['#b9b4b0', 0.62], screens: 1.5, monitor: 0.4, lift: 0, shape: 1, rays: 0, turn: 30 };
+const DAY: Light = { sky: ['#c3d9f8', 0.42], key: ['#ffd5a0', 3.2], glow: ['#ffb45c', 0], inside: ['#ffd6a6', 0.4], mirror: ['#ffffff', 0.9], wall: ['#ffffff', 1], screens: 0.3, monitor: 0.7, lift: 0.095, shape: 1, rays: 1, turn: 0 };
+const EVENING: Light = { sky: ['#a8caff', 0.22], key: ['#a3cbff', 0.46], glow: ['#ffb675', 1.9], inside: ['#ffae5c', 1], mirror: ['#c7dcff', 0.6], wall: ['#b9b4b0', 0.62], screens: 1.5, monitor: 0.54, lift: 0, shape: 1, rays: 0.38, turn: 30 };
 const WIDE: Lights = { day: DAY, evening: EVENING };
 /** The first light, before it moves over the desk. */
-const FIRST: Lights = { day: { ...DAY, turn: -40 }, evening: EVENING };
+const FIRST: Lights = { day: { ...DAY, turn: -40, rays: 1.6 }, evening: { ...EVENING, rays: 0.68 } };
 /** Close to the hub, the room steps back a little. */
 const CLOSE: Lights = {
   day: { ...DAY, sky: ['#e3eaf4', 0.6], key: ['#ffecd2', 1.25], screens: 0.6, rays: 0.35, mirror: ['#ffffff', 1.3], turn: 100 },
@@ -81,19 +81,19 @@ const SQUARE: Close = { fill: 0.5, high: 0.62, shift: [0.18, -0.02] };
 const SQUARE_TALL: Close = { fill: 0.88, shift: [0, 0.13] };
 
 /** The start: close to the hub, with the desk and the wall behind it. */
-const START: Close = { fill: 0.29, high: 0.5, yaw: -36, pitch: 3, fov: 58, shift: [0.11, -0.09] };
-const START_TALL: Close = { fill: 0.78, yaw: -17, pitch: 1, fov: 38, shift: [0.015, 0.17] };
+const START: Close = { fill: 0.342, high: 0.54, yaw: -35, pitch: -2, fov: 53, shift: [0.138, 0.012] };
+const START_TALL: Close = { fill: 0.78, yaw: -19, pitch: -2, fov: 40, shift: [0.015, 0.2] };
 
 export const chapters: Chapter[] = [
   {
-    id: 'arrival', length: 120, stands: 'left', light: FIRST, lens: 3.5, rest: [0, 0.5], text: [0, 0.62],
+    id: 'arrival', length: 120, stands: 'left', light: FIRST, lens: 1.7, rest: [0, 0.5], text: [0, 0.62],
     view: START, tall: START_TALL,
     hub: [[0, 'deck-browser']], monitor: [[0, 'app']],
   },
   {
-    id: 'setup', length: 130, stands: 'top', light: WIDE, lens: 16,
-    view: { eye: [1.12, 0.56, 1.5], look: [-0.06, 0.2, -0.02], wide: 1.5, shift: [0, -0.2] },
-    tall: { eye: [0.8, 0.52, 1.25], look: [0.02, 0.14, 0], wide: 0.66, shift: [0, -0.2] },
+    id: 'setup', length: 130, stands: 'top', light: WIDE, lens: 3.5,
+    view: { eye: [0.93, 0.72, 1.6], look: [-0.073, 0.181, -0.02], wide: 1.69, shift: [0, -0.133] },
+    tall: { eye: [0.82, 0.74, 1.48], look: [-0.112, 0.16, 0], wide: 1.23, shift: [0, -0.116] },
     flat: { eye: [1.02, 0.5, 1.42], look: [-0.06, 0.2, -0.02], wide: 1.6, shift: [0.17, -0.04] },
   },
   {
@@ -147,13 +147,13 @@ export const chapters: Chapter[] = [
     flat: { eye: [0, 0.36, 1.42], look: [0, 0.1, -0.21], wide: 1.7, shift: [0.2, -0.03], along: 0.6 },
   },
   {
-    id: 'how', length: 190, stands: 'top', light: WIDE, lens: 16, rest: [0.42, 0.8], text: [0.36, 0.86],     view: { eye: [0.5, 0.5, 1.62], look: [-0.24, 0.16, -0.02], wide: 1.95, shift: [0, -0.2] },
+    id: 'how', length: 190, stands: 'top', light: WIDE, lens: 3.5, rest: [0.42, 0.8], text: [0.36, 0.86],     view: { eye: [0.5, 0.5, 1.62], look: [-0.24, 0.16, -0.02], wide: 1.95, shift: [0, -0.2] },
     tall: { eye: [0.35, 0.55, 1.7], look: [-0.24, 0.16, 0], wide: 0.8, shift: [0, -0.22] },
     flat: { eye: [0.46, 0.46, 1.5], look: [-0.2, 0.19, -0.02], wide: 1.9, shift: [0.17, -0.04] },
     hub: [[0.1, 'deck-browser']], monitor: [[0.1, 'app']],
   },
   {
-    id: 'download', length: 130, stands: 'top', light: WIDE, lens: 20, rest: [0.4, 1], text: [0.34, 1.6],
+    id: 'download', length: 130, stands: 'top', light: WIDE, lens: 8, rest: [0.4, 1], text: [0.34, 1.6],
     view: ARRIVAL, tall: ARRIVAL_TALL, flat: ARRIVAL_FLAT,
   },
 ];

@@ -159,6 +159,11 @@ const viewFor = ({ view, tall, flat }: (typeof chapters)[number], shape: Shape) 
 /** Where the line of Before / After rests: in the middle of the desk, wherever that is. */
 export const middleOf = (shape: Shape) => 0.5 + (viewFor(chapters.find(({ id }) => id === 'compare')!, shape).shift?.[0] ?? 0);
 
+// Look briefly towards the tower as the desk comes into view. Using the
+// same curve for focus and framing keeps reverse scrolling in sync.
+const reveal = (view: number) => smooth(inside(.065, .51, view)) * (1 - smooth(inside(.51, .97, view)));
+const tower = new THREE.Vector3(-.59, .235, -.03);
+
 /** The camera's way for a window of this shape: one smooth curve through all views. */
 export function wayFor(aspect: number, shape: Shape = aspect < 0.8 ? 'tall' : 'wide') {
   const poses = chapters.map((chapter) => poseOf(viewFor(chapter, shape), aspect));
@@ -179,6 +184,16 @@ export function wayFor(aspect: number, shape: Shape = aspect < 0.8 ? 'tall' : 'w
     out.fov = poses[i].fov + (poses[i + 1].fov - poses[i].fov) * t;
     out.roll = poses[i].roll + (poses[i + 1].roll - poses[i].roll) * t;
     out.shift.lerpVectors(poses[i].shift, poses[i + 1].shift, t);
+    if (i === 0) {
+      const arc = reveal(t);
+      out.eye.x -= .31 * arc;
+      out.eye.z -= .085 * arc;
+      out.look.x -= (shape === 'tall' ? .258 : .33) * arc;
+      out.look.y += (shape === 'tall' ? .076 : .04) * arc;
+      out.shift.x -= .044 * arc;
+      out.fov -= 3.5 * arc;
+      out.roll += .008 * arc;
+    }
     if (slid) { const by = slid * (poses[ANYWHERE].slide ?? 0); out.eye.x += by; out.look.x += by; }
     return out;
   };
@@ -213,6 +228,7 @@ const FOCUS = [HUB.middle, new THREE.Vector3(SIDE.x, 0.08, SIDE.z + 0.02)];
 export const hubFar = ({ eye, look }: Pose, view = 0) => {
   const way = look.clone().sub(eye).normalize();
   const [hub, others] = FOCUS.map((point) => point.clone().sub(eye).dot(way));
+  if (view < 1) return THREE.MathUtils.lerp(hub, tower.clone().sub(eye).dot(way), reveal(view));
   return hub + (others - hub) * smooth(1 - Math.abs(view - ANYWHERE));
 };
 export const newPose = (): Pose => ({ eye: new THREE.Vector3(), look: new THREE.Vector3(), fov: FOV, shift: new THREE.Vector2(), roll: 0 });
@@ -339,7 +355,7 @@ export function openAt(view: number) {
   const u = Math.min(chapters.length - 1, Math.max(0, view));
   const i = Math.min(chapters.length - 2, Math.floor(u));
   const [a, b] = [chapters[i].lens ?? 0, chapters[i + 1].lens ?? 0];
-  return (a + (b - a) * (u - i)) / 1000;
+  return (a + (b - a) * (u - i) + 2.2 * reveal(u)) / 1000;
 }
 /** The light of Before. */
 export const oldLamps = (dark: number, out: Lamps) => mixLamps(out, old.day, old.evening, dark);
