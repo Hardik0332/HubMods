@@ -6,7 +6,7 @@ const [weak, phone] = ['weak', 'phone'].map((each) => words.includes(each));
 const scale = Number(words.find((each) => /^[\d.]+$/.test(each)) ?? 1);
 const ids = words.filter((each) => chapters.some(({ id }) => id === each));
 const step = words.find((each) => /^step-?\d+$/.test(each)); // a certain step of sharpness: step0 is the best, step-1 the lowest
-const still = words.includes('still'); // while only the fans and the air move
+const still = words.includes('still'); // `mean`: for phones that glide, where each picture does another part of the work // while only the fans and the air move
 const site = await serve();
 const { browser, tab } = await open('about:blank', { dark: words.includes('dark'), ...(phone ? { width: 412, height: 860, touch: true } : {}), scale, more: weak ? ['--force_low_power_gpu'] : [] });
 await tab.addInitScript(() => {
@@ -55,13 +55,13 @@ if (step) { await tab.evaluate((detail) => dispatchEvent(new CustomEvent('hubmod
 for (const id of ids.length ? ids : ['arrival', 'setup', 'compare', 'deck', 'anywhere']) {
   await place(tab, restOf(chapters.findIndex((each) => each.id === id)));
   await tab.waitForTimeout(500);
-  const rows = await tab.evaluate(async (still) => {
+  const rows = await tab.evaluate(async ([still, mean]) => {
     window.steps = new Map(); window.timing = true; window.pictures = 0;
     const from = scrollY;
-    for (let i = 0; i < 24; i++) { if (!still) scrollTo(0, from + (i % 2)); await new Promise((done) => setTimeout(done, 90)); }
+    for (let i = 0; i < 24; i++) { if (!still) scrollTo(0, from + (i % 2)); await new Promise((done) => setTimeout(done, mean ? 40 : 90)); }
     window.timing = false; await new Promise((done) => setTimeout(done, 500));
-    return [...window.steps].map(([name, frames]) => { const all = [...frames.values()].sort((a, b) => a - b); return [name, still ? all.reduce((a, b) => a + b, 0) / Math.max(1, window.pictures) : all[all.length >> 1], all.length]; });
-  }, still);
+    return [...window.steps].map(([name, frames]) => { const all = [...frames.values()].sort((a, b) => a - b); return [name, still || mean ? all.reduce((a, b) => a + b, 0) / Math.max(1, window.pictures) : all[all.length >> 1], all.length]; });
+  }, [still, words.includes('mean')]);
   const seen = rows.filter(([, , count]) => count > 5).sort((a, b) => b[1] - a[1]);
   console.log(`${id}: ${seen.reduce((sum, [, ms]) => sum + ms, 0).toFixed(1)} ms = ${seen.map(([name, ms]) => `${name} ${ms.toFixed(1)}`).join(', ')}`);
 }

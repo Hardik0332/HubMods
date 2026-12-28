@@ -28,7 +28,7 @@ const lost = async () => {
 const back = async () => {
   const step = (tab) => tab.evaluate(() => parseInt(document.documentElement.dataset.step, 10));
   const { browser, tab } = await open(site.address, { width: 390, height: 844, scale: 3, touch: true }); await settled(tab); const [first, full] = [await step(tab), await canvas(tab)];
-  await travel(tab, 5, 48); const low = await step(tab); check('a slow moment: fewer points while moving', low > first, `step ${first} to ${low}`);
+  await travel(tab, 6, 48); check('a slow processor: fewer points do not help, so it stays sharp', (await step(tab)) <= first + 1, `step ${first} to ${await step(tab)}`);
   check('and still every point of the screen at rest', (await canvas(tab)) === full && full === 1170, `${full}`);
   for (let k = 0; k < 7 && (await step(tab)) > 0; k++) { await travel(tab, k ? 6 : 14); await tab.waitForTimeout(1200); }
   check('smooth again: as sharp as it can be', (await step(tab)) === 0, `step ${await step(tab)}`); await browser.close();
