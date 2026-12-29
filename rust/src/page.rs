@@ -19,7 +19,7 @@ use log::{info, warn};
 use serde_json::{Map, Value, json};
 use tokio::net::TcpListener;
 use tokio::sync::mpsc::{UnboundedSender, unbounded_channel};
-use tokio::time::interval;
+use tokio::time::{interval, interval_at};
 use tokio_util::sync::CancellationToken;
 
 use crate::clock::minute_of_day;
@@ -54,6 +54,8 @@ const TELL_LOAD: Duration = Duration::from_secs(600);
 const LONGEST_MESSAGE: usize = 4096;
 /// A page that says nothing for longer is asked whether it is still there.
 const QUIET: Duration = Duration::from_secs(10);
+/// So often a page hears that this PC is still there.
+const ALIVE: Duration = Duration::from_secs(5);
 const ANSWER_TIME: Duration = Duration::from_secs(5);
 
 /// All files of the page, by name.
@@ -999,9 +1001,11 @@ impl HubPage {
             let _ = sink.close().await;
         });
         let (mut tick, mut heard, mut asked) = (interval(Duration::from_secs(1)), Instant::now(), None::<Instant>);
+        let mut alive = interval_at(tokio::time::Instant::now() + ALIVE, ALIVE);
         loop {
             tokio::select! {
                 () = end.cancelled() => break,
+                _ = alive.tick() => { let _ = out.send(text(&json!({"t": "alive"}))); }
                 _ = tick.tick() => match asked {
                     Some(asked) if asked.elapsed() > ANSWER_TIME => break,
                     None if heard.elapsed() > QUIET => {

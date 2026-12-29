@@ -33,12 +33,24 @@ pub enum Wish {
     Quit,
 }
 
+/// What Windows does with the PC.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Power {
+    /// It is about to sleep, or to shut down. Windows waits for a moment.
+    Leaves,
+    /// It woke up, perhaps only by itself.
+    Wakes,
+    /// And somebody is there.
+    UserIsBack,
+}
+
 type Hear = Box<dyn Fn(Wish)>;
 
 struct Shared {
     hear: Hear,
     /// What is chosen and whether the Hub is to show it, for the marks in the menu.
     shows: Box<dyn Fn() -> (Mode, bool)>,
+    power: Box<dyn Fn(Power)>,
     /// What Windows says when its bar starts anew, after a crash of Explorer.
     bar_is_back: u32,
 }
@@ -51,11 +63,20 @@ pub struct Tray(HWND);
 
 impl Tray {
     /// Belongs to the thread that made it, which has to handle Windows' messages.
-    pub fn new(hear: impl Fn(Wish) + 'static, shows: impl Fn() -> (Mode, bool) + 'static) -> Result<Self, Error> {
+    pub fn new(
+        hear: impl Fn(Wish) + 'static,
+        shows: impl Fn() -> (Mode, bool) + 'static,
+        power: impl Fn(Power) + 'static,
+    ) -> Result<Self, Error> {
         unsafe {
             let program = GetModuleHandleW(None)?.into();
             let bar_is_back = RegisterWindowMessageW(w!("TaskbarCreated"));
-            SHARED.set(Some(Shared { hear: Box::new(hear), shows: Box::new(shows), bar_is_back }));
+            SHARED.set(Some(Shared {
+                hear: Box::new(hear),
+                shows: Box::new(shows),
+                power: Box::new(power),
+                bar_is_back,
+            }));
             let class =
                 WNDCLASSW { lpfnWndProc: Some(handle), hInstance: program, lpszClassName: CLASS, ..Default::default() };
             RegisterClassW(&class);
@@ -181,6 +202,14 @@ fn menu(window: HWND) -> Option<Wish> {
     }
 }
 
+fn tell(power: Power) {
+    SHARED.with_borrow(|shared| {
+        if let Some(shared) = shared {
+            (shared.power)(power);
+        }
+    });
+}
+
 extern "system" fn handle(window: HWND, message: u32, word: WPARAM, long: LPARAM) -> LRESULT {
     match message {
         ICON => match long.0 as u32 {
@@ -194,6 +223,16 @@ extern "system" fn handle(window: HWND, message: u32, word: WPARAM, long: LPARAM
         },
         SHOW => hear(Wish::Open),
         END => hear(Wish::Quit),
+        WM_POWERBROADCAST => {
+            match word.0 as u32 {
+                PBT_APMSUSPEND => tell(Power::Leaves),
+                PBT_APMRESUMEAUTOMATIC => tell(Power::Wakes),
+                PBT_APMRESUMESUSPEND => tell(Power::UserIsBack),
+                _ => {}
+            }
+            return LRESULT(1);
+        }
+        WM_ENDSESSION if word.0 != 0 => tell(Power::Leaves),
         _ if SHARED.with_borrow(|shared| shared.as_ref().is_some_and(|shared| shared.bar_is_back == message)) => {
             add(window);
         }

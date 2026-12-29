@@ -1,13 +1,14 @@
 //! Opens the page on the Hub and keeps it there.
 
 use std::net::{IpAddr, Ipv4Addr, UdpSocket};
+use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::{Arc, Mutex, MutexGuard};
 use std::time::{Duration, Instant};
 
 use log::{info, warn};
 use serde_json::json;
 use tokio::sync::Notify;
-use tokio::time::timeout;
+use tokio::time::{sleep, timeout};
 
 use crate::cast::{self, DASHCAST, Showing};
 use crate::find;
@@ -228,6 +229,12 @@ pub struct Keeper {
     /// Another Hub was chosen, or it should show something else.
     pub changed: Notify,
     pace: Pace,
+    /// The PC sleeps or shuts down, so the Hub is not to show anything of ours.
+    resting: AtomicBool,
+    /// How often it did.
+    rests: AtomicU64,
+    /// The connection to the Hub is from before that and leads nowhere.
+    stale: AtomicBool,
 }
 
 /// The Hub we are connected to.
@@ -244,9 +251,19 @@ struct Current<H> {
 impl Keeper {
     /// Opening the page normally takes a few seconds.
     const SLOW: Duration = Duration::from_secs(25);
+    const GIVES_UP: Duration = Duration::from_millis(1500);
 
     pub fn new(settings: Arc<Mutex<Settings>>, page: HubPage, pace: Pace) -> Self {
-        Self { settings, page, state: Mutex::default(), changed: Notify::new(), pace }
+        Self {
+            settings,
+            page,
+            state: Mutex::default(),
+            changed: Notify::new(),
+            pace,
+            resting: AtomicBool::new(false),
+            rests: AtomicU64::new(0),
+            stale: AtomicBool::new(false),
+        }
     }
 
     fn settings(&self) -> MutexGuard<'_, Settings> {
@@ -269,15 +286,53 @@ impl Keeper {
         state.0 = new;
     }
 
+    /// Takes the page off the Hub, because the PC is about to sleep or to shut down. Windows only
+    /// waits for two seconds, so this gives up before. Returns a number for `wake_if_still`.
+    pub async fn rest(&self) -> u64 {
+        self.resting.store(true, Ordering::Relaxed);
+        let number = self.rests.fetch_add(1, Ordering::Relaxed) + 1;
+        self.changed.notify_one();
+        let end = Instant::now() + Self::GIVES_UP;
+        while self.is_there() && Instant::now() < end {
+            sleep(Duration::from_millis(20)).await;
+        }
+        info!(
+            "the PC sleeps or ends, {}",
+            if self.is_there() { "but the Hub still shows the page" } else { "the Hub is free" }
+        );
+        number
+    }
+
+    /// The user is back: the page may be shown again.
+    pub fn wake(&self) {
+        if self.resting.swap(false, Ordering::Relaxed) {
+            info!("the PC is back");
+            self.stale.store(true, Ordering::Relaxed);
+            self.changed.notify_one();
+        }
+    }
+
+    /// The same, unless it has slept again since.
+    pub fn wake_if_still(&self, number: u64) {
+        if self.rests.load(Ordering::Relaxed) == number {
+            self.wake();
+        }
+    }
+
+    fn is_there(&self) -> bool {
+        self.page.on_hub() || matches!(self.state(), HubState::Showing | HubState::Opening)
+    }
+
     /// Until it is cancelled.
     pub async fn run<N: Network>(&self, network: &N) {
         let mut current: Option<Current<N::Hub>> = None;
         loop {
             let (choice, wanted) = {
                 let settings = self.settings();
-                (settings.hub(), settings.show())
+                (settings.hub(), settings.show() && !self.resting.load(Ordering::Relaxed))
             };
-            if current.as_ref().is_some_and(|current| current.host != choice.host) {
+            let stale = self.stale.swap(false, Ordering::Relaxed);
+            if stale || current.as_ref().is_some_and(|current| current.host != choice.host) {
                 current = None;
             }
             if choice.host.is_empty() {
@@ -305,7 +360,10 @@ impl Keeper {
                     self.find(network, &choice).await;
                 }
             }
-            let _ = timeout(self.pace.poll, self.changed.notified()).await;
+            // Whether it is gone has to be known soon then.
+            let leaves = self.resting.load(Ordering::Relaxed) && self.is_there();
+            let pause = if leaves { self.pace.poll.min(Duration::from_millis(200)) } else { self.pace.poll };
+            let _ = timeout(pause, self.changed.notified()).await;
         }
     }
 

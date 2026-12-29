@@ -208,6 +208,126 @@ async fn leaves_another_device_alone() {
     assert_eq!(kept, ("127.0.0.3".into(), HUB.into(), opened(&[("127.0.0.2", 0), ("127.0.0.3", 1)])));
 }
 
+// ---- a PC that sleeps
+
+/// A Hub that shows what it is told, with the page connected as long as it shows that.
+#[derive(Clone, Default)]
+struct Stand {
+    shows: Arc<Mutex<bool>>,
+    stuck: bool,
+    /// Every connection to it, every opening and every closing.
+    log: Arc<Mutex<Vec<&'static str>>>,
+}
+
+impl Remote for Stand {
+    fn showing(&self) -> Option<Showing> {
+        let app = if *self.shows.lock().unwrap() { PAGE } else { CLOCK };
+        Some(Showing { app: app.map(String::from), ..Showing::default() })
+    }
+    fn open(&self, _: &str) {
+        *self.shows.lock().unwrap() = true;
+        self.log.lock().unwrap().push("open");
+    }
+    fn close(&self) {
+        *self.shows.lock().unwrap() = self.stuck;
+        self.log.lock().unwrap().push("close");
+    }
+}
+
+impl Network for Stand {
+    type Hub = Self;
+    fn connect(&self, _: &str) -> Self {
+        self.log.lock().unwrap().push("connect");
+        self.clone()
+    }
+    async fn identify(&self, _: &str) -> Option<String> {
+        None
+    }
+    async fn locate(&self, _: &str) -> Option<String> {
+        None
+    }
+}
+
+/// Plays the browser of the Hub.
+async fn follow(stand: Stand, address: std::net::SocketAddr) {
+    loop {
+        while !*stand.shows.lock().unwrap() {
+            sleep(Duration::from_millis(2)).await;
+        }
+        let page = tokio_tungstenite::connect_async(format!("ws://{address}/ws")).await.unwrap();
+        while *stand.shows.lock().unwrap() {
+            sleep(Duration::from_millis(2)).await;
+        }
+        drop(page);
+    }
+}
+
+/// Runs `story` while the keeper works. Returns what the Hub was told.
+async fn while_kept(stuck: bool, story: impl AsyncFnOnce(&Keeper, &HubPage)) -> Vec<&'static str> {
+    let folder = tempfile::tempdir().unwrap();
+    let mut settings = Settings::load(folder.path());
+    let hub = json!({"hub": {"host": "127.0.0.1", "name": "Hub", "id": ""}});
+    settings.update(hub.as_object().unwrap().clone()).unwrap();
+    let screens = Screens::new(vec![], |_| {});
+    let page = HubPage::new(Model::find("xl").unwrap(), (8, 4), settings.look(), screens, unbounded_channel().0);
+    page.set_hub("127.0.0.1");
+    let end = tokio_util::sync::CancellationToken::new();
+    let address = page.start("127.0.0.1:0".parse().unwrap(), end.clone()).await.unwrap();
+    let pace = Pace { poll: Duration::from_millis(10), lost: Duration::from_millis(50) };
+    let keeper = Keeper::new(Arc::new(Mutex::new(settings)), page.clone(), pace);
+    let stand = Stand { stuck, ..Stand::default() };
+    tokio::select! {
+        () = keeper.run(&stand) => unreachable!("it never ends by itself"),
+        () = follow(stand.clone(), address) => unreachable!("nor does this"),
+        done = timeout(Duration::from_secs(10), story(&keeper, &page)) => done.expect("the story to end"),
+    }
+    end.cancel();
+    stand.log.lock().unwrap().clone()
+}
+
+async fn until(what: impl Fn() -> bool) {
+    while !what() {
+        sleep(Duration::from_millis(2)).await;
+    }
+}
+
+#[tokio::test]
+async fn the_hub_is_free_while_the_pc_sleeps() {
+    let told = while_kept(false, async |keeper, page| {
+        until(|| page.on_hub()).await;
+        let begun = Instant::now();
+        let number = keeper.rest().await;
+        assert!(begun.elapsed() < Duration::from_millis(1000), "{:?}", begun.elapsed());
+        assert!(!page.on_hub());
+        sleep(Duration::from_millis(100)).await; // nor does it come back by itself
+        assert!(!page.on_hub());
+        // Windows woke it for a moment and it slept again: the old number no longer counts.
+        let newer = keeper.rest().await;
+        keeper.wake_if_still(number);
+        sleep(Duration::from_millis(100)).await;
+        assert!(!page.on_hub());
+        keeper.wake_if_still(newer);
+        until(|| page.on_hub()).await; // at once, over a new connection
+        keeper.rest().await;
+        keeper.wake();
+        until(|| page.on_hub()).await;
+    })
+    .await;
+    assert_eq!(told, ["connect", "open", "close", "connect", "open", "close", "connect", "open"]);
+}
+
+#[tokio::test]
+async fn the_pc_does_not_wait_for_a_hub_that_does_not_let_go() {
+    while_kept(true, async |keeper, page| {
+        until(|| page.on_hub()).await;
+        let begun = Instant::now();
+        keeper.rest().await;
+        let took = begun.elapsed();
+        assert!((1400..1900).contains(&took.as_millis()), "{took:?}"); // Windows waits for two seconds
+    })
+    .await;
+}
+
 // ---- a stand-in that speaks Cast
 
 struct Stage(TcpStream);

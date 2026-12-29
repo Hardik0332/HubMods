@@ -44,6 +44,7 @@
     });
   }).observe(document.documentElement, { childList: true, subtree: true });
 
+  window.closeReceiver = () => window.close(); // until there is a better way
   const script = document.createElement('script');
   script.src = 'https://www.gstatic.com/cast/sdk/libs/caf_receiver/v3/cast_receiver_framework.js';
   script.onerror = () => window.note('the Cast framework did not load');

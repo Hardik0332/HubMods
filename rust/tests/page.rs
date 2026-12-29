@@ -574,6 +574,15 @@ async fn a_screen_hears_where_dashhub_is_while_it_shows_it() {
     assert_eq!(setup.done(), [Action::Mode(Mode::Deck)]);
 }
 
+#[tokio::test]
+async fn a_page_hears_all_the_time_that_the_pc_is_there() {
+    let setup = Setup::xl().await;
+    let mut browser = setup.browser().await;
+    assert!(!browser.read().await.0.contains_key("alive"));
+    sleep(Duration::from_millis(5200)).await; // web/deck.js gives up after 15 seconds
+    assert_eq!(browser.read().await.0["alive"], json!({"t": "alive"}));
+}
+
 // ---- screens that draw the panel themselves
 
 /// Plays PhoneBox, which answers with what it was asked. In its folder it says where it is.

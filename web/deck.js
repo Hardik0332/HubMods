@@ -14,7 +14,7 @@ const viewOnly = new URLSearchParams(location.search).has('view');
 let keys = new Map(); // by the deck's key number
 let socket = null;
 let build = null;
-let lostAt = Date.now();
+let lostAt = performance.now(); // null while there is a connection
 let received = 0; // bytes, for load.js
 
 function send(message) {
@@ -267,12 +267,23 @@ function receive(message) {
   }
 }
 
+// The PC says something at least every five seconds. One that sleeps or lost its power closes no
+// connection, it only falls silent.
+const SILENT = 15000;
+const NO_ANSWER = 10000; // to a new connection
+const GONE = 30000; // then the screen gets its own clock back
+let heardAt = performance.now();
+let triedAt = 0;
+let leftAt = 0;
+
 function connect() {
   const up = Math.round((Date.now() - startedAt) / 1000);
+  triedAt = performance.now();
   socket = new WebSocket(`ws://${location.host}/ws?${viewOnly ? 'view' : `up=${up}`}`);
   socket.binaryType = 'arraybuffer';
-  socket.onopen = () => { lostAt = null; beat(); };
+  socket.onopen = () => { [lostAt, heardAt] = [null, performance.now()]; beat(); };
   socket.onmessage = ({ data }) => {
+    heardAt = performance.now();
     received += data.byteLength || data.length;
     if (typeof data === 'string') return receive(JSON.parse(data));
     const bytes = new Uint8Array(data);
@@ -282,15 +293,31 @@ function connect() {
     const key = keys.get(bytes[1]);
     if (bytes[0] === 1 && key) setImage(key.image, new Blob([bytes.subarray(2)], { type: 'image/jpeg' }));
   };
-  socket.onclose = () => {
-    lostAt = lostAt || Date.now();
-    keys.forEach(({ element }) => element.classList.remove('down'));
-    statusLine.textContent = 'Reconnecting…';
-    clock.textContent = ''; // stay dark, but show no time that has stopped
-    // The PC is off: give the screen back to the Hub's own clock.
-    if (Date.now() - lostAt > 60000 && window.closeReceiver) window.closeReceiver();
-    else setTimeout(connect, 2000);
-  };
+  socket.onclose = () => lose(performance.now());
+}
+
+function lose(since) {
+  // Closing takes long when nobody answers, so nothing waits for it.
+  Object.assign(socket, { onopen: null, onmessage: null, onclose: null });
+  socket.close();
+  socket = null;
+  lostAt = lostAt ?? since;
+  keys.forEach(({ element }) => element.classList.remove('down'));
+  statusLine.textContent = 'Reconnecting…';
+  clock.textContent = ''; // stay dark, but show no time that has stopped
+  setTimeout(connect, 2000);
+}
+
+function watch() {
+  const now = performance.now();
+  if (socket) {
+    const { readyState } = socket;
+    if (readyState === WebSocket.OPEN && now - heardAt > SILENT) lose(heardAt);
+    else if (readyState === WebSocket.CONNECTING && now - triedAt > NO_ANSWER) lose(now);
+  }
+  if (lostAt === null || now - lostAt < GONE || !window.closeReceiver || now - leftAt < NO_ANSWER) return;
+  leftAt = now;
+  window.closeReceiver();
 }
 
 function beat() {
@@ -304,5 +331,6 @@ function beat() {
 
 if (!viewOnly) connectStrip();
 setInterval(beat, 15000);
+setInterval(watch, 1000);
 document.addEventListener('visibilitychange', beat);
 document.addEventListener('contextmenu', (event) => event.preventDefault());

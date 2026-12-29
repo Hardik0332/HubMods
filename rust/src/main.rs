@@ -20,7 +20,7 @@ use tao::event_loop::{ControlFlow, EventLoopBuilder, EventLoopProxy, EventLoopWi
 use tao::platform::windows::IconExtWindows;
 use tao::window::{Icon, Theme, Window, WindowBuilder};
 use tokio::runtime::Runtime;
-use tray::{Tray, Wish};
+use tray::{Power, Tray, Wish};
 use windows::Win32::Foundation::{ERROR_ALREADY_EXISTS, GetLastError};
 use windows::Win32::System::Threading::CreateMutexW;
 use windows::Win32::UI::Shell::SetCurrentProcessExplicitAppUserModelID;
@@ -34,6 +34,8 @@ const FILES: [(&str, &str, &str); 3] = [
     ("/app.css", "text/css", include_str!("../../ui/app.css")),
     ("/app.js", "text/javascript", include_str!("../../ui/app.js")),
 ];
+/// The PC was not only woken for a moment if it is awake for so long.
+const STAYS_AWAKE: std::time::Duration = std::time::Duration::from_secs(180);
 const HOME: &str = "http://hubmods.localhost/";
 
 /// Lets the page ask: api.name(...) is a promise of the answer.
@@ -138,11 +140,24 @@ fn main() {
     let news = events.create_proxy();
     let wishes = news.clone();
     let shown = engine.clone();
+    let (kept, handle, resting) = (engine.clone(), runtime.clone(), std::cell::Cell::new(0));
     let tray = Tray::new(
         move |wish| _ = wishes.send_event(News::Wish(wish)),
         move || {
             let settings = shown.settings();
             (settings.mode(), settings.show())
+        },
+        move |power| match power {
+            Power::Leaves => resting.set(handle.block_on(kept.keeper.rest())),
+            Power::UserIsBack => kept.keeper.wake(),
+            // Windows also wakes the PC at night, for its own work, and then lets it sleep again.
+            Power::Wakes => {
+                let (kept, number) = (kept.clone(), resting.get());
+                handle.spawn(async move {
+                    tokio::time::sleep(STAYS_AWAKE).await;
+                    kept.keeper.wake_if_still(number);
+                });
+            }
         },
     );
     let tray = tray.inspect_err(|error| warn!("no icon next to the clock: {error}")).ok();
