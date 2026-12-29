@@ -168,7 +168,7 @@ fn main() {
             }
         },
     );
-    let tray = tray.inspect_err(|error| warn!("no icon next to the clock: {error}")).ok();
+    let mut tray = tray.inspect_err(|error| warn!("no icon next to the clock: {error}")).ok();
     let hidden = words.iter().any(|word| word == "--hidden") && tray.is_some();
     let mut context = WebContext::new(Some(place.cache.clone()));
     let mut open_window: Option<Open> = None;
@@ -230,6 +230,12 @@ fn main() {
                     }
                     Some(_) => {}
                 }
+            }
+            // Now, and not when all threads are done: one of them may wait for the installer of an
+            // update, and that waits for HubMods to end.
+            Event::LoopDestroyed => {
+                drop(tray.take()); // its icon would stay
+                std::process::exit(0);
             }
             _ => {}
         }

@@ -74,6 +74,36 @@ Type: filesandordirs; Name: "{localappdata}\HubMods"
 const
   Running = 'HubMods-running';
 
+function IsUpdate(): Boolean;
+begin
+  Result := ExpandConstant('{param:UPDATE|0}') = '1';
+end;
+
+{ Ends HubMods, but not another program of that name elsewhere. 0.14.0 and 0.14.1 need it when they
+  update themselves: they have quit by then, but their process waits for this installer. }
+procedure EndHubMods(ExeFile: String);
+var
+  Windows, Found, Own: Variant;
+  Each: Integer;
+begin
+  StringChangeEx(ExeFile, '\', '\\', True);
+  try
+    Windows := CreateOleObject('WbemScripting.SWbemLocator');
+    Windows := Windows.ConnectServer('.', 'root\cimv2');
+    Found := Windows.ExecQuery('SELECT * FROM Win32_Process WHERE ExecutablePath = "' + ExeFile + '"');
+    for Each := 0 to Found.Count - 1 do
+    begin
+      Own := Found.ItemIndex(Each);
+      Own.Terminate();
+    end;
+  except
+    Log('HubMods could not be ended: ' + GetExceptionMessage);
+  end;
+  for Each := 1 to 50 do
+    if CheckForMutexes(Running) then
+      Sleep(100);
+end;
+
 { Asks a running HubMods to quit, and waits a moment. Versions up to 0.3.0 do not understand
   that. For those the user is asked, because of AppMutex. }
 procedure QuitHubMods(Folder: String);
@@ -87,11 +117,8 @@ begin
     for Tries := 1 to 50 do
       if CheckForMutexes(Running) then
         Sleep(100);
-end;
-
-function IsUpdate(): Boolean;
-begin
-  Result := ExpandConstant('{param:UPDATE|0}') = '1';
+  if IsUpdate() and CheckForMutexes(Running) then
+    EndHubMods(AddBackslash(Folder) + 'HubMods.exe');
 end;
 
 function InitializeSetup(): Boolean;
