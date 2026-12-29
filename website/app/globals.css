@@ -180,6 +180,9 @@ html.lenis, html.lenis body { height: auto; }
 @media (prefers-reduced-motion: reduce) { .mark::after { animation: none; opacity: 0; } }
 
 /* The small PC loads a page. */
+/* Upright, the four jobs stand two by two, so that they leave the display its room. */
+@media (max-aspect-ratio: 4/5) { .jobs { grid-template-columns: 1fr 1fr; gap: 6px 32px; } }
+@media (max-aspect-ratio: 4/5) and (max-height: 690px) { .jobs span + span { display: none; } } /* on very small phones, the names have to do */
 .mini { height: 132px; }
 @media (min-width: 768px) and (min-aspect-ratio: 4/5) { .mini { height: clamp(130px, 100vh - 475px, 212px); } } /* in a low window, the text needs the room */
 @media (min-aspect-ratio: 4/5) and (max-height: 520px) { .mini { height: 104px; } }

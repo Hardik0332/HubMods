@@ -36,10 +36,10 @@ function Words({ id, index }: { id: ChapterId; index: number }) {
         {id === 'panel' && <Numbers />}
         {text.text && <p className={`mt-3 text-body md:mt-5 md:text-intro low:mt-2 low:text-small ${id === 'try' ? 'only-beside max-md:hidden' : ''} ${quiet}`}>{text.text}</p>}
         {text.list && (
-          <ul className="mt-3 grid w-full md:mt-5 low:mt-1">
+          <ul className="jobs mt-3 grid w-full md:mt-5 low:mt-1">
             {text.list.map(({ name, text: what, chapter }) => (
               <li key={name}>
-                <a href={`#${chapter}`} onClick={(event) => { event.preventDefault(); goTo(chapters.findIndex((each) => each.id === chapter)); }} className="-mx-3 block rounded-2xl px-3 py-1.5 transition-colors duration-200 hover:bg-ink/10 md:py-3 low:py-1">
+                <a href={`#${chapter}`} onClick={(event) => { event.preventDefault(); goTo(chapters.findIndex((each) => each.id === chapter)); }} className="-mx-3 block rounded-2xl px-3 py-0.5 transition-colors duration-200 hover:bg-ink/10 md:py-2.5 low:py-0.5">
                   <span className="title block">{name}</span>
                   <span className={`block text-small md:mt-1 md:text-body low:mt-0 low:text-fine ${quiet}`}>{what}</span>
                 </a>
