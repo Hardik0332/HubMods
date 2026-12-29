@@ -89,11 +89,11 @@ button.hub-open:hover { background: #0000000f; }
 .hub-ways { z-index: 21; }
 
 /* DashHub: dark cards in the manner of the real one. */
-.hub-dash { background: #0d0a0b; color: #c9bfc1; }
+.hub-dash { background: #000; color: #c9bfc1; }
 .hub-dash b { color: #f6f1f1; font-weight: 600; }
 .dash-card { position: absolute; border-radius: 18px; background: #1d1719; overflow: hidden; }
 .dash-rail { position: absolute; display: flex; flex-direction: column; gap: 12px; align-items: center; }
-.dash-rail > * { display: grid !important; width: 48px; height: 48px; place-content: center; border-radius: 14px; }
+.dash-rail > * { display: grid !important; width: 48px; height: 48px; place-content: center; border-radius: 14px; background: #1d1719 !important; }
 .dash-rail > [data-on="true"], .dash-rail > [aria-pressed="true"] { background: #7c313c !important; color: #fff; }
 .dash-play { display: grid !important; width: 68px; height: 56px; place-content: center; border-radius: 28px; background: #7c313c !important; color: #fff; }
 .dash-app { display: flex !important; flex-direction: column; align-items: center; justify-content: center; gap: 13px; font-size: 16px; font-weight: 550; }

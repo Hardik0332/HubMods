@@ -663,6 +663,8 @@ function Film({ line, fade, steps, step, sharpen }: Held) {
       keys.uniforms.uB.value = carries!;
       keys.uniforms.uPanel.value.set(liveOn(tiles!.a), liveOn(tiles!.b));
       keys.uniforms.uDark.value = +(tiles!.to === 'panel' || tiles!.to === 'dashhub');
+      // The keys throw their light on the glass. The cards are dark, and only the white picture of the song would smear.
+      keys.uniforms.uShine.value = tiles!.to === 'dashhub' ? 0.12 : tiles!.to === 'panel' ? 1 - 0.8 * tiles!.way : 1;
       keys.uniforms.uReadings.value = readings.picture.value;
       keys.uniforms.uReadingsAt.value.copy(readings.at.value);
       keys.uniforms.uSongAt.value.copy(readings.songAt.value);

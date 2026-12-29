@@ -256,7 +256,7 @@ function tilesAt(progress: number): Tiles | null {
   if (h > 0) {
     const { split, settle } = tour.dashhub;
     if (h <= split[0] || h >= settle[1]) return null;
-    const up = inside(split[0], split[0] + 0.06, h) * (1 - 0.35 * smooth(inside(split[1] - 0.04, split[1] + 0.05, h))) * (1 - during(settle, h));
+    const up = inside(split[0], split[0] + 0.06, h) * (1 - 0.66 * smooth(inside(split[1] - 0.04, split[1] + 0.05, h))) * (1 - during(settle, h));
     return { ...still, from: 'panel', to: 'dashhub', a: 'panel', b: 'dashhub', way: during(split, h), turn: false, lift: up };
   }
   const { split, settle } = tour.panel;

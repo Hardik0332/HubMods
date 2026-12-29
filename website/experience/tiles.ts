@@ -22,7 +22,7 @@ function cut({ x, y, w, h }: Rect, across: number, down: number, r = 24): Tile[]
 }
 const parts: Tile[] = [...cut(PANEL.clock, 2, 4), ...cut(PANEL.music, 4, 3), ...cut(PANEL.cpu, 2, 1), ...cut(PANEL.gpu, 2, 1), ...cut(PANEL.ram, 2, 1), ...cut(PANEL.net, 2, 1), ...cut(PANEL.memory, 4, 1)];
 
-const cards: Tile[] = [...cut(DASH.rail, 1, 4, 14), ...cut(DASH.clock, 3, 2, 18), ...cut(DASH.weather, 3, 1, 18), ...cut(DASH.music, 3, 2, 18), ...[0, 1, 2, 3].flatMap((i) => cut({ ...DASH.apps, x: DASH.apps.x + i * 119, w: 107 }, 1, 1, 18)), ...cut(DASH.talk, 3, 1, 18), ...cut(DASH.light, 3, 1, 18), ...cut(DASH.sound, 3, 1, 18)];
+const cards: Tile[] = [...[0, 1, 2, 3].flatMap((i) => cut({ ...DASH.rail, y: DASH.rail.y + i * 60, h: 48 }, 1, 1, 14)), ...cut(DASH.clock, 3, 2, 18), ...cut(DASH.weather, 3, 1, 18), ...cut(DASH.music, 3, 2, 18), ...[0, 1, 2, 3].flatMap((i) => cut({ ...DASH.apps, x: DASH.apps.x + i * 119, w: 107 }, 1, 1, 18)), ...cut(DASH.talk, 3, 1, 18), ...cut(DASH.light, 3, 1, 18), ...cut(DASH.sound, 3, 1, 18)];
 
 /** Gives every tile the nearest place, so that all ways together are as short as possible (the Hungarian method). */
 function nearest(from: Tile[], to: Tile[]) {
