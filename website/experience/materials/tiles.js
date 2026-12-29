@@ -4,10 +4,13 @@ import * as THREE from 'three';
 
 /** The numbers of the panel, laid over its picture. x, y, width and height as parts of the screen. */
 export const READINGS_GLSL = `
-  uniform sampler2D uReadings; uniform vec4 uReadingsAt;
+  uniform sampler2D uReadings; uniform vec4 uReadingsAt, uSongAt; uniform vec2 uSongPart;
+  // on: 1 is the panel, 2 the card of the song on DashHub, which has the lower left corner of the same picture.
   vec3 withReadings(vec3 under, vec2 at, float on) {
-    vec2 in_ = (at - uReadingsAt.xy) / uReadingsAt.zw;
+    vec4 place = on < 1.5 ? uReadingsAt : uSongAt;
+    vec2 in_ = (at - place.xy) / place.zw;
     if (on < .5 || in_.x < 0. || in_.y < 0. || in_.x > 1. || in_.y > 1.) return under;
+    in_ = on < 1.5 ? vec2(in_.x, mix(uSongPart.y, 1., in_.y)) : in_ * uSongPart;
     vec4 over = texture2D(uReadings, in_);
     return mix(under, over.rgb, over.a);
   }`;
@@ -57,7 +60,7 @@ const PICTURES = `
 export function makeTiles(count, buffers) {
   const uniforms = {
     uA: { value: /** @type {THREE.Texture | null} */ (null) }, uB: { value: /** @type {THREE.Texture | null} */ (null) }, uPanel: { value: new THREE.Vector2() }, uDark: { value: 0 },
-    uReadings: { value: /** @type {THREE.Texture | null} */ (null) }, uReadingsAt: { value: new THREE.Vector4() },
+    uReadings: { value: /** @type {THREE.Texture | null} */ (null) }, uReadingsAt: { value: new THREE.Vector4() }, uSongAt: { value: new THREE.Vector4() }, uSongPart: { value: new THREE.Vector2() },
     uKeyWay: { value: new THREE.Vector3(-0.62, 0.62, 0.48).normalize() }, uMirror: { value: 1 },
   };
   const body = shape();
