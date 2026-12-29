@@ -16,7 +16,8 @@ use crate::phonebox::State;
 use crate::profiles::ProfileError;
 use crate::settings::WEB_PORT;
 use crate::stream::EXTRA;
-use crate::supply::{DASHHUB, PHONEBOX, Step, Supply};
+use crate::supply::{DASHHUB, PHONEBOX, Step};
+use crate::updates::{News, Updates};
 use crate::usage::Meter;
 use crate::{cast, display, extra, find, keeper};
 
@@ -31,7 +32,7 @@ pub struct Api {
     pub problem: Mutex<String>,
     pub log_file: PathBuf,
     pub meter: Arc<Meter>,
-    supply: Supply,
+    pub updates: Arc<Updates>,
     /// When the Hub was asked last, which one, and for how many seconds it had been on.
     pub uptime: Mutex<Option<(Instant, String, Option<f64>)>>,
 }
@@ -44,7 +45,15 @@ const ASK_AGAIN: Duration = Duration::from_secs(60);
 impl Api {
     pub fn new(engine: Arc<Engine>, log_file: PathBuf, folders: Vec<PathBuf>) -> Self {
         let meter = Arc::new(Meter::new(folders));
-        Self { engine, problem: Mutex::default(), log_file, meter, supply: Supply::default(), uptime: Mutex::default() }
+        let updates = Updates::new(engine.phonebox.program().into(), engine.dashhub.program().into());
+        Self {
+            engine,
+            problem: Mutex::default(),
+            log_file,
+            meter,
+            updates: Arc::new(updates),
+            uptime: Mutex::default(),
+        }
     }
 
     /// Answers a question of the page. Null if there is nothing to say.
@@ -72,7 +81,7 @@ impl Api {
             "monitors" => return blocking(monitors).await,
             "panel" => {
                 let phonebox = self.engine.phonebox.clone();
-                let getting = self.supply.step(&PHONEBOX).map(Step::to_json);
+                let getting = self.updates.supply.step(&PHONEBOX).map(Step::to_json);
                 let look = move || {
                     let (state, counts_to_12) = (phonebox.state().name(), phonebox.counts_to_12());
                     json!({"state": state, "getting": getting, "counts_to_12": counts_to_12})
@@ -81,7 +90,7 @@ impl Api {
             }
             "dashhub" => {
                 let dashhub = self.engine.dashhub.clone();
-                let getting = self.supply.step(&DASHHUB).map(Step::to_json);
+                let getting = self.updates.supply.step(&DASHHUB).map(Step::to_json);
                 let hub = self.engine.settings().hub().host;
                 let look = move || {
                     let allowed = hub.is_empty() || dashhub.allows(&hub);
@@ -99,7 +108,7 @@ impl Api {
             }
             // Its own installer often starts it. If not, HubMods does.
             "install_phonebox" => {
-                let (phonebox, supply) = (self.engine.phonebox.clone(), self.supply.clone());
+                let (phonebox, supply) = (self.engine.phonebox.clone(), self.updates.supply.clone());
                 let done = move || {
                     supply.install(&PHONEBOX, || phonebox.state() != State::Missing)?;
                     if starts_by_itself(|| phonebox.state()) { Ok(()) } else { phonebox.start() }
@@ -107,12 +116,39 @@ impl Api {
                 return blocking(move || done().err().unwrap_or_default().into()).await;
             }
             "install_dashhub" => {
-                let (dashhub, supply) = (self.engine.dashhub.clone(), self.supply.clone());
+                let (dashhub, supply) = (self.engine.dashhub.clone(), self.updates.supply.clone());
                 let done = move || {
                     supply.install(&DASHHUB, || dashhub.state() != State::Missing)?;
                     if starts_by_itself(|| dashhub.state()) { Ok(()) } else { dashhub.start(false) }
                 };
                 return blocking(move || done().err().unwrap_or_default().into()).await;
+            }
+            "updates" => {
+                let updates = self.updates.clone();
+                return blocking(move || updates.list()).await;
+            }
+            "look_for_updates" => {
+                let updates = self.updates.clone();
+                return blocking(move || updates.look().err().unwrap_or_default().into()).await;
+            }
+            "update" => {
+                let (updates, name) = (self.updates.clone(), text(0).to_string());
+                let (phonebox, dashhub) = (self.engine.phonebox.clone(), self.engine.dashhub.clone());
+                let done = move || {
+                    updates.install(&name)?;
+                    // Its installer ended it.
+                    match name.as_str() {
+                        "PhoneBox" if !starts_by_itself(|| phonebox.state()) => phonebox.start(),
+                        "DashHub" if !starts_by_itself(|| dashhub.state()) => dashhub.start(true),
+                        _ => Ok(()),
+                    }
+                };
+                return blocking(move || done().err().unwrap_or_default().into()).await;
+            }
+            "about_update" => {
+                if let Some(page) = self.updates.page(text(0)) {
+                    open("open", &page, "");
+                }
             }
             "start_dashhub" => {
                 let dashhub = self.engine.dashhub.clone();
@@ -234,6 +270,24 @@ impl Api {
             }
         };
         seconds.map(|seconds| seconds + when.elapsed().as_secs_f64())
+    }
+
+    /// Looks for updates if the user wants that. Returns what is new and was not told yet, and
+    /// whether looking worked. Nothing if it is not wanted.
+    pub async fn news(&self) -> Option<(Vec<News>, bool)> {
+        if self.engine.settings().values()["look_for_updates"] != true {
+            return None;
+        }
+        let updates = self.updates.clone();
+        let (fine, news) = tokio::task::spawn_blocking(move || (updates.look().is_ok(), updates.news())).await.ok()?;
+        let told = self.engine.settings().values()["told_updates"].clone();
+        let untold: Vec<_> = news.into_iter().filter(|each| told[each.name] != each.newest).collect();
+        if !untold.is_empty() {
+            let mut told = told.as_object().cloned().unwrap_or_default();
+            told.extend(untold.iter().map(|each| (each.name.into(), each.newest.clone().into())));
+            self.change(json!({"told_updates": told}).as_object().cloned().unwrap_or_default()).await;
+        }
+        Some((untold, fine))
     }
 
     /// What went wrong, or an empty text.

@@ -1,4 +1,5 @@
-//! Gets programs of other makers that HubMods can show, but does not contain.
+//! Gets programs of other makers that HubMods can show, but does not contain, and new versions of
+//! all, HubMods too.
 //!
 //! Only when the user asks for one. The file comes from where its maker publishes it, has to have
 //! the checksum that is given there, and is the maker's own installer, which the user sees and
@@ -7,6 +8,7 @@
 use std::collections::BTreeMap;
 use std::fs::{self, File};
 use std::io;
+use std::os::windows::fs::OpenOptionsExt;
 use std::os::windows::process::CommandExt;
 use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
@@ -17,7 +19,8 @@ use std::time::{Duration, Instant};
 use log::{info, warn};
 use serde_json::{Value, json};
 use sha2::{Digest, Sha256};
-use windows::Win32::Foundation::CloseHandle;
+use windows::Win32::Foundation::{CloseHandle, ERROR_CANCELLED};
+use windows::Win32::Storage::FileSystem::FILE_SHARE_READ;
 use windows::Win32::System::Threading::{INFINITE, WaitForSingleObject};
 use windows::Win32::UI::Shell::{SEE_MASK_NOASYNC, SEE_MASK_NOCLOSEPROCESS, SHELLEXECUTEINFOW, ShellExecuteExW};
 use windows::Win32::UI::WindowsAndMessaging::SW_SHOWNORMAL;
@@ -28,6 +31,8 @@ const LOOK: Duration = Duration::from_millis(200);
 /// Some installers go on for a moment after they seem to have ended.
 const SETTLES: Duration = Duration::from_secs(10);
 const LARGEST: u64 = 500 << 20;
+/// How the names of the folders begin that files are loaded into.
+const FOLDER: &str = "HubMods-get-";
 
 /// A program of another maker, published on GitHub.
 #[derive(Debug, PartialEq, Eq)]
@@ -36,12 +41,18 @@ pub struct Program {
     repository: &'static str,
     /// How the name of its installer for Windows ends.
     installer: &'static str,
+    /// What it is told, separated by spaces.
+    words: &'static str,
 }
 
+/// Its installer asks HubMods to end, shows only how far it is, and starts it again. See
+/// installer/HubMods.iss.
+pub const HUBMODS: Program =
+    Program { name: "HubMods", repository: "Hardik0332/HubMods", installer: ".exe", words: "/SILENT /UPDATE=1" };
 pub const PHONEBOX: Program =
-    Program { name: "PhoneBox", repository: "ersinkoc/phonebox", installer: "-win-x64-setup.exe" };
+    Program { name: "PhoneBox", repository: "ersinkoc/phonebox", installer: "-win-x64-setup.exe", words: "" };
 pub const DASHHUB: Program =
-    Program { name: "DashHub", repository: "alexistb2904/DashHub", installer: "_x64-setup.exe" };
+    Program { name: "DashHub", repository: "alexistb2904/DashHub", installer: "_x64-setup.exe", words: "" };
 
 impl Program {
     /// Where the user can get it without HubMods.
@@ -106,7 +117,7 @@ impl Supply {
 
     /// Loads the newest version, checks it and lets its installer do the rest. Says what went wrong.
     pub fn install(&self, program: &Program, is_there: impl Fn() -> bool) -> Result<(), String> {
-        self.install_with(program, is_there, open_and_wait)
+        self.install_with(program, is_there, |file| open_and_wait(file, program.words))
     }
 
     /// With another way to open the installer, for tests.
@@ -139,16 +150,24 @@ impl Supply {
     ) -> Result<(), String> {
         let release = self.ask(&format!("{}/{}/releases/latest", self.releases, program.repository))?;
         let installer = self.installer(program, &release)?;
-        let folder = tempfile::tempdir().map_err(|error| format!("There is no place for the file: {error}"))?;
+        let folder = tempfile::Builder::new()
+            .prefix(FOLDER)
+            .tempdir()
+            .map_err(|error| format!("There is no place for the file: {error}"))?;
         let file = folder.path().join(&installer.name);
         info!("loading {} ({} bytes)", installer.address, installer.size);
         self.load(program, &installer, &file)?;
-        if checksum(&file).map_err(|error| error.to_string())? != installer.checksum {
+        // From here on nobody can change it, until its installer has ended.
+        let held = fs::OpenOptions::new().read(true).share_mode(FILE_SHARE_READ.0).open(&file);
+        let held = held.map_err(|error| error.to_string())?;
+        if checksum(&held).map_err(|error| error.to_string())? != installer.checksum {
             return Err("The file is not the one its maker published, so HubMods did not open it. Try again.".into());
         }
         info!("{} has the right checksum, opening it", installer.name);
         self.working().insert(program.name, Step::Installing);
-        open(&file)?;
+        let opened = open(&file);
+        drop(held);
+        opened?;
         let end = Instant::now() + SETTLES;
         while !is_there() {
             if Instant::now() > end {
@@ -158,6 +177,13 @@ impl Supply {
         }
         info!("{} is installed", program.name);
         Ok(())
+    }
+
+    /// The name of the newest version, if it has an installer that can be checked.
+    pub fn newest(&self, program: &Program) -> Result<String, String> {
+        let release = self.ask(&format!("{}/{}/releases/latest", self.releases, program.repository))?;
+        self.installer(program, &release)?;
+        Ok(release["tag_name"].as_str().unwrap_or("").into())
     }
 
     /// The installer of a release, if it can be checked.
@@ -216,30 +242,45 @@ impl Supply {
     }
 }
 
+/// Removes what an update of HubMods left behind, which ended the program that would have done it.
+pub fn tidy() {
+    for each in fs::read_dir(std::env::temp_dir()).into_iter().flatten().flatten() {
+        if each.file_name().to_string_lossy().starts_with(FOLDER) {
+            let _ = fs::remove_dir_all(each.path()); // not while its installer still runs
+        }
+    }
+}
+
 fn unreachable(why: &dyn std::fmt::Display) -> String {
     warn!("loading did not work: {why}");
     "The download did not work. Check your internet connection and try again.".into()
 }
 
-fn checksum(file: &Path) -> io::Result<String> {
+fn checksum(mut file: &File) -> io::Result<String> {
     let mut sum = Sha256::new();
-    io::copy(&mut File::open(file)?, &mut sum)?;
+    io::copy(&mut file, &mut sum)?;
     Ok(sum.finalize().iter().map(|byte| format!("{byte:02x}")).collect())
 }
 
 /// As a double click does, so Windows asks for permission if the installer needs it.
-fn open_and_wait(file: &Path) -> Result<(), String> {
-    let program = HSTRING::from(file);
+fn open_and_wait(file: &Path, words: &str) -> Result<(), String> {
+    let (program, words) = (HSTRING::from(file), HSTRING::from(words));
     let mut started = SHELLEXECUTEINFOW {
         cbSize: size_of::<SHELLEXECUTEINFOW>() as u32,
         fMask: SEE_MASK_NOCLOSEPROCESS | SEE_MASK_NOASYNC,
         lpVerb: w!("open"),
         lpFile: PCWSTR(program.as_ptr()),
+        lpParameters: PCWSTR(words.as_ptr()),
         nShow: SW_SHOWNORMAL.0,
         ..Default::default()
     };
     unsafe {
-        ShellExecuteExW(&mut started).map_err(|error| format!("Windows did not open the installer: {error}"))?;
+        ShellExecuteExW(&mut started).map_err(|error| {
+            if error.code() == ERROR_CANCELLED.to_hresult() {
+                return "Windows did not get your permission, so nothing was installed.".into();
+            }
+            format!("Windows did not open the installer: {error}")
+        })?;
         WaitForSingleObject(started.hProcess, INFINITE);
         let _ = CloseHandle(started.hProcess);
     }
@@ -247,7 +288,7 @@ fn open_and_wait(file: &Path) -> Result<(), String> {
 }
 
 #[cfg(test)]
-mod tests {
+pub(crate) mod tests {
     use std::io::{Read, Write};
     use std::net::TcpListener;
 
@@ -256,11 +297,11 @@ mod tests {
     const FILE: &[u8] = b"this plays an installer";
 
     /// Plays GitHub: a release, and its file behind a redirection as there.
-    fn github(change: impl Fn(&mut Value)) -> Supply {
+    pub(crate) fn github(change: impl Fn(&mut Value)) -> Supply {
         let listener = TcpListener::bind("127.0.0.1:0").unwrap();
         let here = format!("http://{}", listener.local_addr().unwrap());
         let name = "DashHub_1.2.3_x64-setup.exe";
-        let mut release = json!({"assets": [
+        let mut release = json!({"tag_name": "v1.2.3", "assets": [
             {"name": "DashHub-1.2.3.rpm", "size": 1, "digest": "sha256:0", "browser_download_url": "x"},
             {
                 "name": name, "size": FILE.len(),
@@ -302,6 +343,9 @@ mod tests {
                 assert_eq!(supply.step(&DASHHUB), Some(Step::Installing));
                 assert_eq!(supply.step(&PHONEBOX), None);
                 assert_eq!(fs::read(file).unwrap(), FILE);
+                // Nobody can put another one in its place now.
+                assert!(fs::write(file, "other").is_err() && fs::remove_file(file).is_err());
+                assert!(fs::rename(file.parent().unwrap(), file.parent().unwrap().with_extension("x")).is_err());
                 opened = Some(file.to_path_buf());
                 Ok(())
             },
@@ -360,7 +404,7 @@ mod tests {
     #[ignore]
     fn the_makers_publish_what_is_expected() {
         let supply = Supply::default();
-        for program in [PHONEBOX, DASHHUB] {
+        for program in [HUBMODS, PHONEBOX, DASHHUB] {
             let release = supply.ask(&format!("{}/{}/releases/latest", supply.releases, program.repository)).unwrap();
             let installer = supply.installer(&program, &release).unwrap();
             println!("{} {} {}", installer.address, installer.size, installer.checksum);

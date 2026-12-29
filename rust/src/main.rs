@@ -6,12 +6,14 @@ mod tray;
 use std::borrow::Cow;
 use std::path::PathBuf;
 use std::sync::Arc;
+use std::time::{Duration, SystemTime};
 
 use hubmods::api::{Api, open};
 use hubmods::engine::Engine;
 use hubmods::relay::Ports;
 use hubmods::settings::{Settings, WEB_PORT};
-use hubmods::{extra, logbook};
+use hubmods::updates::{self, Rhythm};
+use hubmods::{extra, logbook, supply};
 use log::{error, info, warn};
 use serde_json::{Value, json};
 use tao::dpi::LogicalSize;
@@ -35,7 +37,7 @@ const FILES: [(&str, &str, &str); 3] = [
     ("/app.js", "text/javascript", include_str!("../../ui/app.js")),
 ];
 /// The PC was not only woken for a moment if it is awake for so long.
-const STAYS_AWAKE: std::time::Duration = std::time::Duration::from_secs(180);
+const STAYS_AWAKE: Duration = Duration::from_secs(180);
 const HOME: &str = "http://hubmods.localhost/";
 
 /// Lets the page ask: api.name(...) is a promise of the answer.
@@ -55,6 +57,8 @@ if (window === window.top) (() => {
 enum News {
     Wish(Wish),
     Answer(u64, String),
+    /// There are new versions that the user does not know of.
+    Updates(Vec<updates::News>),
 }
 
 /// Where HubMods keeps its things. A folder of its own is for tests next to another HubMods.
@@ -138,6 +142,10 @@ fn main() {
 
     let events = EventLoopBuilder::<News>::with_user_event().build();
     let news = events.create_proxy();
+    if !place.test {
+        supply::tidy();
+        runtime.spawn(look_for_updates(api.clone(), news.clone()));
+    }
     let wishes = news.clone();
     let shown = engine.clone();
     let (kept, handle, resting) = (engine.clone(), runtime.clone(), std::cell::Cell::new(0));
@@ -190,6 +198,13 @@ fn main() {
                     let _ = open._view.evaluate_script(&format!("answerTo({number}, {answer})"));
                 }
             }
+            Event::UserEvent(News::Updates(news)) => {
+                let names: Vec<_> = news.iter().map(|each| format!("{} {}", each.name, each.newest)).collect();
+                let title = if names.len() == 1 { "Update available" } else { "Updates available" };
+                if let Some(tray) = &tray {
+                    tray.say(title, &format!("{}. Click here to see it.", names.join(", ")));
+                }
+            }
             Event::UserEvent(News::Wish(Wish::Open)) => show(&mut open_window),
             Event::UserEvent(News::Wish(Wish::Show)) => {
                 let show = !engine.settings().show();
@@ -210,7 +225,7 @@ fn main() {
                         *flow = ControlFlow::Exit;
                     }
                     Some(tray) if !told => {
-                        tray.say("Your screen keeps working. Open or quit HubMods from this icon.");
+                        tray.say("HubMods", "Your screen keeps working. Open or quit HubMods from this icon.");
                         told = true;
                     }
                     Some(_) => {}
@@ -219,6 +234,24 @@ fn main() {
             _ => {}
         }
     });
+}
+
+/// Looks for updates now and then, until the program ends.
+async fn look_for_updates(api: Arc<Api>, news: EventLoopProxy<News>) {
+    let mut rhythm = Rhythm::new(SystemTime::now());
+    loop {
+        tokio::time::sleep(Duration::from_secs(20)).await;
+        if !rhythm.is_due(SystemTime::now()) {
+            continue;
+        }
+        let looked = api.news().await;
+        rhythm.looked(SystemTime::now(), looked.as_ref().is_none_or(|(_, fine)| *fine));
+        if let Some((new, _)) = looked
+            && !new.is_empty()
+        {
+            let _ = news.send_event(News::Updates(new));
+        }
+    }
 }
 
 /// Before the program ends: puts the extra monitor away.

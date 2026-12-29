@@ -7,7 +7,7 @@ use std::fs;
 use std::io::{Read, Write};
 use std::net::{Ipv4Addr, SocketAddr, TcpListener, TcpStream};
 use std::os::windows::process::CommandExt;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
 use std::thread::sleep;
 use std::time::{Duration, Instant};
@@ -61,6 +61,10 @@ impl PhoneBox {
 
     pub fn at(data: PathBuf, program: PathBuf) -> Self {
         Self { data, program }
+    }
+
+    pub fn program(&self) -> &Path {
+        &self.program
     }
 
     pub fn state(&self) -> State {

@@ -36,5 +36,6 @@ pub mod settings;
 pub mod stream;
 pub mod supply;
 pub mod touch;
+pub mod updates;
 pub mod usage;
 pub mod video;

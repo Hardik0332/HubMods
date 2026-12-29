@@ -77,6 +77,17 @@
   for (const on of [other, !other]) { $('switch-dashhub').click(); await check(`button dashhub ${on}`, (s) => s.dashhub.button, on); }
   $('switch-display').click(); await check('button display off', (s) => s.display.button, false);
   $('autostart').click(); $('log').click(); $('quit').click(); await wait(200);
+  for (const on of [false, true]) { $('look-for-updates').click(); await check(`updates ${on}`, (s) => s.look_for_updates, on); }
+  $('look-now').click(); await wait(100); is('looking', $('look-now').disabled, true);
+  for (let n = 0; n < 80 && $('look-now').disabled; n += 1) await wait(250); // asks the real GitHub
+  { const all = await api.updates(); const news = all.filter((each) => each.newest);
+    is('known', all.length > 0 && all.every((each) => each.known), true); is('own version', all[0].installed, see('version'));
+    is('versions', [...$('versions').children].map((row) => row.textContent.includes('the newest')), all.map((each) => !each.newest));
+    is('look text', see('look-text').startsWith(news.length ? 'There is' : 'You have'), true);
+    is('news', [see('updates') !== '-', $('updates').children.length], [news.length > 0, news.length]);
+    if (news.length) { const row = $('updates').children[0]; is('row', row.textContent.startsWith(`${news[0].name} ${news[0].newest} is available. You have ${news[0].installed}.`), true);
+      row.querySelectorAll('button')[1].click(); row.querySelectorAll('button')[0].click(); await wait(1500); is('updated', [$('updates').children[0].querySelector('button').textContent, $('updates').children[0].querySelectorAll('.hint').length], ['Update', 0]);
+      for (const each of news) { $('updates').children[0].querySelectorAll('button')[2].click(); } is('later', see('updates'), '-'); } }
   is('version', /^\d+\.\d+\.\d+$/.test(see('version')), true);
   await wait(3500); is('usage', [...document.querySelectorAll('#usage > div')].map((card) => card.querySelector('h3').textContent).includes('This PC'), true);
   is('memory here', /^\d+(\.\d)? [MG]B/.test([...document.querySelectorAll('#usage dd')].at(-($('usage').innerText.includes('PhoneBox') ? 4 : 3)).textContent), true);

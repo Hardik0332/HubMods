@@ -103,11 +103,11 @@ impl Tray {
     }
 
     /// Says something in a bubble.
-    pub fn say(&self, text: &str) {
+    pub fn say(&self, title: &str, text: &str) {
         let mut about = icon(self.0);
         about.uFlags = NIF_INFO;
         about.dwInfoFlags = NIIF_NONE;
-        put(&mut about.szInfoTitle, "HubMods");
+        put(&mut about.szInfoTitle, title);
         put(&mut about.szInfo, text);
         let _ = unsafe { Shell_NotifyIconW(NIM_MODIFY, &about) };
     }

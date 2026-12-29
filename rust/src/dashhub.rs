@@ -38,6 +38,10 @@ impl DashHub {
         Self { settings, program }
     }
 
+    pub fn program(&self) -> &Path {
+        &self.program
+    }
+
     pub fn state(&self) -> State {
         match self.port().filter(|port| answers(*port, "/manifest.webmanifest", "\"DashHub\"")) {
             Some(port) => State::Running(port),

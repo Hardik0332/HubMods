@@ -137,6 +137,15 @@ h2 { font-size: 16px; font-weight: 600; }
   font-size: 13px;
 }
 .guide li.done::before { content: "✓"; background: var(--good); border-color: var(--good); color: #0d2417; font-weight: 700; }
+#updates { display: grid; gap: 8px; padding: 14px 28px 0; }
+#updates > div {
+  display: flex; flex-wrap: wrap; align-items: center; gap: 8px;
+  padding: 10px 14px; border: 1px solid #ffb45455; border-radius: 12px; background: #ffb45414;
+}
+#updates p { margin: 0; user-select: text; }
+#updates p:first-child { flex: 1 1 260px; }
+#updates .hint { flex-basis: 100%; }
+#versions { margin-bottom: 12px; }
 progress { width: min(100%, 320px); height: 6px; accent-color: var(--accent); }
 .guide b { font-weight: 600; }
 .guide p { color: var(--quiet); user-select: text; }
@@ -285,7 +294,7 @@ button:focus-visible, input:focus-visible, select:focus-visible { outline: 2px s
 
 /* ---- settings */
 
-.settings { padding: 28px; display: grid; grid-template-columns: repeat(auto-fit, minmax(290px, 1fr)); gap: 28px 40px; align-items: start; max-width: 1200px; }
+.settings { padding: 28px; display: grid; grid-template-columns: repeat(auto-fit, minmax(290px, 1fr)); gap: 28px 40px; align-items: start; width: min(100%, 1200px); }
 .settings section { display: grid; gap: 10px; justify-items: start; }
 .settings h2:not(:first-child), .settings h3:not(h2 + h3) { margin-top: 18px; }
 h3 { font-size: 14px; font-weight: 600; }

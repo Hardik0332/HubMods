@@ -147,6 +147,7 @@ function render() {
   $('switch-display').checked = button;
   $('switch-panel').checked = settings.panel.button;
   $('switch-dashhub').checked = settings.dashhub.button;
+  $('look-for-updates').checked = settings.look_for_updates;
   $('direct').checked = settings.panel.direct;
   renderNow();
 }
@@ -294,6 +295,85 @@ async function changeExtra(button, act, busy) {
   settings = (await api.state()).settings; // removing it also changes them
   await listMonitors();
   return !problem;
+}
+
+// ---- updates
+
+let updates = []; // the installed programs, with what is new
+const later = new Set(); // what is not to be seen again before the next start
+const updating = {}; // problems and work, by name
+const told = (each) => `${each.name} ${each.newest}`;
+
+async function lookAtUpdates() {
+  updates = await api.updates();
+  drawUpdates();
+}
+
+function drawUpdates() {
+  const rows = updates.filter((each) => updating[each.name]?.busy || each.newest && !later.has(told(each)));
+  const now = JSON.stringify([rows, updating]);
+  if ($('updates').dataset.shows !== now) {
+    $('updates').dataset.shows = now;
+    $('updates').replaceChildren(...rows.map(updateRow));
+  }
+  $('updates').hidden = !rows.length;
+  const all = JSON.stringify(updates);
+  if ($('versions').dataset.shows === all) return;
+  $('versions').dataset.shows = all;
+  $('versions').replaceChildren(...updates.map((each) => {
+    const row = document.createElement('li');
+    row.className = each.newest || !each.known ? '' : 'good';
+    const text = each.newest ? `${each.installed}, new: ${each.newest}` : each.known ? `${each.installed}, the newest` : each.installed;
+    row.append(make('b', each.name), make('span', text));
+    return row;
+  }));
+}
+
+function updateRow(each) {
+  const { name, installed, newest, getting } = each;
+  const { busy, problem } = updating[name] || {};
+  const row = document.createElement('div');
+  const text = make('p', '');
+  text.append(make('b', newest ? told(each) : name), newest ? ` is available. You have ${installed}.${name === 'HubMods' ? ' HubMods restarts for it.' : ''}` : '');
+  const button = make('button', getting?.step === 'loading' ? `Downloading… ${getting.percent}%`
+    : getting ? 'Installing…' : busy ? 'One moment…' : 'Update');
+  Object.assign(button, { type: 'button', className: 'primary', disabled: Boolean(busy || getting) });
+  button.addEventListener('click', () => update(name));
+  const about = Object.assign(make('button', 'What is new'), { type: 'button', className: 'quiet' });
+  about.addEventListener('click', () => api.about_update(name));
+  const wait = Object.assign(make('button', 'Later'), { type: 'button', className: 'quiet', hidden: Boolean(busy || getting) });
+  wait.addEventListener('click', () => { later.add(told(each)); drawUpdates(); });
+  row.append(text, button, about, wait);
+  if (problem) row.append(Object.assign(make('p', problem), { className: 'hint' }));
+  return row;
+}
+
+async function update(name) {
+  if (updating[name]?.busy) return;
+  updating[name] = { busy: true };
+  drawUpdates();
+  let problem = 'That did not work. Try again.';
+  try {
+    problem = await api.update(name);
+  } finally {
+    updating[name] = { problem };
+    await lookAtUpdates();
+  }
+}
+
+async function lookNow() {
+  $('look-now').disabled = true;
+  $('look-text').textContent = 'Looking…';
+  let text = 'That did not work. Try again.';
+  try {
+    text = await api.look_for_updates();
+    later.clear();
+    await lookAtUpdates();
+    text = text || (updates.some(({ newest }) => newest) ? 'There is something new. See the top of this window.' : 'You have the newest versions.');
+  } finally {
+    $('look-text').textContent = text;
+    $('look-now').disabled = false;
+  }
 }
 
 // ---- the program that draws the panel
@@ -698,6 +778,8 @@ function connectControls() {
   $('switch-display').addEventListener('change', () => changeDisplay({ button: $('switch-display').checked }));
   $('switch-panel').addEventListener('change', () => changePanel({ button: $('switch-panel').checked }));
   $('switch-dashhub').addEventListener('change', () => change({ dashhub: { button: $('switch-dashhub').checked } }));
+  $('look-for-updates').addEventListener('change', () => change({ look_for_updates: $('look-for-updates').checked }));
+  $('look-now').addEventListener('click', lookNow);
   $('search').addEventListener('click', search);
   $('autostart').addEventListener('change', async () => {
     changing++;
@@ -804,6 +886,7 @@ function take(state) {
 let polls = 0;
 async function poll() {
   try {
+    lookAtUpdates();
     if (tab === 'panel') lookForPhoneBox();
     if (tab === 'dashhub') lookForDashHub();
     if (tab === 'settings' && !(++polls % 3)) showUsage();

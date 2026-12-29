@@ -42,6 +42,8 @@ fn defaults() -> Map<String, Value> {
         "dashhub_offered": false, // the same for the button of DashHub
         "place": null, // where the extra monitor is on the desktop: [left, top], once Windows has placed it
         "screens": [], // allowed browsers: {id, name, key}, where key is the fingerprint of a secret
+        "look_for_updates": true, // of HubMods, PhoneBox and DashHub
+        "told_updates": {}, // the version of each that the user was told about
         "setup_done": false, // whether the first-start guide is finished
         "distro": "", // WSL distribution for the relay; "" = find one
     });
@@ -166,7 +168,8 @@ fn check(name: &str, value: &Value) -> bool {
                     parts(each, ["id", "name", "key"]).is_some_and(|texts| texts.iter().all(|text| text.is_string()))
                 })
         }),
-        "show" | "setup_done" | "button_offered" | "dashhub_offered" => value.is_boolean(),
+        "told_updates" => value.as_object().is_some_and(|told| told.len() <= 10 && told.values().all(Value::is_string)),
+        "show" | "setup_done" | "look_for_updates" | "button_offered" | "dashhub_offered" => value.is_boolean(),
         "distro" => value.is_string(),
         _ => false,
     }
@@ -419,6 +422,8 @@ mod tests {
             json!({"hub": {"host": "10.0.0.5", "name": "", "id": "mine"}}),
             json!({"show": 1}),
             json!({"mode": "tv"}),
+            json!({"look_for_updates": 1}),
+            json!({"told_updates": {"HubMods": 1}}),
             json!({"dashhub": {"button": "yes"}}),
             json!({"panel": {"button": 1}}),
             json!({"panel": {}}),

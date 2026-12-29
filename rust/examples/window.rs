@@ -20,7 +20,8 @@ use serde_json::{Value, json};
 
 const PAGE: u16 = 8775;
 /// What is asked for these is only printed, and answered like this.
-const ONLY_PRINTED: [&str; 18] = [
+const ONLY_PRINTED: [&str; 20] = [
+    "about_update",
     "add_app_keys",
     "add_screen",
     "arrange_screens",
@@ -39,6 +40,7 @@ const ONLY_PRINTED: [&str; 18] = [
     "set_up_panel",
     "start_dashhub",
     "start_phonebox",
+    "update",
 ];
 const ASKING: &str = r"<script>
 const ask = (name) => async (...words) => (await fetch('/ask', { method: 'POST', body: JSON.stringify([name, words]) })).json();
@@ -51,7 +53,7 @@ fn file(name: &str) -> String {
 
 async fn answer(State(api): State<Arc<Api>>, body: String) -> String {
     let (name, words): (String, Vec<Value>) = serde_json::from_str(&body).unwrap();
-    if name != "state" && name != "panel" {
+    if !["dashhub", "panel", "state", "updates"].contains(&name.as_str()) {
         println!("{name} {}", json!(words));
     }
     if ONLY_PRINTED.contains(&name.as_str()) {

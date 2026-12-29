@@ -49,6 +49,8 @@
   <button id="tab-settings" type="button" role="tab"><svg><use href="#icon-settings"/></svg>Settings</button>
 </div>
 
+<div id="updates" role="status" hidden></div>
+
 <div class="columns" data-tab="deck display panel dashhub">
   <section class="stage">
     <div id="now" class="now">
@@ -277,6 +279,13 @@
       <button id="log" type="button">Open the log</button>
     </div>
     <p class="hint">Version <span id="version"></span></p>
+
+    <h2>Updates</h2>
+    <label class="check"><input id="look-for-updates" type="checkbox">Tell me about new versions</label>
+    <p class="hint">Twice a day, HubMods asks GitHub for the newest versions of the programs in this list. Nothing is installed without you.</p>
+    <ul id="versions" class="links"></ul>
+    <button id="look-now" type="button">Look now</button>
+    <p id="look-text" class="hint" role="status"></p>
   </section>
 
   <section>

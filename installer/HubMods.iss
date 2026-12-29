@@ -58,6 +58,8 @@ Root: HKCU; Subkey: "Software\Microsoft\Windows\CurrentVersion\Run"; ValueType: 
 Filename: "{sys}\netsh.exe"; Parameters: "advfirewall firewall delete rule name=""HubMods"""; Flags: runhidden; Check: IsAdminInstallMode
 Filename: "{sys}\netsh.exe"; Parameters: "advfirewall firewall add rule name=""HubMods"" dir=in action=allow program=""{app}\HubMods.exe"" protocol=TCP localport=8765 remoteip=localsubnet profile=any"; Flags: runhidden; Check: IsAdminInstallMode; StatusMsg: "Allowing the Hub through the firewall..."
 Filename: "{app}\HubMods.exe"; Description: "{cm:LaunchProgram,HubMods}"; Flags: nowait postinstall skipifsilent
+; After an update that HubMods started itself, see rust/src/supply.rs. Not as administrator.
+Filename: "{app}\HubMods.exe"; Flags: nowait runasoriginaluser; Check: IsUpdate
 
 [UninstallRun]
 ; The extra monitor, if it was added. HubMods leaves one of another program alone.
@@ -85,6 +87,11 @@ begin
     for Tries := 1 to 50 do
       if CheckForMutexes(Running) then
         Sleep(100);
+end;
+
+function IsUpdate(): Boolean;
+begin
+  Result := ExpandConstant('{param:UPDATE|0}') = '1';
 end;
 
 function InitializeSetup(): Boolean;
