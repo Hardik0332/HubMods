@@ -35,7 +35,7 @@ const needs = chapters.map(({ id }, i) => {
 /** What has to be there when the visitor comes to this chapter, for the tests. */
 export const needsOf = (chapter: number) => [...needs[chapter]].filter((name) => !FIRST.includes(name));
 /** What the page on the hub can choose. It lies over the glass, so this has time until the visitor is there. */
-const chosen = ['deck-browser', 'deck-code', 'deck-document', 'display-empty', 'display', 'panel', 'panel-ways'].map((name) => `hub-${name}`)
+const chosen = ['deck-browser', 'deck-code', 'deck-document', 'display-empty', 'display', 'panel', 'panel-ways', 'dashhub'].map((name) => `hub-${name}`)
   .concat((['browser', 'code', 'document', 'desktop'] satisfies MonitorPicture[]).map((name) => `monitor-${name}`));
 /** Everything there is to load after the start. */
 export const LATER = [...new Set([...needs.flatMap((names) => [...names]), ...chosen])].filter((name) => !FIRST.includes(name));

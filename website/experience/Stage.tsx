@@ -4,8 +4,8 @@ import { Canvas, useFrame, useThree } from '@react-three/fiber';
 import gsap from 'gsap';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import * as THREE from 'three';
-import { READINGS_AREA } from '@/interface/data';
-import { drawReadings, readingsAt } from '@/interface/readings';
+import { DASH, READINGS_AREA } from '@/interface/data';
+import { drawDashSong, drawReadings, readingsAt } from '@/interface/readings';
 import { layOn } from '@/lib/corners';
 import { calm } from '@/lib/scroll';
 import { hearFans } from '@/lib/sound';
@@ -178,17 +178,24 @@ function useWorld() {
   return { world, extra, shadows, pictures, shine, loading, ask };
 }
 
+/** What is drawn live over a picture of the hub: 1 is the panel with its numbers, 2 the song on DashHub. */
+const liveOn = (picture: string) => (picture.startsWith('panel') ? 1 : picture === 'dashhub' ? 2 : 0);
+const songOn = (picture: string) => liveOn(picture) > 0;
+
 /** The numbers of the panel, on a canvas of their own that is drawn anew only when they change. */
 function useReadings() {
   return useMemo(() => {
     const canvas = document.createElement('canvas');
     const scale = isPhone() ? 1 : 2;
-    [canvas.width, canvas.height] = [READINGS_AREA.w * scale, READINGS_AREA.h * scale];
+    [canvas.width, canvas.height] = [READINGS_AREA.w * scale, (READINGS_AREA.h + DASH.music.h) * scale];
     const pen = canvas.getContext('2d')!;
     const texture = forScreen(new THREE.CanvasTexture(canvas));
     const { x, y, w, h } = READINGS_AREA;
     readings.picture.value = texture;
     readings.at.value.set(x / 1024, 1 - (y + h) / 600, w / 1024, h / 600);
+    const card = DASH.music;
+    readings.songAt.value.set(card.x / 1024, 1 - (card.y + card.h) / 600, card.w / 1024, card.h / 600);
+    readings.songPart.value.set(card.w / w, card.h / (h + card.h));
     let shown = '';
     const draw = (load: number, again = false) => {
       const now = Math.round(load * 90) / 90;
@@ -197,6 +204,7 @@ function useReadings() {
       if (key === shown && !again) return;
       shown = key;
       drawReadings(pen, readingsAt(now), { which, second, plays });
+      drawDashSong(pen, { which, second, plays }, 0, READINGS_AREA.h * scale, scale);
       texture.needsUpdate = true;
     };
     draw(0);
@@ -380,7 +388,7 @@ function Film({ line, fade, steps, step, sharpen }: Held) {
   useEffect(() => { document.fonts?.load('600 27px "Inter Variable"').then(() => { numbers.draw(0, true); invalidate(); }); return () => numbers.texture.dispose(); }, [numbers, invalidate]);
   useEffect(() => () => message.texture.dispose(), [message]);
   // The time and the bar of the song go on, also while nothing else moves.
-  useEffect(() => useMusic.subscribe(() => { if (live.shown.hub.startsWith('panel')) invalidate(); }), [invalidate]);
+  useEffect(() => useMusic.subscribe(() => { if (songOn(live.shown.hub)) invalidate(); }), [invalidate]);
 
   // What lies under a finger.
   useEffect(() => {
@@ -483,7 +491,7 @@ function Film({ line, fade, steps, step, sharpen }: Held) {
   /** How far a lamp is on: as the light of the day says, or as it was switched by hand. */
   function lampOn(mesh: string, usual: number, before: boolean | null) {
     const own = before ? undefined : play.lamps.get(lampOf(mesh));
-    return own ? (own.on ? flicker(own.t) : 1 - smooth(own.t * 2.5)) * (own.on || usual > 0 || own.t < 0.4 ? 1 : 0) : usual;
+    return own ? (own.on ? flicker(own.t) * (own.level ?? 1) : 1 - smooth(own.t * 2.5)) * (own.on || usual > 0 || own.t < 0.4 ? 1 : 0) : usual;
   }
 
   /** What the visitor does, on top of the story. Says whether something is still on its way. */
@@ -609,7 +617,7 @@ function Film({ line, fade, steps, step, sharpen }: Held) {
         if (two ?? one) screen.next.value = (two ?? one)!;
         screen.mix.value = two ? mix : 0;
         screen.power.value = power;
-        screen.panel.value.set(+a.startsWith('panel'), +b.startsWith('panel'));
+        screen.panel.value.set(liveOn(a), liveOn(b));
       };
       set(screens.hub, 'hub', hub, live.power.hub * (play.blink < 0.5 ? 1 - smooth(play.blink * 5) : smooth((play.blink - 0.55) * 3)));
       set(screens.monitor, 'monitor', monitor, live.power.monitor * lamps.monitor);
@@ -653,10 +661,12 @@ function Film({ line, fade, steps, step, sharpen }: Held) {
       keys.changed();
       keys.uniforms.uA.value = carried!;
       keys.uniforms.uB.value = carries!;
-      keys.uniforms.uPanel.value.set(+(tiles!.a === 'panel'), +(tiles!.b === 'panel'));
-      keys.uniforms.uDark.value = +(tiles!.to === 'panel');
+      keys.uniforms.uPanel.value.set(liveOn(tiles!.a), liveOn(tiles!.b));
+      keys.uniforms.uDark.value = +(tiles!.to === 'panel' || tiles!.to === 'dashhub');
       keys.uniforms.uReadings.value = readings.picture.value;
       keys.uniforms.uReadingsAt.value.copy(readings.at.value);
+      keys.uniforms.uSongAt.value.copy(readings.songAt.value);
+      keys.uniforms.uSongPart.value.copy(readings.songPart.value);
     }
     if (play.up?.fresh) {
       play.up.fresh = false;
@@ -707,7 +717,7 @@ function Film({ line, fade, steps, step, sharpen }: Held) {
       const [one, two] = [pictures.current.get(a), pictures.current.get(b)];
       if (!one || !two) return;
       [screen.now.value, screen.next.value, screen.mix.value] = [one, two, smooth(own.mix)];
-      screen.panel.value.set(+a.startsWith('hub-panel'), +b.startsWith('hub-panel'));
+      screen.panel.value.set(liveOn(a.slice(4)), liveOn(b.slice(4)));
     });
     const focus = hubFar(now.pose, story.view);
     const open = openAt(story.view) * (tall ? 0.5 : 1) * (1 - 0.75 * play.back.now); // on a small upright screen, a strong blur looks like a fault
@@ -779,7 +789,7 @@ function Film({ line, fade, steps, step, sharpen }: Held) {
       live.marks(where);
     }
     live.shown = { hub: story.hub.mix >= 0.5 ? story.hub.next : story.hub.now, monitor: story.monitor.mix >= 0.5 ? story.monitor.next : story.monitor.now, window: now.window };
-    showSong(live.shown.hub.startsWith('panel') && live.power.hub > 0.99);
+    showSong(songOn(live.shown.hub) && live.power.hub > 0.99);
     if (busy) invalidate();
     if (extra) live.words?.(story.row.map(({ words }) => words), (i) => { now.point.set(ROW[i].x, WORDS.y, WORDS.z).project(camera); return [((now.point.x + 1) / 2) * width, ((1 - now.point.y) / 2) * height]; });
 

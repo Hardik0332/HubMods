@@ -1,10 +1,10 @@
 // The 32 tiles. They are the keys of the deck, then together the desktop, then the parts of the
-// panel. Nothing is added or taken away: each tile only changes its place, size, corners, height
+// panel, and then the cards of DashHub. Nothing is added or taken away: each tile only changes its place, size, corners, height
 // and the part of the picture it carries.
-import { HIGH, KEY, keyAt, PANEL, WIDE, type Rect } from '../interface/data.ts';
+import { DASH, HIGH, KEY, keyAt, PANEL, WIDE, type Rect } from '../interface/data.ts';
 
 export const COUNT = 32;
-export type Layout = 'deck' | 'display' | 'panel';
+export type Layout = 'deck' | 'display' | 'panel' | 'dashhub';
 /** rect in the hub's points. corners: top left, top right, bottom right, bottom left. edges: left, right, top, bottom, 1 if nothing joins there. */
 type Tile = { rect: Rect; corners: [number, number, number, number]; edges: [number, number, number, number] };
 
@@ -21,6 +21,8 @@ function cut({ x, y, w, h }: Rect, across: number, down: number, r = 24): Tile[]
   });
 }
 const parts: Tile[] = [...cut(PANEL.clock, 2, 4), ...cut(PANEL.music, 4, 3), ...cut(PANEL.cpu, 2, 1), ...cut(PANEL.gpu, 2, 1), ...cut(PANEL.ram, 2, 1), ...cut(PANEL.net, 2, 1), ...cut(PANEL.memory, 4, 1)];
+
+const cards: Tile[] = [...cut(DASH.rail, 1, 4, 14), ...cut(DASH.clock, 3, 2, 18), ...cut(DASH.weather, 3, 1, 18), ...cut(DASH.music, 3, 2, 18), ...[0, 1, 2, 3].flatMap((i) => cut({ ...DASH.apps, x: DASH.apps.x + i * 119, w: 107 }, 1, 1, 18)), ...cut(DASH.talk, 3, 1, 18), ...cut(DASH.light, 3, 1, 18), ...cut(DASH.sound, 3, 1, 18)];
 
 /** Gives every tile the nearest place, so that all ways together are as short as possible (the Hungarian method). */
 function nearest(from: Tile[], to: Tile[]) {
@@ -52,10 +54,12 @@ function nearest(from: Tile[], to: Tile[]) {
   return out;
 }
 const display = Array.from({ length: COUNT }, (_, i) => grid(i));
+const panel = nearest(display, parts);
 export const layouts: Record<Layout, Tile[]> = {
   deck: display.map((_, i) => ({ rect: keyAt(i), corners: Array(4).fill(KEY * 0.14) as Tile['corners'], edges: [1, 1, 1, 1] })),
   display,
-  panel: nearest(display, parts),
+  panel,
+  dashhub: nearest(panel, cards),
 };
 
 /** What the tiles do right now. */
@@ -86,7 +90,7 @@ export function placeTiles(tiles: Tiles, out: Buffers, metre: number) {
     const [a, b] = [from[i], to[i]];
     // Waves: over the keys from the left, and from the middle when they flow together or apart.
     const delay = tiles.turn ? (column + row * 0.7) / 9.1 : Math.hypot(column - 3.5, (row - 1.5) * 1.6) / 4.24;
-    const t = after(tiles.way, tiles.turn || tiles.to === 'panel' ? delay : 1 - delay, tiles.turn ? 1.6 : 0.7);
+    const t = after(tiles.way, tiles.turn || tiles.to === 'panel' || tiles.to === 'dashhub' ? delay : 1 - delay, tiles.turn ? 1.6 : 0.7);
     const s = ease(t);
     const shape = tiles.turn ? 0 : s;
     const mix = (x: number, y: number) => x + (y - x) * shape;
@@ -98,7 +102,7 @@ export function placeTiles(tiles: Tiles, out: Buffers, metre: number) {
     out.rect.set([(cx - WIDE / 2) * metre, (HIGH / 2 - cy) * metre, w * metre * (1 - press * 0.04), h * metre * (1 - press * 0.04)], k);
     // While they change places they move at different heights, so that they never cut each other.
     const hop = tiles.turn ? 0 : Math.sin(Math.PI * t) * (0.12 + 0.4 * ((i * 7) % 5) / 5) * Math.min(1, tiles.lift * 2);
-    out.state.set([0.00005 + HEIGHT * Math.max(0, rise * (1 - press * 0.72) + hop), tiles.turn ? s : 0, tiles.turn ? +(s > 0.5) : tiles.to === 'panel' ? t : ease((t - 0.2) / 0.6), rise], k);
+    out.state.set([0.00005 + HEIGHT * Math.max(0, rise * (1 - press * 0.72) + hop), tiles.turn ? s : 0, tiles.turn ? +(s > 0.5) : tiles.to === 'panel' || tiles.to === 'dashhub' ? t : ease((t - 0.2) / 0.6), rise], k);
     for (let c = 0; c < 4; c++) {
       out.corners[k + c] = mix(a.corners[c], b.corners[c]) * metre;
       // An edge that joins its neighbour is only smooth when both are there.

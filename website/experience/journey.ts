@@ -235,7 +235,7 @@ export const newPose = (): Pose => ({ eye: new THREE.Vector3(), look: new THREE.
 
 // ---- everything together
 
-const [COMPARE, DECK, DISPLAY, PANEL] = ['compare', 'deck', 'display', 'panel'].map(indexOf);
+const [COMPARE, DECK, DISPLAY, PANEL, DASHHUB] = ['compare', 'deck', 'display', 'panel', 'dashhub'].map(indexOf);
 const within = (progress: number, i: number) => (progress - spans[i].from) / spans[i].size;
 const during = ([from, to]: readonly number[], x: number) => inside(from, to, x);
 
@@ -251,6 +251,13 @@ function tilesAt(progress: number): Tiles | null {
     const k = Math.max(0, turns.findLastIndex(({ at }) => d >= at[0]));
     const deep = smooth(inside(press[0], press[1], d)) * (1 - smooth(inside(press[2], press[3], d)));
     return { from: 'deck', to: 'deck', a: k ? turns[k - 1].to : 'deck-code', b: turns[k].to, way: during(turns[k].at, d), turn: true, lift, rising: true, key: PRESSED, deep };
+  }
+  const h = within(progress, DASHHUB);
+  if (h > 0) {
+    const { split, settle } = tour.dashhub;
+    if (h <= split[0] || h >= settle[1]) return null;
+    const up = inside(split[0], split[0] + 0.06, h) * (1 - 0.35 * smooth(inside(split[1] - 0.04, split[1] + 0.05, h))) * (1 - during(settle, h));
+    return { ...still, from: 'panel', to: 'dashhub', a: 'panel', b: 'dashhub', way: during(split, h), turn: false, lift: up };
   }
   const { split, settle } = tour.panel;
   if (n <= split[0] || n >= settle[1]) return null;

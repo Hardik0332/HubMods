@@ -44,7 +44,7 @@ const ROW: Lights = {
   evening: { ...EVENING, sky: ['#c6c2be', 0.24], key: ['#e8dccb', 0.3], glow: ['#ffb468', 2.5], mirror: ['#ffd2a6', 0.75], screens: 2.2, turn: 100 },
 };
 
-export type HubPicture = 'deck-browser' | 'deck-code' | 'deck-document' | 'display-empty' | 'display' | 'panel' | 'panel-ways' | 'idle';
+export type HubPicture = 'deck-browser' | 'deck-code' | 'deck-document' | 'display-empty' | 'display' | 'panel' | 'panel-ways' | 'dashhub' | 'idle';
 export type MonitorPicture = 'app' | 'browser' | 'code' | 'document' | 'desktop' | 'before';
 
 export type Chapter = {
@@ -110,7 +110,7 @@ export const chapters: Chapter[] = [
   },
   {
     id: 'tabs', length: 80, stands: 'left', light: CLOSE, lens: 9, rest: [0.3, 0.8], text: [0.16, 0.86],
-    view: SQUARE, tall: SQUARE_TALL,
+    view: SQUARE, tall: { ...SQUARE_TALL, shift: [0, 0.168] }, // four parts stand below it
   },
   {
     id: 'deck', length: 280, stands: 'left', light: CLOSE, lens: 8, rest: [0.15, 0.88], text: [0.08, 0.92], beats: [0, 0.34, 0.585],
@@ -134,6 +134,13 @@ export const chapters: Chapter[] = [
     tall: { fill: 0.78, yaw: 22, pitch: -3, shift: [0.03, 0.12] },
     hub: [[0.27, 'panel'], [0.95, 'panel-ways']], // the buttons come back when the panel lies in the glass again
     monitor: [[0.02, 'code']],
+  },
+  {
+    id: 'dashhub', length: 200, stands: 'left', light: CLOSE, lens: 7, rest: [0.2, 0.82], text: [0.14, 0.9],
+    stills: [[0, 0.56]],
+    view: { fill: 0.36, high: 0.5, yaw: -21, pitch: -4, shift: [0.17, -0.13] },
+    tall: { fill: 0.84, yaw: -12, pitch: -2, shift: [0, 0.12] },
+    hub: [[0.34, 'dashhub']], monitor: [[0.04, 'desktop']],
   },
   {
     id: 'try', length: 100, stands: 'left', light: CLOSE, lens: 9, rest: [0.25, 0.8], text: [0.16, 0.86],
@@ -178,7 +185,7 @@ export const load: [number, number][] = [[0.36, 0], [0.5, 1], [0.62, 1], [0.76, 
  *  first one wakes and how long after it each of the next, and when the words about them go. */
 export const row = { slides: [0.28, 0.82], wakes: 0.13, each: 0.056, long: 0.05, ends: [0.87, 0.92] } as const;
 
-/** The tours of the three tabs. All times are parts of the chapter with the same name. */
+/** The tours of the tabs. All times are parts of the chapter with the same name. */
 export const tour = {
   deck: {
     /** The keys rise out of the glass, one after the other. */
@@ -206,6 +213,11 @@ export const tour = {
   panel: {
     /** The surface comes apart into the readings, which stay a little above the glass. */
     split: [0.14, 0.31],
+    settle: [0.86, 0.94],
+  },
+  dashhub: {
+    /** The parts of the panel change places and become the cards. */
+    split: [0.14, 0.42],
     settle: [0.86, 0.94],
   },
   /** Here the picture on the hub is a real page that can be touched. */
