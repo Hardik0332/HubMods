@@ -8,7 +8,7 @@ export const site = {
   name: 'HubMods',
   title: 'HubMods: Stream Deck keys on your smart display',
   description:
-    'A Windows app that turns a smart display into a touch Stream Deck, a second monitor, or a panel with clock and music.',
+    'A Windows app that turns a smart display into a touch Stream Deck, a second monitor, a panel with clock and music, or a dashboard.',
   /** What the picture for links shows. */
   share: 'A desk in the evening: a monitor, a PC, and a small display with coloured keys, before a wall with strips of warm light.',
   address: 'https://hubmods.pages.dev' as string | null,
@@ -62,13 +62,13 @@ export const texts = {
   dive: { picture: 'The view moves close to the small display, until it faces its screen.' },
   tabs: {
     label: 'Overview',
-    title: 'One display, three jobs',
+    title: 'One display, four jobs',
     list: [
-      { name: 'Deck', text: 'Your Stream Deck keys, on a touch screen.', chapter: 'deck' },
+      { name: 'Deck', text: 'Stream Deck keys to touch.', chapter: 'deck' },
       { name: 'Display', text: 'A second monitor for Windows.', chapter: 'display' },
-      { name: 'Panel', text: 'Clock, weather, music and how busy your PC is.', chapter: 'panel' },
+      { name: 'Panel', text: 'Music, and how busy your PC is.', chapter: 'panel' },
+      { name: 'DashHub', text: 'Music, apps and lights, on cards.', chapter: 'dashhub' },
     ],
-    note: 'And DashHub, a dashboard from another developer.',
     picture: 'The screen of the display from the front.',
   },
   deck: {
@@ -91,10 +91,17 @@ export const texts = {
     note: 'Example numbers. The panel comes from PhoneBox, a free program from another developer.',
     picture: 'The display shows a clock, a song and readings. While the fans of the PC speed up, the readings climb.',
   },
+  dashhub: {
+    label: 'DashHub',
+    title: 'Your music, apps and lights on one page',
+    text: 'Press a card, and something happens on your PC or in your room.',
+    note: 'DashHub is a free program by Alexis Thierry-Bellefond. HubMods installs it with one click.',
+    picture: 'The parts of the panel change places and become cards: a clock, the weather, a song, four apps, a voice chat, and sliders for the lamp and the sound.',
+  },
   try: {
     label: 'Try it yourself',
     title: 'Try the display right here',
-    text: 'Press the keys and watch the small PC. The buttons at the top of the display lead to Display and Panel.',
+    text: 'Press the keys and watch the small PC. The buttons at the top of the display lead to Display, Panel and DashHub.',
     note: 'This is only a demo. Nothing happens on your real PC.',
     picture: 'The display from the front. Its picture can be used like the real one.',
   },
@@ -107,7 +114,7 @@ export const texts = {
     label: 'How it works',
     title: 'How to set it up',
     steps: ['Run the installer', 'Choose your screen', 'Choose what it shows'],
-    note: 'That is all for Display. Deck also needs the Stream Deck app and Linux for Windows, and Panel needs PhoneBox. HubMods helps you install them.',
+    note: 'That is all for Display. Deck also needs the Stream Deck app and Linux for Windows. Panel and DashHub use programs from other developers. HubMods helps you install all of them.',
     picture: 'The desk from the side, with the PC, the monitor and the display.',
   },
   download: {
@@ -141,7 +148,8 @@ export const nav: { name: string; to: ChapterId; from: ChapterId[] }[] = [
   { name: 'Overview', to: 'tabs', from: ['arrival', 'setup', 'compare', 'dive', 'tabs'] },
   { name: 'Deck', to: 'deck', from: ['deck'] },
   { name: 'Display', to: 'display', from: ['display'] },
-  { name: 'Panel', to: 'panel', from: ['panel', 'try'] },
+  { name: 'Panel', to: 'panel', from: ['panel'] },
+  { name: 'DashHub', to: 'dashhub', from: ['dashhub', 'try'] },
   { name: 'Screens', to: 'anywhere', from: ['anywhere'] },
   { name: 'How it works', to: 'how', from: ['how'] },
 ];
@@ -156,7 +164,7 @@ export const hands = {
 /** Quiet clicks for keys and lamps. Every visit begins without them. */
 /** Who plays the songs of the panel. The licence of the second one asks for the name. The files: public/music/README.txt. */
 export const music = {
-  title: 'Music on the panel, from Wikimedia Commons:',
+  title: 'Music on Panel and DashHub, from Wikimedia Commons:',
   players: [
     { song: 'Gymnopédie No. 1', by: 'played by Robin Alciatore', licence: 'public domain, from Musopen', url: 'https://commons.wikimedia.org/wiki/File:Erik_Satie_-_gymnopedies_-_la_1_ere._lent_et_douloureux.ogg', terms: '' },
     { song: 'Clair de lune', by: 'played by Laurens Goedhart', licence: 'CC BY 3.0', url: 'https://commons.wikimedia.org/?curid=35176940', terms: 'https://creativecommons.org/licenses/by/3.0/' },
@@ -187,7 +195,7 @@ export const links = {
 
 const SWITCH = 'With the small buttons at the top of the display, you switch between Deck, Display, Panel and DashHub. You choose which ones you want there.';
 
-export const more: Record<'deck' | 'display' | 'panel', Sheet> = {
+export const more: Record<'deck' | 'display' | 'panel' | 'dashhub', Sheet> = {
   deck: {
     title: 'Deck in detail',
     text: 'The Stream Deck app sees your display as a deck. You set up keys, icons, profiles and plugins there.',
@@ -293,6 +301,29 @@ export const more: Record<'deck' | 'display' | 'panel', Sheet> = {
     ],
     needs: [{ text: 'PhoneBox, a free program from another developer. HubMods installs it with one click, from its page on GitHub.' }],
     link: { text: 'PhoneBox on GitHub', url: links.phoneBox },
+  },
+  dashhub: {
+    title: 'DashHub in detail',
+    text: 'DashHub shows cards for your music, games, Discord, lights and more. It is a program by Alexis Thierry-Bellefond, and HubMods puts it on your display.',
+    groups: [
+      {
+        title: 'What you can set',
+        rows: [
+          { name: 'Cards', text: 'You choose its pages, cards and colours in DashHub.' },
+          { name: 'Access', text: 'DashHub asks you once before your display may use it.' },
+        ],
+      },
+      {
+        title: 'Good to know',
+        rows: [
+          { text: 'HubMods starts DashHub when your display needs it.' },
+          { text: 'DashHub 0.5.6 does not show the cover of a song yet, and swiping in it can lag on a Nest Hub. The DashHub tab in HubMods has three lines that make swiping smooth. Its maker has fixed both for the next version.' },
+          { text: SWITCH },
+        ],
+      },
+    ],
+    needs: [{ text: 'DashHub, a free program from another developer. HubMods installs it with one click, from its page on GitHub.' }],
+    link: { text: 'DashHub on GitHub', url: links.dashHub },
   },
 };
 
