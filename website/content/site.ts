@@ -330,19 +330,21 @@ export const more: Record<'deck' | 'display' | 'panel' | 'dashhub', Sheet> = {
 // ---- the page below the film
 
 export const details = {
-  /** The app as it is, not in 3D: tests/window.mjs makes the pictures from its own files. */
+  /** The app as it is, not in 3D, and it can be used: components/TryApp.tsx. */
   app: {
     title: 'The real app',
-    text: 'No more 3D from here on. This is what HubMods looks like on your PC.',
-    window: { name: 'window-deck', says: 'The HubMods window with its four tabs. Deck is open: a preview of the display with 32 keys, and next to it six layouts to choose from.' },
+    text: 'Try it before you download it. This is the window of HubMods itself, with a made-up PC and display behind it. Press anything: nothing on your own PC changes.',
+    window: { says: 'The HubMods window. Deck is open: a preview of the display with 32 keys, and next to it six layouts to choose from.' },
+    attempt: {
+      name: 'HubMods, to try',
+      more: 'What else can happen:',
+      start: 'The first start', tablet: 'A tablet joins', news: 'A new version', reset: 'Start over',
+      again: 'Everything is as it was at the beginning.',
+      away: 'The window is closed, and your display goes on. HubMods waits next to the clock.',
+      ended: 'HubMods has ended, and your display shows its own clock. Open it again with its icon.',
+    },
     recording: { name: 'deck', says: 'Recording: a key is pressed, the keys change for another app, become larger, and give way to a dim clock.', title: 'On your display', text: 'This is a recording of the page that HubMods opens there. You see a key being pressed, the keys changing with the app, a layout with bigger keys, and the dim clock for the night.' },
-    others: [
-      { name: 'window-display', says: 'The Display tab: use the display as an extra monitor, or as a copy of your screen.', text: 'Display: an extra monitor, or a copy of the one you have' },
-      { name: 'window-panel', says: 'The Panel tab: a preview with clock, music and readings, and settings for clock and size.', text: 'Panel: clock, music and how busy your PC is, from PhoneBox' },
-      { name: 'window-dashhub', says: 'The DashHub tab: a preview with clock, music, apps, a voice chat and sliders, and next to it who made DashHub.', text: 'DashHub: widgets for music, games, Discord, lights and more' },
-      { name: 'window-settings', says: 'The settings: a notice at the top says that a new version of PhoneBox is available, with a button to update it.', text: 'Settings: your screens, and updates with one click' },
-    ],
-    note: 'Pictures of version 0.14.1, with example data. PhoneBox and DashHub are shown with the data of their public demos.',
+    note: 'In the real app the small display only shows what is on yours. Here you can touch it, because yours is not connected. PhoneBox and DashHub are programs by other makers, and their pages here are drawn for this website.',
   },
   needs: {
     title: 'What you need',

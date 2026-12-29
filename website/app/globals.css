@@ -250,3 +250,10 @@ body:has(.sheet[open]) [data-read="true"] .lines > * { opacity: 0; }
   .lines > *, [data-read="true"] .lines > * { transform: none; transition: opacity 240ms; transition-delay: 0ms !important; }
   .sheet, .sheet[open] { transform: none; }
 }
+
+/* The window of the app that can be tried. Wide, it has the shape of the real one. Narrow, it is as high as what is
+   in it (TryApp.tsx measures that), and until then as its picture. */
+.try-window:not(.fixed) .try-inside { flex: none; height: var(--high, 252vw); }
+@media (min-width: 980px) { .try-window:not(.fixed) .try-inside { height: auto; aspect-ratio: 1080 / 700; } }
+html[data-big] { overflow: hidden; }
+html[data-big] header { visibility: hidden; }
