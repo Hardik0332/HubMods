@@ -20,6 +20,6 @@ What the website uses from others. Everything else, including the shapes of the 
 
 The website runs on Next.js, React, three.js, React Three Fiber, Lenis, zustand and Tailwind CSS (all MIT), and GSAP (its own free licence).
 
-The Panel in the pictures follows the look of [PhoneBox](https://github.com/ersinkoc/phonebox) by Ersin KOÇ (MIT), the program that draws it in HubMods. It was drawn anew, with made-up data. The picture of the app's Panel tab (`public/app/window-panel.webp`) shows PhoneBox itself, from its public demo.
+The Panel in the pictures follows the look of [PhoneBox](https://github.com/ersinkoc/phonebox) by Ersin KOÇ (MIT), the program that draws it in HubMods. It was drawn anew, with made-up data. The picture of the app's Panel tab (`public/app/window-panel.webp`) shows PhoneBox itself, from its public demo. The picture of the DashHub tab (`public/app/window-dashhub.webp`) shows [DashHub](https://github.com/alexistb2904/DashHub) by Alexis Thierry-Bellefond (MIT) itself, from its public demo, with our own cover and another song.
 
 The devices are not copies of products and carry no logos: they have the sizes of the real ones, and shapes that remind of them. Names such as Stream Deck, Nest Hub, Echo Show and Lenovo Smart Display belong to their owners.

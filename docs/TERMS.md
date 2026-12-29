@@ -1,6 +1,6 @@
 # HubMods: terms of use
 
-In effect since 27 December 2026.
+In effect since 29 December 2026.
 
 **In short:** HubMods is free and open source under the MIT License. You may use, copy, change and share it. It comes without a guarantee. It is not made or approved by Elgato, Google or Amazon.
 
@@ -18,7 +18,7 @@ HubMods is made by Hardik Rathod. You may use it free of charge, at home and at 
 
 HubMods contains open-source parts, listed in its `licenses` folder. Their own licences apply to them. One of them is the Virtual Display Driver. HubMods installs it only when you add the extra monitor, and removes it when you remove that monitor.
 
-HubMods also works with things it does not contain, such as the Stream Deck app, PhoneBox, Windows Subsystem for Linux, WebView2, and the DashCast page that opens HubMods on a Google display. The terms of their makers apply to those.
+HubMods also works with things it does not contain, such as the Stream Deck app, PhoneBox, DashHub, Windows Subsystem for Linux, WebView2, and the DashCast page that opens HubMods on a Google display. The terms of their makers apply to those. If you click a button to install PhoneBox or DashHub, HubMods downloads the newest version from its maker's page on GitHub, checks that it is the file published there, and opens its own installer.
 
 ## 4. Not an official product
 
@@ -32,7 +32,7 @@ HubMods has no account, no advertising and no usage tracking. Its settings and l
 
 Pictures and touches travel between your PC and your screens inside your home network, without encryption. That is true for the deck, for the panel, and for your desktop when a screen shows it. Everyone who can see the screen can see what is on it.
 
-Some things come from the internet. To open HubMods, a Google display loads the DashCast page, and a script from Google. The panel may load parts such as the weather. Whoever provides these can see your internet address, like any website you visit.
+Some things come from the internet. When you install PhoneBox or DashHub from HubMods, or update a program with it, the file comes from GitHub. Twice a day, HubMods also asks GitHub whether there are new versions of itself and of those two, if they are installed. It sends nothing about you or your PC, and you can turn it off in its settings. To open HubMods, a Google display loads the DashCast page, and a script from Google. The panel may load parts such as the weather. Whoever provides these can see your internet address, like any website you visit.
 
 The website https://hubmods.pages.dev has no tracking and no advertising. It only remembers in your browser whether you chose the light or the dark look. It is hosted by Cloudflare, and the download comes from GitHub. Each of them sees your internet address when you use it. If you write an email, your address and your message are used to answer you.
 

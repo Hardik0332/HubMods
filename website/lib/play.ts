@@ -1,5 +1,6 @@
 // What the visitor does with the things on the desk. The page and the 3D both change it, and the 3D
 // (Stage.tsx) moves everything softly to where it belongs. Nothing here is sent anywhere.
+import { site } from '@/content/site';
 import { chapters, type HubPicture, type MonitorPicture } from '@/experience/chapters';
 import { total } from '@/experience/journey';
 import type { Program } from '@/interface/Apps';
@@ -130,7 +131,7 @@ export function offerWindow(at?: [number, number]) {
 let shown = 0;
 export function doStep(step: number) {
   hear(step === 1 ? 'found' : 'tap');
-  if (step === 0) { choose({ monitor: 'app' }); note('HubMods is installed', ['0.12.2']); tell('HubMods is on your PC'); }
+  if (step === 0) { choose({ monitor: 'app' }); note('HubMods is installed', [site.download.version]); tell('HubMods is on your PC'); }
   if (step === 1) { play.blink = 0; choose({ hub: 'deck-browser' }); note('Nest Hub found', ['connected']); tell('HubMods opens on your screen'); }
   if (step === 2) {
     const [hub, name] = ([['display', 'Display'], ['panel-ways', 'Panel'], ['deck-browser', 'Deck']] as const)[shown++ % 3];

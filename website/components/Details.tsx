@@ -101,6 +101,7 @@ export function Details() {
             <li><a href={links.gitHub} target="_blank" rel="noopener" className="link">HubMods on GitHub<span className="sr-only"> (opens in a new tab)</span></a></li>
             <li><a href={links.streamDeck} target="_blank" rel="noopener" className="link">Stream Deck app<span className="sr-only"> (opens in a new tab)</span></a></li>
             <li><a href={links.phoneBox} target="_blank" rel="noopener" className="link">PhoneBox<span className="sr-only"> (opens in a new tab)</span></a></li>
+            <li><a href={links.dashHub} target="_blank" rel="noopener" className="link">DashHub<span className="sr-only"> (opens in a new tab)</span></a></li>
             {site.contact && <li><a href={`mailto:${site.contact}`} className="link">{site.contact}</a></li>}
             <li><a href="/terms" className="link">Terms of use</a></li>
             <li><a href="#arrival" className="link">Back to the start</a></li>

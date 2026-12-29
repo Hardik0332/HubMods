@@ -14,8 +14,8 @@ export const site = {
   address: 'https://hubmods.pages.dev' as string | null,
   contact: 'hardikrathod.dev@gmail.com' as string | null,
   download: {
-    url: 'https://github.com/Hardik0332/HubMods/releases/download/v0.12.2/HubMods-Setup-0.12.2.exe' as string | null,
-    version: '0.12.2',
+    url: 'https://github.com/Hardik0332/HubMods/releases/download/v0.14.1/HubMods-Setup-0.14.1.exe' as string | null,
+    version: '0.14.1',
     size: '4.4 MB',
     systems: 'Windows 11, or Windows 10 version 2004 or later, 64-bit',
     price: 'Free',
@@ -62,12 +62,13 @@ export const texts = {
   dive: { picture: 'The view moves close to the small display, until it faces its screen.' },
   tabs: {
     label: 'Overview',
-    title: 'HubMods has three tabs',
+    title: 'One display, three jobs',
     list: [
       { name: 'Deck', text: 'Your Stream Deck keys, on a touch screen.', chapter: 'deck' },
       { name: 'Display', text: 'A second monitor for Windows.', chapter: 'display' },
       { name: 'Panel', text: 'Clock, weather, music and how busy your PC is.', chapter: 'panel' },
     ],
+    note: 'And DashHub, a dashboard from another developer.',
     picture: 'The screen of the display from the front.',
   },
   deck: {
@@ -106,7 +107,7 @@ export const texts = {
     label: 'How it works',
     title: 'How to set it up',
     steps: ['Run the installer', 'Choose your screen', 'Choose what it shows'],
-    note: 'That is all for Display. Deck also needs the Stream Deck app and Linux for Windows, and Panel needs PhoneBox. HubMods shows you how to get them.',
+    note: 'That is all for Display. Deck also needs the Stream Deck app and Linux for Windows, and Panel needs PhoneBox. HubMods helps you install them.',
     picture: 'The desk from the side, with the PC, the monitor and the display.',
   },
   download: {
@@ -178,12 +179,13 @@ export type Sheet = { title: string; text: string; groups: { title: string; rows
 export const links = {
   streamDeck: 'https://www.elgato.com/s/stream-deck-app',
   phoneBox: 'https://github.com/ersinkoc/phonebox/releases/latest',
+  dashHub: 'https://github.com/alexistb2904/DashHub',
   /** HubMods itself, and who made it. */
   gitHub: 'https://github.com/Hardik0332/HubMods',
   maker: 'https://github.com/Hardik0332',
 } as const;
 
-const SWITCH = 'With the small buttons at the top of the display, you switch between Deck, Display and Panel. You choose which ones you want there.';
+const SWITCH = 'With the small buttons at the top of the display, you switch between Deck, Display, Panel and DashHub. You choose which ones you want there.';
 
 export const more: Record<'deck' | 'display' | 'panel', Sheet> = {
   deck: {
@@ -289,7 +291,7 @@ export const more: Record<'deck' | 'display' | 'panel', Sheet> = {
         ],
       },
     ],
-    needs: [{ text: 'PhoneBox, a free program from another developer. Get it only from its page on GitHub.' }],
+    needs: [{ text: 'PhoneBox, a free program from another developer. HubMods installs it with one click, from its page on GitHub.' }],
     link: { text: 'PhoneBox on GitHub', url: links.phoneBox },
   },
 };
@@ -301,13 +303,15 @@ export const details = {
   app: {
     title: 'The real app',
     text: 'No more 3D from here on. This is what HubMods looks like on your PC.',
-    window: { name: 'window-deck', says: 'The HubMods window with its three tabs. Deck is open: a preview of the display with 32 keys, and next to it six layouts to choose from.' },
+    window: { name: 'window-deck', says: 'The HubMods window with its four tabs. Deck is open: a preview of the display with 32 keys, and next to it six layouts to choose from.' },
     recording: { name: 'deck', says: 'Recording: a key is pressed, the keys change for another app, become larger, and give way to a dim clock.', title: 'On your display', text: 'This is a recording of the page that HubMods opens there. You see a key being pressed, the keys changing with the app, a layout with bigger keys, and the dim clock for the night.' },
     others: [
       { name: 'window-display', says: 'The Display tab: use the display as an extra monitor, or as a copy of your screen.', text: 'Display: an extra monitor, or a copy of the one you have' },
       { name: 'window-panel', says: 'The Panel tab: a preview with clock, music and readings, and settings for clock and size.', text: 'Panel: clock, music and how busy your PC is, from PhoneBox' },
+      { name: 'window-dashhub', says: 'The DashHub tab: a preview with clock, music, apps, a voice chat and sliders, and next to it who made DashHub.', text: 'DashHub: widgets for music, games, Discord, lights and more' },
+      { name: 'window-settings', says: 'The settings: a notice at the top says that a new version of PhoneBox is available, with a button to update it.', text: 'Settings: your screens, and updates with one click' },
     ],
-    note: 'Pictures of version 0.12.2, with example data.',
+    note: 'Pictures of version 0.14.1, with example data. PhoneBox and DashHub are shown with the data of their public demos.',
   },
   needs: {
     title: 'What you need',
@@ -315,7 +319,8 @@ export const details = {
       { name: 'Windows', text: site.download.systems + '. If WebView2 from Microsoft is missing, HubMods shows you where to get it. It is free.' },
       { name: 'A screen', text: 'A display with Google Cast, or anything with a browser, on the same network as your PC.' },
       { name: 'For Deck', text: 'The free Stream Deck app, version 8.0, and Linux for Windows (WSL). HubMods can install Linux for you.' },
-      { name: 'For Panel', text: 'PhoneBox, a free program from another developer.' },
+      { name: 'For Panel', text: 'PhoneBox, a free program by Ersin KOÇ. HubMods installs it with one click.' },
+      { name: 'For DashHub', text: 'DashHub, a free program by Alexis Thierry-Bellefond. HubMods installs it with one click, and you allow your display in it once.' },
     ],
   },
   screens: {
@@ -341,11 +346,14 @@ export const details = {
       {
         title: 'About HubMods',
         rows: [
-          { ask: 'Does HubMods cost anything?', answer: 'No. You can use it for free, at home and at work, on PCs that you own or look after.' },
+          { ask: 'Does HubMods cost anything?', answer: 'No. HubMods is free and open source, under the MIT License. You can use it at home and at work.' },
           { ask: 'Why does Windows warn me about the installer?', answer: 'Because it is not signed yet. Choose “More info”, then “Run anyway”.' },
-          { ask: 'Do I have to keep its window open?', answer: 'No. You can close it, and your display keeps running. HubMods is then next to the clock of Windows. There you can also switch between Deck, Display and Panel.' },
+          { ask: 'Do I have to keep its window open?', answer: 'No. You can close it, and your display keeps running. HubMods is then next to the clock of Windows. There you can also switch between Deck, Display, Panel and DashHub.' },
+          { ask: 'What happens when my PC sleeps?', answer: 'Your display goes back to its own clock. When you are back at your PC, it shows HubMods again.' },
+          { ask: 'How do I get new versions?', answer: 'HubMods tells you when there is a new version of itself, PhoneBox or DashHub, and installs it when you click “Update”. You can turn that off. Version 0.12.2 and older cannot do that yet: download the new one here.' },
+          { ask: 'Do I need PhoneBox and DashHub?', answer: 'Only for the tabs Panel and DashHub. They are programs from other developers, and HubMods installs one only if you click its button.' },
           { ask: 'Who can use my deck?', answer: 'Only the display you chose, this PC, and browsers that you allowed after comparing a number. Anyone who can touch the display can press its keys.' },
-          { ask: 'What does HubMods send out?', answer: 'There is no account, no advertising and no tracking. Pictures and touches stay in your home network. Only a Google display loads a small page and a script from the internet, to open HubMods. The panel may load things such as the weather.' },
+          { ask: 'What does HubMods send out?', answer: 'There is no account, no advertising and no tracking. Pictures and touches stay in your home network. Only a Google display loads a small page and a script from the internet, to open HubMods. Twice a day, HubMods asks GitHub for new versions, if you want that. PhoneBox and DashHub may load things such as the weather.' },
           { ask: 'Does the second screen have sound?', answer: 'No. It is good for tools and lists, not for films or games.' },
           { ask: 'Can it use two displays at once?', answer: 'HubMods opens itself on one Google display at a time. On other screens, you can open it in the browser.' },
         ],
@@ -354,11 +362,14 @@ export const details = {
         title: 'If something does not work',
         rows: [
           { ask: 'HubMods does not find my display', answer: 'Is it on, and in the same network as your PC? A guest network does not work.' },
+          { ask: 'My display is on, but HubMods cannot reach it', answer: 'Sometimes a display lets nobody connect any more, until it is started anew. Unplug it for ten seconds, then plug it in again. HubMods comes back by itself.' },
           { ask: 'HubMods finds the display, but nothing happens on it', answer: 'The Windows Firewall may be blocking it. Allow HubMods there, for private and public networks.' },
           { ask: 'The deck is empty', answer: 'The keys come from the Stream Deck app, so it has to be running. It looks for the deck every 30 seconds.' },
           { ask: 'The keys do not change with my app', answer: 'Close the window of the Stream Deck app. As long as it is open, the keys stay the same.' },
           { ask: 'Nothing happens in Windows when I touch the display', answer: 'Turn on “Touches control Windows” in the Display tab.' },
           { ask: 'The panel says it is waiting for PhoneBox', answer: 'PhoneBox is closed. Start it in the Panel tab.' },
+          { ask: 'DashHub says that my display has no access yet', answer: 'DashHub asks you before a new screen may use it. Open DashHub, go to Settings, then Devices, and allow the address that your display shows.' },
+          { ask: 'Swiping in DashHub lags on my Nest Hub', answer: 'Click “Copy the lines” in the DashHub tab, and paste them in DashHub under Settings, Appearance, Custom CSS.' },
         ],
       },
     ],
@@ -367,6 +378,8 @@ export const details = {
     title: 'What is new',
     /** From the history of the app, newest first. */
     rows: [
+      { name: '0.14', text: 'HubMods tells you about new versions of itself, PhoneBox and DashHub, and installs them with one click. If a display is on but lets nobody connect, it says what helps.' },
+      { name: '0.13', text: 'DashHub as a fourth choice for your display. PhoneBox and DashHub can be installed with one click. Your display is free again when the PC sleeps or shuts down. HubMods is open source.' },
       { name: '0.12', text: 'Your display draws the panel itself, so swiping is smooth. The preview in the window sleeps and wakes with the display.' },
       { name: '0.11', text: 'The settings show what HubMods uses on your display and on your PC.' },
       { name: '0.10', text: 'A simpler window: two questions at the start, and one button in each tab. The panel has a 12-hour or 24-hour clock.' },
@@ -374,9 +387,9 @@ export const details = {
       { name: '0.8', text: 'The Panel: clock, weather, music and how busy your PC is.' },
       { name: '0.7', text: 'Videos on the display play as real video.' },
     ],
-    current: 'Version 0.12.2 is from 25 December 2026.',
+    current: 'Version 0.14.1 is from 29 December 2026.',
   },
-  small: 'HubMods is an unofficial, personal project. It is not made, approved or supported by Elgato, Google, Amazon or Microsoft. Stream Deck, Nest Hub, Echo Show and Windows are trademarks of their owners.',
+  small: 'HubMods is an unofficial, personal project. It is not made, approved or supported by Elgato, Google, Amazon or Microsoft. Stream Deck, Nest Hub, Echo Show and Windows are trademarks of their owners. PhoneBox and DashHub are programs from other developers, and not a part of HubMods.',
   owner: 'Hardik Rathod',
 } as const;
 
