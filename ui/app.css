@@ -137,6 +137,7 @@ h2 { font-size: 16px; font-weight: 600; }
   font-size: 13px;
 }
 .guide li.done::before { content: "✓"; background: var(--good); border-color: var(--good); color: #0d2417; font-weight: 700; }
+progress { width: min(100%, 320px); height: 6px; accent-color: var(--accent); }
 .guide b { font-weight: 600; }
 .guide p { color: var(--quiet); user-select: text; }
 

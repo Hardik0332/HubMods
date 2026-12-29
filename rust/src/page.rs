@@ -64,6 +64,7 @@ macro_rules! files {
 }
 const FILES: &[(&str, &str, &[u8])] = files! {
     "browser.js": "text/javascript; charset=utf-8",
+    "dashhub.js": "text/javascript; charset=utf-8",
     "deck.css": "text/css; charset=utf-8",
     "deck.js": "text/javascript; charset=utf-8",
     "index.html": "text/html; charset=utf-8",
@@ -173,6 +174,8 @@ struct State {
     ways: Vec<Mode>,
     /// None if screens are to get pictures of the panel.
     direct: Option<Direct>,
+    /// The port of DashHub, or 0 while it does not run.
+    dashhub: u16,
     /// By address: how often in a row a page ended early that drew the panel itself, and when last.
     trouble: BTreeMap<String, (u32, Instant)>,
     /// Where a screen is among the pages of the panel, for the preview.
@@ -223,6 +226,7 @@ impl HubPage {
             mode: Mode::Deck,
             ways: vec![],
             direct: None,
+            dashhub: 0,
             trouble: BTreeMap::new(),
             at: 0.0,
             night: None,
@@ -450,6 +454,16 @@ impl HubPage {
     pub fn set_clock(&self, time: Option<String>) {
         self.state().set_clock(time);
     }
+
+    /// Where the pages find DashHub, or 0 while it does not run.
+    pub fn set_dashhub(&self, port: u16) {
+        let mut state = self.state();
+        if std::mem::replace(&mut state.dashhub, port) != port && state.mode == Mode::DashHub {
+            for page in &state.pages {
+                let _ = page.out.send(state.mode_message(page));
+            }
+        }
+    }
 }
 
 /// Whether the part `new` hides all of `old`.
@@ -532,6 +546,9 @@ impl State {
     fn mode_message(&self, page: &Page) -> Message {
         let ways: Vec<_> = self.ways.iter().map(|mode| mode.name()).collect();
         let mut message = json!({"t": "mode", "mode": self.mode.name(), "ways": ways});
+        if self.mode == Mode::DashHub {
+            message["dashhub"] = self.dashhub.into();
+        }
         if let Some(direct) = self.direct(page) {
             // With the time, because the clock on the panel is then the one of the screen.
             message["panel"] = json!({"key": page.key, "zoom": direct.zoom, "minute": minute_of_day(), "at": self.at, "night": self.night});

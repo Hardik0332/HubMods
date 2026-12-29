@@ -17,7 +17,6 @@ use serde_json::Value;
 
 use crate::settings::WEB_PORT;
 
-pub const DOWNLOAD: &str = "https://github.com/ersinkoc/phonebox/releases/latest";
 /// The first one to give it if it would take ours.
 const OTHER_PORT: u16 = 8770;
 /// Its own programs on this PC answer at once, or not at all.
@@ -65,7 +64,7 @@ impl PhoneBox {
     }
 
     pub fn state(&self) -> State {
-        match self.noted_port().filter(|port| answers(*port)) {
+        match self.noted_port().filter(|port| is_there(*port)) {
             Some(WEB_PORT) => State::Clash,
             Some(port) => State::Running(port),
             None if self.program.is_file() => State::Stopped,
@@ -78,7 +77,7 @@ impl PhoneBox {
         let port = self.noted_port()?;
         // With a name it is a device of its own in PhoneBox, which can have pages of its own.
         let address = format!("http://127.0.0.1:{port}/panel/?device=hub");
-        (shown == Some(&address) || answers(port)).then_some(address)
+        (shown == Some(&address) || is_there(port)).then_some(address)
     }
 
     /// Where the user chooses what the panel shows.
@@ -209,26 +208,31 @@ fn header<'a>(head: &'a str, name: &str) -> Option<&'a str> {
         .map(|(_, value)| value.trim())
 }
 
-/// Whether PhoneBox is what listens there. Its port is only noted, and another program can have it now.
-fn answers(port: u16) -> bool {
+fn is_there(port: u16) -> bool {
+    answers(port, "/panel/manifest.webmanifest", "\"PhoneBox\"")
+}
+
+/// Whether a certain program is what listens there: its page says its name. The port is only noted,
+/// and another program can have it now.
+pub(crate) fn answers(port: u16, page: &str, name: &str) -> bool {
     let ask = || {
         let mut stream = TcpStream::connect_timeout(&SocketAddr::from((Ipv4Addr::LOCALHOST, port)), PATIENCE)?;
         stream.set_read_timeout(Some(PATIENCE))?;
-        let question = "GET /panel/manifest.webmanifest HTTP/1.1\r\nConnection: close\r\nHost: 127.0.0.1";
-        stream.write_all(format!("{question}:{port}\r\n\r\n").as_bytes())?;
+        let question = format!("GET {page} HTTP/1.1\r\nConnection: close\r\nHost: 127.0.0.1:{port}\r\n\r\n");
+        stream.write_all(question.as_bytes())?;
         let mut answer = Vec::new();
         stream.take(4096).read_to_end(&mut answer)?;
         std::io::Result::Ok(String::from_utf8_lossy(&answer).into_owned())
     };
-    ask().is_ok_and(|answer| answer.starts_with("HTTP/1.1 200") && answer.contains("\"PhoneBox\""))
+    ask().is_ok_and(|answer| answer.starts_with("HTTP/1.1 200") && answer.contains(name))
 }
 
 #[cfg(test)]
-mod tests {
+pub(crate) mod tests {
     use super::*;
 
     /// Something that answers every question on a port of its own.
-    fn server(answer: &'static str) -> u16 {
+    pub(crate) fn server(answer: &'static str) -> u16 {
         let listener = TcpListener::bind("127.0.0.1:0").unwrap();
         let port = listener.local_addr().unwrap().port();
         std::thread::spawn(move || {

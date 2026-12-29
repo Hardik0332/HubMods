@@ -6,7 +6,7 @@ const make = (tag, content) => Object.assign(document.createElement(tag), { text
 const COLUMNS = 8;
 const ROWS = 4;
 const PREVIEW = 'http://127.0.0.1:8765/?view';
-const MODES = ['deck', 'display', 'panel'];
+const MODES = ['deck', 'display', 'panel', 'dashhub'];
 const TABS = [...MODES, 'settings'];
 
 let api = null;
@@ -23,7 +23,9 @@ const ABOUT = {
   deck: { name: 'Deck', text: 'Stream Deck keys that you touch.' },
   display: { name: 'Display', text: 'A second screen for Windows: more room for your windows, or a copy of a screen.' },
   panel: { name: 'Panel', text: 'Clock, weather, music, how busy your PC is, and buttons of your own.' },
+  dashhub: { name: 'DashHub', text: 'A dashboard with widgets for your music, games, Discord, lights and more.' },
 };
+const called = (mode) => (mode === 'dashhub' ? 'DashHub' : `the ${mode}`);
 
 const HUB_TEXT = {
   none: '',
@@ -144,6 +146,7 @@ function render() {
   for (const radio of document.getElementsByName('zoom')) radio.checked = Number(radio.value) === settings.panel.zoom;
   $('switch-display').checked = button;
   $('switch-panel').checked = settings.panel.button;
+  $('switch-dashhub').checked = settings.dashhub.button;
   $('direct').checked = settings.panel.direct;
   renderNow();
 }
@@ -159,6 +162,7 @@ function showTab(name) {
   for (const part of document.querySelectorAll('[data-tab]')) part.classList.toggle('away', !part.dataset.tab.split(' ').includes(name));
   if (name === 'display') listMonitors();
   if (name === 'panel') lookForPhoneBox();
+  if (name === 'dashhub') lookForDashHub();
   if (name === 'settings') showUsage();
   if (name === 'settings' && settings.hub.host && !$('hubs').childElementCount) {
     $('hubs').replaceChildren(hubButton({ ...settings.hub, model: 'Your display' })); // known without a search
@@ -192,7 +196,7 @@ function renderNow() {
   button.classList.toggle('primary', !shown);
   button.hidden = shown && !settings.hub.host;
   $('elsewhere').hidden = settings.mode === tab;
-  $('elsewhere').textContent = `${isShown(settings.mode) ? 'Your screen shows' : 'Preview of'} the ${settings.mode}`;
+  $('elsewhere').textContent = `${isShown(settings.mode) ? 'Your screen shows' : 'Preview of'} ${called(settings.mode)}`;
 }
 
 function pressNow() {
@@ -217,7 +221,7 @@ function renderStatus() {
   $('screen-link').querySelector('b').textContent = settings.hub.name || settings.hub.host || (browser || status.screens.known[0])?.name || 'No screen yet';
   let text = HUB_TEXT[hub];
   let kind = { showing: 'good', unreachable: 'bad' }[hub] || '';
-  if (hub === 'other' && running) text = `Shows ${running}. The ${settings.mode} comes back when that ends.`;
+  if (hub === 'other' && running) text = `Shows ${running}. It shows ${called(settings.mode)} again when that ends.`;
   if (status.hub_slow) [kind, text] = ['bad', 'It cannot load the page. Allow HubMods in Windows Firewall, for private and public networks.'];
   if (!settings.hub.host) [kind, text] = browser ? ['good', 'Connected'] : ['', hasScreen() ? `Not connected. Open ${status.screens.address} in its browser.` : 'Choose the one you have.'];
   setLink('screen-link', kind, text);
@@ -294,32 +298,60 @@ async function changeExtra(button, act, busy) {
 
 // ---- the program that draws the panel
 
-const PHONEBOX = {
-  missing: {
-    title: 'One thing is missing',
-    text: 'The panel is drawn by PhoneBox, a free program by another maker. Install it once. You can skip everything about phones in it.',
-    button: 'Get PhoneBox',
-    act: () => api.get_phonebox(),
+// Two programs by other makers. HubMods gets one only when the user asks for it.
+const PROGRAMS = {
+  phonebox: {
+    name: 'PhoneBox',
+    missing: {
+      title: 'The panel needs PhoneBox',
+      text: 'PhoneBox is a free program by Ersin Koç. HubMods downloads it from its GitHub page (about 55 MB) and opens its installer. You can skip everything about phones in it.',
+      button: 'Install PhoneBox',
+      act: () => api.install_phonebox(),
+    },
+    stopped: { title: 'PhoneBox is not running', text: 'It draws the panel, so it has to run.', button: 'Start PhoneBox', act: () => api.start_phonebox() },
+    clash: {
+      title: 'PhoneBox needs a restart',
+      text: 'It uses the same port on this PC as HubMods. After a restart it gets one of its own.',
+      button: 'Restart PhoneBox',
+      act: () => api.start_phonebox(),
+    },
   },
-  stopped: { title: 'PhoneBox is not running', text: 'It draws the panel, so it has to run.', button: 'Start PhoneBox', act: startPhoneBox },
-  clash: {
-    title: 'PhoneBox needs a restart',
-    text: 'It uses the same port on this PC as HubMods. After a restart it gets one of its own.',
-    button: 'Restart PhoneBox',
-    act: startPhoneBox,
+  dashhub: {
+    name: 'DashHub',
+    missing: {
+      title: 'DashHub is not installed',
+      text: 'It is free. HubMods downloads it from its GitHub page (about 50 MB) and opens its installer.',
+      button: 'Install DashHub',
+      act: () => api.install_dashhub(),
+    },
+    stopped: { title: 'DashHub is not running', text: 'It has to run before a screen can show it.', button: 'Start DashHub', act: () => api.start_dashhub() },
   },
 };
-let phonebox = 'running';
+// For DashHub's own CSS. It draws the next page only when a swipe begins, which takes a Nest Hub
+// 117 to 233 ms. With these lines it is 17 to 50.
+const SMOOTH = `/* Smooth swiping on a Nest Hub: the pages stay ready */
+.track .page { will-change: transform; }
+.track.moving { will-change: auto; }
+.page.away { content-visibility: visible !important; }`;
+const programs = { phonebox: 'running', dashhub: 'running' }; // how they are
+const busy = {}; // what was pressed and has not ended yet
 let countsTo12 = null; // null while PhoneBox decides by itself
-let starting = false;
 let savingClock = false;
 
 async function lookForPhoneBox() {
-  const { state, counts_to_12: hours } = await api.panel();
-  if (state !== phonebox && !starting) $('phonebox-problem').textContent = '';
-  phonebox = state;
+  const { state, getting, counts_to_12: hours } = await api.panel();
   if (!savingClock) countsTo12 = hours;
-  drawPhoneBox();
+  drawProgram('phonebox', state, getting);
+  $('panel-content').hidden = $('panel-clock').hidden = state !== 'running'; // it can only be asked while it runs
+  for (const radio of document.getElementsByName('hours')) radio.checked = countsTo12 !== null && (radio.value === '12') === countsTo12;
+}
+
+async function lookForDashHub() {
+  const { state, getting, allowed } = await api.dashhub();
+  drawProgram('dashhub', state, getting);
+  $('dashhub-content').hidden = state !== 'running';
+  $('dashhub-allow').hidden = state !== 'running' || allowed;
+  $('dashhub-address').textContent = settings.hub.host;
 }
 
 async function chooseHours(twelve) {
@@ -332,29 +364,45 @@ async function chooseHours(twelve) {
   }
 }
 
-function drawPhoneBox() {
-  if (starting) return;
-  const about = PHONEBOX[phonebox];
-  $('phonebox-guide').hidden = !about;
-  $('panel-content').hidden = $('panel-clock').hidden = Boolean(about); // it can only be asked while it runs
-  for (const radio of document.getElementsByName('hours')) radio.checked = countsTo12 !== null && (radio.value === '12') === countsTo12;
+// What is missing or being done, with one button for it.
+function drawProgram(id, state, getting) {
+  if (state !== programs[id] && !busy[id]) $(`${id}-problem`).textContent = '';
+  programs[id] = state;
+  const { name, [state]: about } = PROGRAMS[id];
+  const working = getting || busy[id];
+  $(`${id}-guide`).hidden = !about && !working;
+  $(`${id}-progress`).hidden = getting?.step !== 'loading';
+  $(`${id}-button`).disabled = Boolean(working);
+  $(`${id}-page`).hidden = state !== 'missing' || Boolean(working);
+  if (getting?.step === 'loading') {
+    $(`${id}-progress`).value = getting.percent;
+    $(`${id}-button`).textContent = `Downloading… ${getting.percent}%`;
+  } else if (getting) {
+    $(`${id}-button`).textContent = `Finish the installer of ${name}`;
+  } else if (working) {
+    $(`${id}-button`).textContent = 'Starting…';
+  }
   if (!about) return;
-  $('phonebox-title').textContent = about.title;
-  $('phonebox-text').textContent = about.text;
-  $('phonebox-button').textContent = about.button;
+  $(`${id}-title`).textContent = about.title;
+  $(`${id}-text`).textContent = about.text;
+  if (!working) $(`${id}-button`).textContent = about.button;
 }
 
-async function startPhoneBox() {
-  starting = true;
-  $('phonebox-button').disabled = true;
-  $('phonebox-button').textContent = 'Starting…';
-  $('phonebox-problem').textContent = '';
+async function pressProgram(id, look) {
+  const about = PROGRAMS[id][programs[id]];
+  if (!about || busy[id]) return;
+  busy[id] = true;
+  $(`${id}-button`).disabled = true;
+  $(`${id}-problem`).textContent = '';
+  let problem = 'That did not work. Try again.';
   try {
-    $('phonebox-problem').textContent = await api.start_phonebox();
+    const done = about.act();
+    look();
+    problem = await done;
   } finally {
-    starting = false;
-    $('phonebox-button').disabled = false;
-    await lookForPhoneBox();
+    busy[id] = false;
+    await look();
+    $(`${id}-problem`).textContent = problem;
   }
 }
 
@@ -383,7 +431,7 @@ function renderScreens(screens) {
   }));
   $('screens').replaceChildren(...screens.known.map(({ id, name, here }) => {
     const row = document.createElement('div');
-    row.append(make('b', name), make('small', here ? `Shows your ${settings.mode}` : 'Not connected'), button('Remove', () => api.forget_screen(id)));
+    row.append(make('b', name), make('small', here ? `Shows ${called(settings.mode)}` : 'Not connected'), button('Remove', () => api.forget_screen(id)));
     return row;
   }));
 }
@@ -572,9 +620,10 @@ function renderGuide() {
   $('finish').classList.toggle('primary', ready);
 }
 
-async function copyAddress(button) {
+async function copyText(button, text) {
   const label = button.textContent;
-  await navigator.clipboard.writeText($('address').textContent);
+  if (label === 'Copied') return;
+  await navigator.clipboard.writeText(text);
   button.textContent = 'Copied';
   setTimeout(() => { button.textContent = label; }, 1500);
 }
@@ -634,7 +683,13 @@ function connectControls() {
   $('touch-on').addEventListener('click', () => changeDisplay({ touch: true }));
   $('quality').addEventListener('change', () => changeDisplay({ quality: Number($('quality').value) }));
 
-  $('phonebox-button').addEventListener('click', () => PHONEBOX[phonebox]?.act());
+  $('phonebox-button').addEventListener('click', () => pressProgram('phonebox', lookForPhoneBox));
+  $('phonebox-page').addEventListener('click', () => api.get_phonebox());
+  $('dashhub-button').addEventListener('click', () => pressProgram('dashhub', lookForDashHub));
+  $('dashhub-page').addEventListener('click', () => api.get_dashhub());
+  for (const id of ['set-up-dashhub', 'open-dashhub']) $(id).addEventListener('click', () => api.set_up_dashhub());
+  $('dashhub-about').addEventListener('click', () => api.get_dashhub());
+  $('copy-smooth').addEventListener('click', () => copyText($('copy-smooth'), SMOOTH));
   for (const radio of document.getElementsByName('hours')) radio.addEventListener('change', () => chooseHours(radio.value === '12'));
   $('set-up-panel').addEventListener('click', () => api.set_up_panel());
   for (const radio of document.getElementsByName('zoom')) radio.addEventListener('change', () => changePanel({ zoom: Number(radio.value) }));
@@ -642,6 +697,7 @@ function connectControls() {
 
   $('switch-display').addEventListener('change', () => changeDisplay({ button: $('switch-display').checked }));
   $('switch-panel').addEventListener('change', () => changePanel({ button: $('switch-panel').checked }));
+  $('switch-dashhub').addEventListener('change', () => change({ dashhub: { button: $('switch-dashhub').checked } }));
   $('search').addEventListener('click', search);
   $('autostart').addEventListener('change', async () => {
     changing++;
@@ -651,7 +707,7 @@ function connectControls() {
   $('quit').addEventListener('click', () => api.quit());
 
   $('choose-apps').addEventListener('click', chooseOrAddApps);
-  for (const id of ['copy', 'step-copy']) $(id).addEventListener('click', () => copyAddress($(id)));
+  for (const id of ['copy', 'step-copy']) $(id).addEventListener('click', () => copyText($(id), $('address').textContent));
   $('get-app').addEventListener('click', () => api.get_stream_deck());
   $('install-wsl').addEventListener('click', () => api.install_wsl());
   $('finish').addEventListener('click', () => change({ setup_done: true }));
@@ -749,6 +805,7 @@ let polls = 0;
 async function poll() {
   try {
     if (tab === 'panel') lookForPhoneBox();
+    if (tab === 'dashhub') lookForDashHub();
     if (tab === 'settings' && !(++polls % 3)) showUsage();
     const state = await api.state();
     if (!changing) take(state);

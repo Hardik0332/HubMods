@@ -62,10 +62,19 @@
     document.querySelector(`[name=hours][value="${real === '12' ? 24 : 12}"]`).click(); await wait(1500); is('hours as before', hours(), real);
   }
   $('now-button').click(); await check('panel off', (s) => [s.mode, s.show], ['panel', false]);
+  // ---- dashhub: whatever its state is here
+  $('tab-dashhub').click(); await wait(1500);
+  is('dashhub', [see('dashhub-guide'), see('dashhub-content')].filter((each) => each !== '-').length, 1);
+  $('now-button').click(); await check('dashhub on', (s) => [s.mode, s.show], ['dashhub', true]); is('dashhub text', see('now-button'), 'Stop');
+  { const clipboard = navigator.clipboard.writeText; let copied = ''; navigator.clipboard.writeText = async (text) => { copied = text; };
+    $('copy-smooth').click(); await wait(100); is('lines copied', [see('copy-smooth'), copied.split('{').length], ['Copied', 4]); navigator.clipboard.writeText = clipboard; }
+  if (see('dashhub-guide') !== '-') { $('dashhub-button').click(); await wait(1300); is('dashhub button', [see('dashhub-problem'), $('dashhub-button').disabled], ['-', false]); }
   // ---- settings
   $('tab-settings').click(); await wait(200);
   $('switch-display').click(); await check('button display', (s) => s.display.button, true);
   $('switch-panel').click(); await check('button panel', (s) => [s.panel.button, s.panel.zoom], [true, 125]);
+  const other = !$('switch-dashhub').checked;
+  for (const on of [other, !other]) { $('switch-dashhub').click(); await check(`button dashhub ${on}`, (s) => s.dashhub.button, on); }
   $('switch-display').click(); await check('button display off', (s) => s.display.button, false);
   $('autostart').click(); $('log').click(); $('quit').click(); await wait(200);
   is('version', /^\d+\.\d+\.\d+$/.test(see('version')), true);

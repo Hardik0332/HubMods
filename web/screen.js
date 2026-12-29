@@ -5,7 +5,7 @@ const screen_ = (() => {
   const canvas = document.getElementById('screen');
   const ways = document.getElementById('switch');
   const pen = canvas.getContext('2d', { alpha: false });
-  const NAMES = { deck: 'Deck', display: 'Display', panel: 'Panel' };
+  const NAMES = { deck: 'Deck', display: 'Display', panel: 'Panel', dashhub: 'DashHub' };
   let mode = 'deck';
   let described = false;
   let queue = Promise.resolve();
@@ -29,7 +29,8 @@ const screen_ = (() => {
     }));
     counted = { pictures: 0, unpack: 0, bytes: 0, since: 0 };
     panel_.set(message.panel, mode === 'panel');
-    if (mode === 'deck') return endVideo();
+    dashhub_.set(message.dashhub, mode === 'dashhub');
+    if (mode === 'deck' || mode === 'dashhub') return endVideo();
     room();
     if (!described) {
       described = true;

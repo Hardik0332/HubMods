@@ -20,19 +20,24 @@ use serde_json::{Value, json};
 
 const PAGE: u16 = 8775;
 /// What is asked for these is only printed, and answered like this.
-const ONLY_PRINTED: [&str; 13] = [
+const ONLY_PRINTED: [&str; 18] = [
     "add_app_keys",
     "add_screen",
     "arrange_screens",
     "count_to_12",
+    "get_dashhub",
     "get_phonebox",
     "get_stream_deck",
+    "install_dashhub",
+    "install_phonebox",
     "install_wsl",
     "open_log",
     "quit",
     "remove_screen",
     "set_autostart",
+    "set_up_dashhub",
     "set_up_panel",
+    "start_dashhub",
     "start_phonebox",
 ];
 const ASKING: &str = r"<script>

@@ -29,7 +29,7 @@ fn defaults() -> Map<String, Value> {
         "clock": {"when": "never", "after": 5, "from": "23:00", "to": "07:00"},
         "hub": {"host": "", "name": "", "id": ""}, // the id stays when the address changes
         "show": true, // keep the deck on the Hub
-        "mode": "deck", // what the screens show: the deck, a Windows screen ("display") or the "panel"
+        "mode": "deck", // what the screens show: the "deck", a Windows screen ("display"), the "panel" or "dashhub"
         // The Windows screen to show ("" = the main one, "virtual" = the extra one), whether
         // touches go back, the quality of the pictures in percent, and whether the deck has a
         // button to switch over.
@@ -37,7 +37,9 @@ fn defaults() -> Map<String, Value> {
         // Whether the screens have buttons to switch to the panel and away, how large all on it is,
         // in percent, and whether screens draw it themselves instead of getting pictures of it.
         "panel": {"button": false, "zoom": 125, "direct": true},
+        "dashhub": {"button": false}, // whether the screens have buttons to switch to it and away
         "button_offered": false, // whether the display's button was turned on once, or the user decided about it
+        "dashhub_offered": false, // the same for the button of DashHub
         "place": null, // where the extra monitor is on the desktop: [left, top], once Windows has placed it
         "screens": [], // allowed browsers: {id, name, key}, where key is the fingerprint of a secret
         "setup_done": false, // whether the first-start guide is finished
@@ -53,10 +55,11 @@ pub enum Mode {
     Deck,
     Display,
     Panel,
+    DashHub,
 }
 
 impl Mode {
-    pub const ALL: [Self; 3] = [Self::Deck, Self::Display, Self::Panel];
+    pub const ALL: [Self; 4] = [Self::Deck, Self::Display, Self::Panel, Self::DashHub];
 
     /// Its name in the settings and for the pages.
     pub fn name(self) -> &'static str {
@@ -64,6 +67,7 @@ impl Mode {
             Self::Deck => "deck",
             Self::Display => "display",
             Self::Panel => "panel",
+            Self::DashHub => "dashhub",
         }
     }
 
@@ -151,6 +155,7 @@ fn check(name: &str, value: &Value) -> bool {
         }
         "panel" => parts(value, ["button", "zoom", "direct"])
             .is_some_and(|[button, zoom, direct]| button.is_boolean() && whole(zoom, 100, 200) && direct.is_boolean()),
+        "dashhub" => parts(value, ["button"]).is_some_and(|[button]| button.is_boolean()),
         "place" => {
             value.is_null()
                 || list.is_some_and(|list| list.len() == 2 && list.iter().all(|each| whole(each, -100_000, 100_000)))
@@ -161,7 +166,7 @@ fn check(name: &str, value: &Value) -> bool {
                     parts(each, ["id", "name", "key"]).is_some_and(|texts| texts.iter().all(|text| text.is_string()))
                 })
         }),
-        "show" | "setup_done" | "button_offered" => value.is_boolean(),
+        "show" | "setup_done" | "button_offered" | "dashhub_offered" => value.is_boolean(),
         "distro" => value.is_string(),
         _ => false,
     }
@@ -222,6 +227,16 @@ impl Settings {
             // To the display, or away from one that was used before this existed.
             offer_button(&mut values);
         }
+        if values["dashhub"]["button"] != self.values["dashhub"]["button"] {
+            values.insert("dashhub_offered".into(), true.into());
+        } else if (values["mode"] == "dashhub") != (self.values["mode"] == "dashhub")
+            && values["dashhub_offered"] == false
+            && (values["display"]["button"] == true || values["panel"]["button"] == true)
+        {
+            // Who switches with buttons wants to reach this one, too.
+            values["dashhub"]["button"] = true.into();
+            values.insert("dashhub_offered".into(), true.into());
+        }
         write(&self.path, &values)?;
         self.values = values;
         Ok(())
@@ -261,15 +276,15 @@ impl Settings {
     }
 
     /// What the screens have buttons for. From the display there is always a way back to the
-    /// deck. Who only uses the panel sees none.
+    /// deck. Who only uses the panel or DashHub, and no buttons, sees none.
     pub fn ways(&self) -> Vec<Mode> {
-        let (display, panel) = (self.display().button, self.values["panel"]["button"] == true);
-        let ways = match self.mode() {
-            Mode::Deck => [(display, Mode::Display), (panel, Mode::Panel)],
-            Mode::Display => [(true, Mode::Deck), (panel, Mode::Panel)],
-            Mode::Panel => [(panel, Mode::Deck), (panel && display, Mode::Display)],
-        };
-        ways.into_iter().filter(|(wanted, _)| *wanted).map(|(_, mode)| mode).collect()
+        let button = |mode: Mode| self.values.get(mode.name()).is_some_and(|its| its["button"] == true);
+        let now = self.mode();
+        if matches!(now, Mode::Panel | Mode::DashHub) && !Mode::ALL.into_iter().any(button) {
+            return vec![];
+        }
+        let wanted = |mode: &Mode| *mode != now && (*mode == Mode::Deck || button(*mode));
+        Mode::ALL.into_iter().filter(wanted).collect()
     }
 
     /// How large all on the panel is, in percent.
@@ -404,6 +419,7 @@ mod tests {
             json!({"hub": {"host": "10.0.0.5", "name": "", "id": "mine"}}),
             json!({"show": 1}),
             json!({"mode": "tv"}),
+            json!({"dashhub": {"button": "yes"}}),
             json!({"panel": {"button": 1}}),
             json!({"panel": {}}),
             json!({"panel": {"button": true, "zoom": 90}}),
@@ -478,6 +494,36 @@ mod tests {
         settings.update(changes(without)).unwrap();
         settings.update(changes(json!({"mode": "display"}))).unwrap();
         assert!(!settings.display().button);
+    }
+
+    #[test]
+    fn dashhub_joins_the_buttons_that_are_used() {
+        let folder = tempfile::tempdir().unwrap();
+        let mut settings = Settings::load(folder.path());
+        let mut ways = |value: Value| {
+            settings.update(changes(value)).unwrap();
+            settings.ways()
+        };
+        // Alone it has none and gets none.
+        assert_eq!(ways(json!({"mode": "dashhub"})), []);
+        assert_eq!(ways(json!({"mode": "deck"})), []);
+        // With another one it can be left, and reached again.
+        assert_eq!(ways(json!({"panel": {"button": true}})), [Mode::Panel]);
+        assert_eq!(ways(json!({"mode": "dashhub"})), [Mode::Deck, Mode::Panel]);
+        assert_eq!(ways(json!({"mode": "panel"})), [Mode::Deck, Mode::DashHub]);
+        assert_eq!(ways(json!({"mode": "deck"})), [Mode::Panel, Mode::DashHub]);
+        // The user does not want it, which stays so. There still is a way out of it.
+        assert_eq!(ways(json!({"dashhub": {"button": false}})), [Mode::Panel]);
+        assert_eq!(ways(json!({"mode": "dashhub"})), [Mode::Deck, Mode::Panel]);
+        assert_eq!(ways(json!({"mode": "panel"})), [Mode::Deck]);
+
+        // It was shown before this existed.
+        let old = json!({"mode": "dashhub", "panel": {"button": true, "zoom": 100, "direct": true}});
+        fs::write(folder.path().join("settings.json"), old.to_string()).unwrap();
+        let mut settings = Settings::load(folder.path());
+        assert_eq!(settings.ways(), [Mode::Deck, Mode::Panel]);
+        settings.update(changes(json!({"mode": "deck"}))).unwrap();
+        assert_eq!(settings.ways(), [Mode::Panel, Mode::DashHub]);
     }
 
     #[test]

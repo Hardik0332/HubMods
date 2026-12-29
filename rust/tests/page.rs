@@ -554,6 +554,26 @@ async fn switching_between_deck_and_display() {
     assert_eq!(touches.iter().collect::<Vec<_>>(), [(0, Kind::Down, (1000, 500)), (0, Kind::Up, (1999, 999))]);
 }
 
+#[tokio::test]
+async fn a_screen_hears_where_dashhub_is_while_it_shows_it() {
+    let mut setup = Setup::new("xl", (8, 4)).await;
+    let mut browser = setup.browser().await;
+    browser.read().await;
+    setup.page.set_dashhub(4000); // nobody shows it, so nobody hears of it
+    assert!(browser.read().await.0.is_empty());
+    setup.page.set_mode(Mode::DashHub, vec![Mode::Deck]);
+    let shown = |port: u16| json!({"t": "mode", "mode": "dashhub", "ways": ["deck"], "dashhub": port});
+    assert_eq!(browser.read().await.0["mode"], shown(4000));
+    setup.page.set_dashhub(4000);
+    assert!(browser.read().await.0.is_empty());
+    setup.page.set_dashhub(0);
+    assert_eq!(browser.read().await.0["mode"], shown(0));
+    browser.send(json!({"t": "key", "k": 1, "down": true})).await; // the deck is not to be seen
+    browser.send(json!({"t": "mode", "to": "deck"})).await;
+    browser.read().await;
+    assert_eq!(setup.done(), [Action::Mode(Mode::Deck)]);
+}
+
 // ---- screens that draw the panel themselves
 
 /// Plays PhoneBox, which answers with what it was asked. In its folder it says where it is.

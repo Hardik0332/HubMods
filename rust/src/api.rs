@@ -12,10 +12,11 @@ use windows::core::{HSTRING, PCWSTR};
 use windows_registry::CURRENT_USER;
 
 use crate::engine::Engine;
-use crate::phonebox::DOWNLOAD;
+use crate::phonebox::State;
 use crate::profiles::ProfileError;
 use crate::settings::WEB_PORT;
 use crate::stream::EXTRA;
+use crate::supply::{DASHHUB, PHONEBOX, Step, Supply};
 use crate::usage::Meter;
 use crate::{cast, display, extra, find, keeper};
 
@@ -30,17 +31,20 @@ pub struct Api {
     pub problem: Mutex<String>,
     pub log_file: PathBuf,
     pub meter: Arc<Meter>,
+    supply: Supply,
     /// When the Hub was asked last, which one, and for how many seconds it had been on.
     pub uptime: Mutex<Option<(Instant, String, Option<f64>)>>,
 }
 
+/// So long a new program may take until it runs.
+const SOON: Duration = Duration::from_secs(8);
 /// The Hub is asked again after so long.
 const ASK_AGAIN: Duration = Duration::from_secs(60);
 
 impl Api {
     pub fn new(engine: Arc<Engine>, log_file: PathBuf, folders: Vec<PathBuf>) -> Self {
         let meter = Arc::new(Meter::new(folders));
-        Self { engine, problem: Mutex::default(), log_file, meter, uptime: Mutex::default() }
+        Self { engine, problem: Mutex::default(), log_file, meter, supply: Supply::default(), uptime: Mutex::default() }
     }
 
     /// Answers a question of the page. Null if there is nothing to say.
@@ -68,7 +72,21 @@ impl Api {
             "monitors" => return blocking(monitors).await,
             "panel" => {
                 let phonebox = self.engine.phonebox.clone();
-                let look = move || json!({"state": phonebox.state().name(), "counts_to_12": phonebox.counts_to_12()});
+                let getting = self.supply.step(&PHONEBOX).map(Step::to_json);
+                let look = move || {
+                    let (state, counts_to_12) = (phonebox.state().name(), phonebox.counts_to_12());
+                    json!({"state": state, "getting": getting, "counts_to_12": counts_to_12})
+                };
+                return blocking(look).await;
+            }
+            "dashhub" => {
+                let dashhub = self.engine.dashhub.clone();
+                let getting = self.supply.step(&DASHHUB).map(Step::to_json);
+                let hub = self.engine.settings().hub().host;
+                let look = move || {
+                    let allowed = hub.is_empty() || dashhub.allows(&hub);
+                    json!({"state": dashhub.state().name(), "getting": getting, "allowed": allowed})
+                };
                 return blocking(look).await;
             }
             "count_to_12" => {
@@ -79,7 +97,34 @@ impl Api {
                 let phonebox = self.engine.phonebox.clone();
                 return blocking(move || phonebox.start().err().unwrap_or_default().into()).await;
             }
-            "get_phonebox" => open("open", DOWNLOAD, ""),
+            // Its own installer often starts it. If not, HubMods does.
+            "install_phonebox" => {
+                let (phonebox, supply) = (self.engine.phonebox.clone(), self.supply.clone());
+                let done = move || {
+                    supply.install(&PHONEBOX, || phonebox.state() != State::Missing)?;
+                    if starts_by_itself(|| phonebox.state()) { Ok(()) } else { phonebox.start() }
+                };
+                return blocking(move || done().err().unwrap_or_default().into()).await;
+            }
+            "install_dashhub" => {
+                let (dashhub, supply) = (self.engine.dashhub.clone(), self.supply.clone());
+                let done = move || {
+                    supply.install(&DASHHUB, || dashhub.state() != State::Missing)?;
+                    if starts_by_itself(|| dashhub.state()) { Ok(()) } else { dashhub.start(false) }
+                };
+                return blocking(move || done().err().unwrap_or_default().into()).await;
+            }
+            "start_dashhub" => {
+                let dashhub = self.engine.dashhub.clone();
+                return blocking(move || dashhub.start(false).err().unwrap_or_default().into()).await;
+            }
+            "get_phonebox" => open("open", &PHONEBOX.page(), ""),
+            "get_dashhub" => open("open", &DASHHUB.page(), ""),
+            "set_up_dashhub" => {
+                if let Some(app) = self.engine.dashhub.app() {
+                    open("open", &app.to_string_lossy(), "");
+                }
+            }
             "set_up_panel" => {
                 if let Some(address) = self.engine.phonebox.settings() {
                     open("open", &address, "");
@@ -229,6 +274,18 @@ impl Api {
 /// For what makes a thread wait.
 async fn blocking(act: impl FnOnce() -> Value + Send + 'static) -> Value {
     tokio::task::spawn_blocking(act).await.unwrap_or(Value::Null)
+}
+
+/// Whether a program that was just installed runs, or soon does.
+fn starts_by_itself(state: impl Fn() -> State) -> bool {
+    let end = Instant::now() + SOON;
+    while Instant::now() < end {
+        if state() != State::Stopped {
+            return true;
+        }
+        std::thread::sleep(Duration::from_millis(300));
+    }
+    false
 }
 
 async fn search() -> Value {

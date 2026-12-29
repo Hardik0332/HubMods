@@ -15,6 +15,7 @@ use tokio_util::sync::CancellationToken;
 
 use crate::app_keys::APPS;
 use crate::clock::{Idle, minute_of_day, time_text};
+use crate::dashhub::DashHub;
 use crate::dock::{Dock, Event};
 use crate::elgato::Connector;
 use crate::extra;
@@ -39,6 +40,7 @@ pub struct Engine {
     pub relay: Relay,
     pub keeper: Keeper,
     pub phonebox: PhoneBox,
+    pub dashhub: DashHub,
     /// Of the panel.
     zoom: Zoom,
     connector: Connector,
@@ -108,6 +110,7 @@ impl Engine {
         let engine = Self {
             keeper: Keeper::new(settings.clone(), page.clone(), keeper::Pace::default()),
             phonebox: PhoneBox::find(),
+            dashhub: DashHub::find(),
             zoom: Zoom::default(),
             connector: Connector::default(),
             ready: AtomicBool::new(false),
@@ -139,6 +142,7 @@ impl Engine {
         tokio::join!(
             self.keep_relay(),
             self.keep_phonebox(),
+            self.keep_dashhub(),
             self.keeper.run(&HomeNetwork),
             self.keep_clock(),
             self.show_deck(from_dock),
@@ -190,7 +194,7 @@ impl Engine {
             let look = self.settings().look();
             self.page.set_look(look);
         }
-        if changed(&["mode", "display", "panel"]) {
+        if changed(&["mode", "display", "panel", "dashhub"]) {
             self.zoom.store(self.settings().zoom(), Ordering::Relaxed);
             self.show_mode();
         }
@@ -213,12 +217,13 @@ impl Engine {
             (settings.mode(), settings.ways(), settings.pictures(), settings.direct().then_some(direct))
         };
         // Not on the way to the deck, or the desktop would flash up in place of the panel.
-        if mode != Mode::Deck {
+        let pictures = matches!(mode, Mode::Display | Mode::Panel);
+        if pictures {
             self.stream.choose(choice);
         }
         self.page.set_direct(direct);
         self.page.set_mode(mode, ways);
-        self.stream.turn(mode != Mode::Deck);
+        self.stream.turn(pictures);
         if mode != Mode::Deck {
             self.page.set_clock(None);
         }
@@ -262,6 +267,35 @@ impl Engine {
                 warn!("{problem}");
             }
             until(false).await;
+        }
+    }
+
+    /// Starts DashHub when it is to be shown, but not again if someone closes it. Tells the pages
+    /// where it is.
+    async fn keep_dashhub(&self) {
+        let (begun, mut started) = (Instant::now(), false);
+        let mut first = self.settings().mode() == Mode::DashHub;
+        loop {
+            if self.settings().mode() == Mode::DashHub {
+                let dashhub = self.dashhub.clone();
+                let state = tokio::task::spawn_blocking(move || dashhub.state()).await;
+                let port = if let Ok(phonebox::State::Running(port)) = state { port } else { 0 };
+                self.page.set_dashhub(port);
+                // With Windows it may start by itself.
+                if port != 0 {
+                    started = true;
+                } else if !started && !(first && begun.elapsed() < PHONEBOX_COMES) {
+                    started = true;
+                    let dashhub = self.dashhub.clone();
+                    let start = move || (dashhub.state() == phonebox::State::Stopped).then(|| dashhub.start(true));
+                    if let Ok(Some(Err(problem))) = tokio::task::spawn_blocking(start).await {
+                        warn!("{problem}");
+                    }
+                }
+            } else {
+                (started, first) = (false, false);
+            }
+            sleep(Duration::from_secs(1)).await;
         }
     }
 

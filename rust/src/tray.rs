@@ -154,7 +154,9 @@ fn menu(window: HWND) -> Option<Wish> {
         let tick = if shows { MF_CHECKED } else { MF_UNCHECKED };
         let _ = AppendMenuW(menu, MF_STRING, 1, w!("Open HubMods"));
         let _ = AppendMenuW(menu, MF_SEPARATOR, 0, None);
-        for (number, (each, name)) in (4..).zip(Mode::ALL.into_iter().zip([w!("Deck"), w!("Display"), w!("Panel")])) {
+        for (number, (each, name)) in
+            (4..).zip(Mode::ALL.into_iter().zip([w!("Deck"), w!("Display"), w!("Panel"), w!("DashHub")]))
+        {
             let _ = AppendMenuW(menu, MF_STRING, number, name);
             if each == mode {
                 let _ = CheckMenuRadioItem(menu, number as u32, number as u32, number as u32, MF_BYCOMMAND.0);
