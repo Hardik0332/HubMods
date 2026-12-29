@@ -12,17 +12,22 @@ import { hear } from '@/lib/sound';
 import { live, useStore } from '@/lib/store';
 
 const APPS: App[] = ['browser', 'code', 'document'];
-const TABS = [['deck', 'Deck', 'deck-browser'], ['display', 'Display', 'display'], ['panel', 'Panel', 'panel-ways']] as const;
-const DEVICE = [['hub-deck-browser', 'Deck'], ['hub-panel-ways', 'Panel'], ['hub-display', 'Display'], ['hub-dials', 'Deck with dials'], ['hub-large', 'Deck with large keys']] as const;
+const TABS = [['deck', 'Deck', 'deck-browser'], ['display', 'Display', 'display'], ['panel', 'Panel', 'panel-ways'], ['dashhub', 'DashHub', 'dashhub']] as const;
+/** How wide each of the small buttons is, in points of the hub (hub-ways in hub.css). */
+const WIDTH = { deck: 82, display: 99, panel: 85, dashhub: 110 };
+const DEVICE = [['hub-deck-browser', 'Deck'], ['hub-panel-ways', 'Panel'], ['hub-dashhub', 'DashHub'], ['hub-display', 'Display'], ['hub-dials', 'Deck with dials'], ['hub-large', 'Deck with large keys']] as const;
 const lit = (name: string) => play.lamps.get(name)?.on ?? live.dark > 0.5;
-/** The two small buttons at the top of the hub's picture. */
+/** The small buttons at the top of the hub's picture. */
 function tabUnder({ x, y }: Hit) {
-  if (y > 40 || Math.abs(x - 512) > 100) return null;
+  if (y > 40) return null;
   const now = live.shown.hub.split('-')[0];
-  return TABS.filter(([id]) => id !== now)[x < 512 ? 0 : 1] ?? null;
+  const others = TABS.filter(([id]) => id !== now);
+  let right = 512 - others.reduce((sum, [id]) => sum + WIDTH[id], 0) / 2;
+  if (x < right) return null;
+  return others.find(([id]) => x < (right += WIDTH[id])) ?? null;
 }
 /** Here the hub is large enough to be used like the real one. While its keys stand out of the glass, they are pressed there. */
-const near = () => { const { id } = chapters[useStore.getState().chapter]; return (id === 'arrival' || id === 'display' || id === 'panel' || (id === 'deck' && !live.shown.hub.startsWith('deck'))); };
+const near = () => { const { id } = chapters[useStore.getState().chapter]; return (id === 'arrival' || id === 'display' || id === 'panel' || id === 'dashhub' || (id === 'deck' && !live.shown.hub.startsWith('deck'))); };
 const keyUnder = (hit: Hit) => (live.shown.hub.startsWith('deck') && hit.key >= 0 ? DECKS[live.shown.hub.slice(5) as App]?.[hit.key] : undefined);
 
 /** Shows the next thing on a device of the sideboard. */

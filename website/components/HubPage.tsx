@@ -3,12 +3,13 @@
 import { useEffect, useRef, useState } from 'react';
 import { Draw, Frame, PROGRAMS, Sum, type Program } from '@/interface/Apps';
 import { SONGS, TASKS, WINDOW, type App, type Key, type Rect } from '@/interface/data';
+import { DashHub, type DashPage } from '@/interface/DashHub';
 import { paintWindow } from '@/interface/paint';
 import { Deck, Display, Mixed, Panel, Tasks, type PanelUse, type Tab } from '@/interface/Hub';
 import { BUSY, CALM, drawReadings, readingsAt, type Readings } from '@/interface/readings';
 import { chapters, type HubPicture } from '@/experience/chapters';
 import { newPc, pressOnPc, usePc } from '@/lib/pc';
-import { choose, openApp, play, pressKey, tell } from '@/lib/play';
+import { choose, LAMP, openApp, play, pressKey, switchLamp, tell } from '@/lib/play';
 import { goTo } from '@/lib/scroll';
 import { chooseSong, playSong, seek, showSong, skip, songVolume, useMusic } from '@/lib/music';
 import { hear, hearVolume } from '@/lib/sound';
@@ -70,6 +71,7 @@ export function HubPage() {
   const [big, setBig] = useState<Program | null>(null);
   const [panel, setPanel] = useState<Pick<PanelUse, 'half' | 'warm' | 'detail' | 'list'>>({ half: false, warm: false, detail: null, list: false });
   const song = useMusic();
+  const [dash, setDash] = useState<{ page: DashPage; light: number; quiet: string[] }>({ page: 'home', light: 80, quiet: ['Mika'] });
   const [dials, setDials] = useState(TURNS.map((value, i) => ({ value, angle: angles[i] })));
   const readings = useRef<HTMLCanvasElement>(null);
   const shown: Tab = trying ? tab : 'deck';
@@ -77,7 +79,7 @@ export function HubPage() {
   const measured = useReadings(readings, on && shown === 'panel');
   // The song is heard while the panel is on the hub. With the 3D, the stage knows that best.
   const failed = useStore((state) => state.failed);
-  useEffect(() => { if (failed) showSong(chapters[chapter].id === 'panel' || (on && shown === 'panel')); }, [failed, chapter, on, shown]);
+  useEffect(() => { if (failed) showSong(['panel', 'dashhub'].includes(chapters[chapter].id) || (on && ['panel', 'dashhub'].includes(shown))); }, [failed, chapter, on, shown]);
 
   const anew = (list: boolean[], windows: Program[]) => {
     // In its own chapter the story shows the keys of the browser. After a jump, `live.shown` still has those of before.
@@ -85,6 +87,7 @@ export function HubPage() {
     setApp((['browser', 'code', 'document'] as const).find((each) => shows === `deck-${each}`) ?? 'browser');
     where.current = START; setPlaces(START); setOpened(windows); setSmall([]); setBig(null); setDone(list);
     setPanel({ half: false, warm: false, detail: null, list: false });
+    setDash((now) => ({ ...now, page: 'home', quiet: ['Mika'] }));
     setDials(TURNS.map((value, i) => ({ value, angle: angles[i] })));
   };
   const front = (id: Program) => { setOpened((all) => [...all.filter((each) => each !== id), id]); setSmall((all) => all.filter((each) => each !== id)); };
@@ -186,7 +189,7 @@ export function HubPage() {
     if (!trying) return goTo(chapters.findIndex(({ id }) => id === to));
     useStore.setState({ tab: to });
     choose({ hub: (to === 'deck' ? `deck-${app}` : to === 'panel' ? 'panel-ways' : to) as HubPicture });
-    says({ deck: 'These are the keys for the app you use.', display: 'This is your second monitor. Open a program at the bottom.', panel: 'Your music, and how busy your PC is.' }[to]);
+    says({ deck: 'These are the keys for the app you use.', display: 'This is your second monitor. Open a program at the bottom.', panel: 'Your music, and how busy your PC is.', dashhub: 'Press a card. The lamps are those on the desk.' }[to]);
   };
   const press = (key: Key) => {
     pressOnPc(key, app);
@@ -201,6 +204,36 @@ export function HubPage() {
     if (notch.current > 14) { notch.current = 0; hear('notch'); }
     setDials((all) => all.map((each, k) => (k === i ? { angle: each.angle + by, value: [0, 1].includes(i) ? Math.min(100, Math.max(0, each.value + by / 5)) : i === 2 ? Math.min(300, Math.max(25, each.value + by / 3)) : each.value + by / 24 } : each)));
     says(`You turn ${['the volume', 'the brightness', 'the zoom', 'the page', 'the microphone', 'back what you did'][i]}.`);
+  };
+  // The buttons of the song are the same on the panel and on DashHub.
+  const playOrPause = () => { playSong(!song.plays); says(song.plays ? 'Your PC pauses the music.' : 'Your PC plays the music.'); };
+  const player = {
+    song: song.which, volume: song.volume,
+    skip: (by: number) => { const which = (song.which + by + SONGS.length) % SONGS.length; skip(by); says(`Next on your PC: ${SONGS[which].name}.`); },
+    seek: (share: number) => { seek(share); says('The song jumps to another place.'); },
+    loud: (share: number) => { songVolume(share); says(`Volume ${Math.round(share * 100)} %.`); },
+  };
+  /** The lamps of the room, as they are now: switched here or on the desk. */
+  const isLit = (name: string) => play.lamps.get(name)?.on ?? live.dark > 0.5;
+  const dashUse = {
+    ...dash,
+    open: (page: DashPage) => { setDash({ ...dash, page }); says({ home: 'The first page.', music: 'Choose a song.', lights: 'These are the lamps on the desk.', talk: 'Press a name to hear it or not.' }[page]); },
+    app: (name: 'browser' | 'code' | 'document' | 'desktop') => { if (name === 'desktop') { choose({ monitor: 'desktop' }); says('Your monitor shows the desktop.'); } else { openApp(name, false); says(`Your PC opens the ${{ browser: 'browser', code: 'code editor', document: 'document' }[name]}.`); } },
+    dim: (share: number) => {
+      const light = Math.round(share * 100);
+      const [was, on] = [isLit('lamp_light'), light > 0];
+      setDash({ ...dash, light });
+      if (was !== on) switchLamp('lamp_light', on);
+      const lamp = play.lamps.get('lamp_light') ?? { on, t: 1 };
+      play.lamps.set('lamp_light', { ...lamp, level: 0.25 + share * 1.1 });
+      play.at = live.progress;
+      live.draw();
+      says(light ? `The desk lamp has ${light} %.` : 'The desk lamp is off.');
+    },
+    lamps: Object.entries(LAMP).map(([name, what]) => ({ name, says: { bulb_glow_1: 'Bulb', bulb_glow_2: 'Second bulb' }[name] ?? what[0].toUpperCase() + what.slice(1), on: isLit(name) })),
+    lamp: (name: string) => { switchLamp(name, !isLit(name)); setDash({ ...dash }); useStore.setState({ used: true }); },
+    hush: (name: string) => { const off = dash.quiet.includes(name); setDash({ ...dash, quiet: off ? dash.quiet.filter((each) => each !== name) : [...dash.quiet, name] }); says(off ? `You hear ${name} again.` : `${name} is quiet now.`); },
+    song: (which: number) => { chooseSong(which); says(`Your PC plays ${SONGS[which].name}.`); },
   };
   const names = Object.fromEntries(PROGRAMS.map(({ id, name }) => [id, name]));
   /** Its button at the bottom: opens it, brings it to the front, or makes it small. */
@@ -257,15 +290,10 @@ export function HubPage() {
             song: (which) => { chooseSong(which); setPanel({ ...panel, list: false }); says(`Your PC plays ${SONGS[which].name}.`); },
           }}
           readings={readings} plays={song.plays} second={song.second} go={go}
-          play={() => { playSong(!song.plays); says(song.plays ? 'Your PC pauses the music.' : 'Your PC plays the music.'); }}
-          player={{
-            song: song.which, volume: song.volume,
-            skip: (by) => { const which = (song.which + by + SONGS.length) % SONGS.length; skip(by); says(`Next on your PC: ${SONGS[which].name}.`); },
-            seek: (share) => { seek(share); says('The song jumps to another place.'); },
-            loud: (share) => { songVolume(share); says(`Volume ${Math.round(share * 100)} %.`); },
-          }}
+          play={playOrPause} player={player}
         />
       )}
+      {shown === 'dashhub' && <DashHub go={go} plays={song.plays} second={song.second} play={playOrPause} player={player} use={dashUse} />}
     </div>
   );
 }

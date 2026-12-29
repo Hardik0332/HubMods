@@ -23,7 +23,8 @@ export const play = {
   /** How busy the PC is right now in the story. */
   busy: 0,
   /** Lamps that were switched by hand: on or off, and how far they are. */
-  lamps: new Map<string, { on: boolean; t: number }>(),
+  /** level: how bright it is made, 0 to 1. */
+  lamps: new Map<string, { on: boolean; t: number; level?: number }>(),
   /** A finger on the glass of the hub, in its points, and the key below it. */
   touch: null as { x: number; y: number; key: number; t: number } | null,
   /** A window of the hub that lies on the monitor, in points of the monitor. size: larger than usual. */
@@ -104,7 +105,7 @@ export function pressKey(key: Key) {
 export function useHub(as?: 'display') {
   if (play.page.to) return;
   const { hub } = live.shown;
-  const tab = as ?? (hub.startsWith('panel') ? 'panel' : hub.startsWith('display') ? 'display' : 'deck');
+  const tab = as ?? (hub.startsWith('panel') ? 'panel' : hub === 'dashhub' ? 'dashhub' : hub.startsWith('display') ? 'display' : 'deck');
   useStore.setState({ using: true, used: true, tab });
   if (tab === 'panel') choose({ hub: 'panel-ways' });
   play.page.to = 1;
@@ -134,7 +135,7 @@ export function doStep(step: number) {
   if (step === 0) { choose({ monitor: 'app' }); note('HubMods is installed', [site.download.version]); tell('HubMods is on your PC'); }
   if (step === 1) { play.blink = 0; choose({ hub: 'deck-browser' }); note('Nest Hub found', ['connected']); tell('HubMods opens on your screen'); }
   if (step === 2) {
-    const [hub, name] = ([['display', 'Display'], ['panel-ways', 'Panel'], ['deck-browser', 'Deck']] as const)[shown++ % 3];
+    const [hub, name] = ([['display', 'Display'], ['panel-ways', 'Panel'], ['dashhub', 'DashHub'], ['deck-browser', 'Deck']] as const)[shown++ % 4];
     choose({ hub });
     note(`Now on your screen: ${name}`);
     tell(`Your screen shows ${name}`);
