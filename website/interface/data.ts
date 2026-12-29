@@ -136,6 +136,17 @@ export const PANEL = {
   net: { x: 184, y: 493, w: 156, h: 84 },
   memory: { x: 350, y: 397, w: 656, h: 180 },
 } satisfies Record<string, Rect>;
+/** The cards of DashHub's first page, and the row of buttons on its left. */
+export const DASH = {
+  rail: { x: 12, y: 46, w: 48, h: 542 },
+  clock: { x: 72, y: 46, w: 464, h: 162 },
+  weather: { x: 72, y: 220, w: 464, h: 82 },
+  music: { x: 548, y: 46, w: 464, h: 256 },
+  apps: { x: 72, y: 314, w: 464, h: 150 },
+  talk: { x: 548, y: 314, w: 464, h: 150 },
+  light: { x: 72, y: 476, w: 464, h: 112 },
+  sound: { x: 548, y: 476, w: 464, h: 112 },
+} satisfies Record<string, Rect>;
 /** The parts of the panel that change: its numbers, and on the 3D the song too. readings.ts draws them. */
 export const NUMBERS_AREA: Rect = { x: 18, y: 397, w: 988, h: 180 };
 export const READINGS_AREA: Rect = { x: 18, y: 16, w: 988, h: 561 };

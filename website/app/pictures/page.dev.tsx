@@ -2,6 +2,7 @@
 // Shows one screen of the hub, for the photographer (tests/pictures.mjs). It is not part of the
 // finished site: next.config.ts only knows this page while pictures are taken.
 import { useEffect, useState } from 'react';
+import { DashHub } from '@/interface/DashHub';
 import { Deck, Display, Idle, Mixed, Panel, Window } from '@/interface/Hub';
 import { TASKS, WINDOW, WINDOW_EDGE } from '@/interface/data';
 
@@ -13,7 +14,7 @@ const pictures: Record<string, React.ReactNode> = {
   'hub-deck-browser': <Deck app="browser" />, 'hub-deck-code': <Deck app="code" />, 'hub-deck-document': <Deck app="document" />,
   'hub-display-empty': <Display />, 'hub-display': <Display><Window done={after} /></Display>,
   'hub-large': <Deck app="document" large />, 'hub-info': <Mixed kind="info" />, 'hub-dials': <Mixed kind="dials" />, 'hub-xl': <Mixed kind="xl" />,
-  'hub-panel': <Panel ways={false} />, 'hub-panel-ways': <Panel />, 'hub-idle': <Idle />,
+  'hub-panel': <Panel ways={false} />, 'hub-panel-ways': <Panel />, 'hub-idle': <Idle />, 'hub-dashhub': <DashHub />,
   'hub-browser': (
     <div style={{ width: 1096, height: 685, background: '#000', display: 'flex', flexDirection: 'column', fontFamily: 'var(--font-sans)', overflow: 'hidden' }}>
       <div style={{ height: 34, background: '#d9dce1', display: 'flex', alignItems: 'end', padding: '0 10px' }}>

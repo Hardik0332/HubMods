@@ -87,3 +87,38 @@ button.hub-open:hover { background: #0000000f; }
 /* As in Windows, no window covers the bar at the bottom. The small buttons at the top stay in reach too. */
 .hub-task { z-index: 20; }
 .hub-ways { z-index: 21; }
+
+/* DashHub: dark cards in the manner of the real one. */
+.hub-dash { background: #0d0a0b; color: #c9bfc1; }
+.hub-dash b { color: #f6f1f1; font-weight: 600; }
+.dash-card { position: absolute; border-radius: 18px; background: #1d1719; overflow: hidden; }
+.dash-rail { position: absolute; display: flex; flex-direction: column; gap: 12px; align-items: center; }
+.dash-rail > * { display: grid !important; width: 48px; height: 48px; place-content: center; border-radius: 14px; }
+.dash-rail > [data-on="true"], .dash-rail > [aria-pressed="true"] { background: #7c313c !important; color: #fff; }
+.dash-play { display: grid !important; width: 68px; height: 56px; place-content: center; border-radius: 28px; background: #7c313c !important; color: #fff; }
+.dash-app { display: flex !important; flex-direction: column; align-items: center; justify-content: center; gap: 13px; font-size: 16px; font-weight: 550; }
+button.dash-app { background: #1d1719; }
+button.dash-app:hover, .dash-rail > button:hover, .dash-row:hover, .dash-voice:hover { background: #2b2224; }
+.dash-app i { display: grid; width: 60px; height: 60px; place-content: center; border-radius: 16px; color: #fff; }
+.dash-head { display: flex; align-items: center; gap: 9px; height: 26px; padding: 0 8px; margin-bottom: 6px; font-size: 16px; font-weight: 600; color: #f6f1f1; }
+.dash-head span { margin-left: auto; font-weight: 450; color: #c9bfc1; }
+.dash-voice { display: flex !important; width: 100%; height: 49px; align-items: center; gap: 14px; padding: 0 12px !important; border-radius: 12px; font-size: 18px; text-align: left; }
+.dash-voice[data-talks="true"] { background: #7c313c; color: #fff; }
+.dash-voice i { display: grid; width: 34px; height: 34px; place-content: center; border-radius: 50%; font-style: normal; font-size: 16px; font-weight: 650; color: #fff; }
+.dash-voice span { flex: 1; }
+.dash-slide { display: flex; align-items: center; gap: 18px; padding: 0 26px; font-size: 17px; line-height: 1.4; color: #e9dfe0; }
+.dash-slide > i { position: absolute; inset: 0 auto 0 0; background: #54252d; border-right: 4px solid #d4808b; }
+.dash-slide > svg, .dash-slide > span { position: relative; }
+.dash-slide > input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; appearance: none; background: none; opacity: 0; cursor: pointer; }
+.dash-slide:has(> input:focus-visible) { outline: 4px solid #fff; outline-offset: -4px; }
+.dash-page { padding: 26px 28px; font-size: 18px; }
+.dash-page h3 { margin: 0 0 18px; font-size: 27px; font-weight: 650; color: #f6f1f1; }
+.dash-row { display: flex !important; width: 100%; height: 108px; align-items: center; gap: 22px; padding: 0 16px !important; border-radius: 16px; text-align: left; line-height: 1.45; }
+.dash-row b { font-size: 23px; }
+.dash-row em { margin-left: auto; font-style: normal; font-variant-numeric: tabular-nums; }
+.dash-row[aria-pressed="true"] { background: #7c313c; color: #fff; }
+.dash-lamps { display: grid; grid-template-columns: repeat(4, 1fr); gap: 14px; }
+.dash-lamps button { display: flex; height: 188px; flex-direction: column; align-items: flex-start; justify-content: flex-end; gap: 5px; padding: 20px !important; border-radius: 18px; background: #2b2224; text-align: left; line-height: 1.3; }
+.dash-lamps button svg { margin-bottom: auto; }
+.dash-lamps button[aria-pressed="true"] { background: #7c313c; color: #fff; }
+.dash-page .dash-voice { height: 78px; font-size: 22px; }

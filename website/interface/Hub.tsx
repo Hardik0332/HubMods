@@ -1,4 +1,4 @@
-// The three tabs of the hub. Without functions they are only pictures.
+// The tabs of the hub. DashHub has a file of its own. Without functions they are only pictures.
 import { useRef } from 'react';
 import type { Past, Readings } from './readings';
 import * as icons from './icons';
@@ -6,9 +6,10 @@ import { PROGRAMS as OWN, type Program } from './Apps';
 import { clock, COLOURS, DECKS, HIGH, KEY, keyAt, NUMBERS_AREA, PANEL, SONGS, TASKS, WIDE, WINDOW, type App, type Key, type Rect } from './data';
 import './hub.css';
 
-export type Tab = 'deck' | 'display' | 'panel';
+export type Tab = 'deck' | 'display' | 'panel' | 'dashhub';
+export const TABS: [Tab, string][] = [['deck', 'Deck'], ['display', 'Display'], ['panel', 'Panel'], ['dashhub', 'DashHub']];
 const at = ({ x, y, w, h }: Rect) => ({ left: x, top: y, width: w, height: h });
-const Icon = ({ name, size, stroke = 1.75 }: { name: string; size?: number; stroke?: number }) => {
+export const Icon = ({ name, size, stroke = 1.75 }: { name: string; size?: number; stroke?: number }) => {
   const Made = icons[name as keyof typeof icons];
   return <Made size={size} strokeWidth={stroke} aria-hidden />;
 };
@@ -16,10 +17,7 @@ const Icon = ({ name, size, stroke = 1.75 }: { name: string; size?: number; stro
 export function Ways({ now, go }: { now: Tab; go?: (tab: Tab) => void }) {
   return (
     <div className="hub-ways" data-now={now}>
-      {(['deck', 'display', 'panel'] as const).filter((each) => each !== now).map((each) => {
-        const name = each[0].toUpperCase() + each.slice(1);
-        return go ? <button key={each} type="button" onClick={() => go(each)}>{name}</button> : <span key={each}>{name}</span>;
-      })}
+      {TABS.filter(([each]) => each !== now).map(([each, name]) => (go ? <button key={each} type="button" onClick={() => go(each)}>{name}</button> : <span key={each}>{name}</span>))}
     </div>
   );
 }
@@ -147,7 +145,7 @@ export function Display({ children, go, open, opened = [] }: { children?: React.
 export type PanelUse = { half: boolean; warm: boolean; detail: Measure | null; list: boolean; now: Readings; past: Past; set: (what: Partial<Pick<PanelUse, 'half' | 'warm' | 'detail' | 'list'>>) => void; song: (which: number) => void };
 export type Measure = 'cpu' | 'gpu' | 'ram' | 'net';
 const MEASURES = { cpu: ['Processor', '#3fc9b5', '%'], gpu: ['Graphics card', '#9ccc4e', '%'], ram: ['Memory', '#c7a6f2', '%'], net: ['Network', '#f0a948', 'MB/s'] } as const;
-type Player = { song: number; volume: number; skip: (by: number) => void; seek: (share: number) => void; loud: (share: number) => void };
+export type Player = { song: number; volume: number; skip: (by: number) => void; seek: (share: number) => void; loud: (share: number) => void };
 export function Panel({ readings, plays = false, second = 0, play, go, ways = true, player, use }: { use?: PanelUse; ways?: boolean; readings?: React.Ref<HTMLCanvasElement>; plays?: boolean; second?: number; play?: () => void; go?: (tab: Tab) => void; player?: Player }) {
   const { name, by, long, cover } = SONGS[player?.song ?? 0];
   /** A bar that can be moved with a finger, a little higher than it looks. */
