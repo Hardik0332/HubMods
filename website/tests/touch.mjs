@@ -16,7 +16,7 @@ const html = (tab) => tab.evaluate(() => { const page = document.querySelector('
 /** Presses the middle of a button as a person does, and tells whether the page on the hub changed. */
 const button = async (tab, name, where = '#hub-page') => {
   const it = tab.locator(where).getByRole('button', { name, exact: true }).first();
-  const box = await it.boundingBox().catch(() => null);
+  const box = await it.boundingBox({ timeout: 2500 }).catch(() => null);
   if (!box) return check(`${name}: is there`, false);
   const [x, y] = [box.x + box.width / 2, box.y + box.height / 2];
   const free = await it.evaluate((e, [x, y]) => { const at = document.elementFromPoint(x, y); return e === at || e.contains(at); }, [x, y]);
@@ -30,6 +30,14 @@ const hub = (tab) => tab.evaluate(() => { const r = document.querySelector('#hub
 const panel = async (tab) => {
   for (const name of ['Clock with 12 hours', 'Clock with 24 hours', 'Weather in Fahrenheit', 'Weather in Celsius', 'More about Processor', 'More about Graphics card', 'More about Memory', 'More about Network', 'Close', 'Choose a song', 'Clair de lune Debussy 5:01', 'Pause', 'Play', 'Next song', 'Song before']) await button(tab, name);
   for (const name of ['Volume', 'Place in the song']) { const b = await tab.locator('#hub-page').getByRole('slider', { name }).boundingBox(); await press(tab, b.x + b.width * 0.3, b.y + b.height / 2); await tab.waitForTimeout(200); const before = await tab.locator('#hub-page').getByRole('slider', { name }).inputValue(); await press(tab, b.x + b.width * 0.8, b.y + b.height / 2); await tab.waitForTimeout(200); const now = await tab.locator('#hub-page').getByRole('slider', { name }).inputValue(); check(name, before !== now && Math.abs(now - 80) < 8, `${before} to ${now}`); }
+};
+const dash = async (tab) => {
+  await tab.waitForTimeout(700);
+  for (const name of ['Lights', 'Desk lamp', 'Light strips', 'Round lamp', 'Voice chat', 'Mute Nova', 'Hear Nova', 'Music', 'Prelude in C Johann Sebastian Bach 2:36', 'First page', 'Mute Nova', 'Hear Mika', 'Next song', 'Song before']) await button(tab, name);
+  const which = async () => ((await tab.locator('#hub-page').getByRole('button', { name: 'Pause', exact: true }).count()) ? 'Pause' : 'Play');
+  await tab.waitForTimeout(900); await button(tab, await which()); await tab.waitForTimeout(900); await button(tab, await which());
+  for (const [name, words] of [['Browser', 'browser'], ['Code', 'code'], ['Document', 'document'], ['Desktop', 'desktop']]) { const b = await tab.locator('#hub-page').getByRole('button', { name, exact: true }).boundingBox(); await press(tab, b.x + b.width / 2, b.y + b.height / 2); await tab.waitForTimeout(250); check(`the card ${name}`, (await said(tab)).includes(words), await said(tab)); }
+  for (const name of ['Desk lamp', 'PC sound', 'Place in the song']) { const it = tab.locator('#hub-page').getByRole('slider', { name }); const b = await it.boundingBox(); await press(tab, b.x + b.width * 0.3, b.y + b.height / 2); await tab.waitForTimeout(250); const before = await it.inputValue(); await press(tab, b.x + b.width * 0.7, b.y + b.height / 2); await tab.waitForTimeout(250); const now = await it.inputValue(); check(name, before !== now && Math.abs(now - 70) < 8, `${before} to ${now}`); }
 };
 const display = async (tab) => {
   for (const name of ['Pick the keys', 'Maximise To do', 'Restore To do', 'Minimise To do', 'To do', 'Draw', 'Colour 2', 'Maximise Draw', 'Restore Draw', 'Close Draw', 'Calculator', '7', 'times', '6', 'equals', 'clear', 'Minimise Calculator', 'Calculator', 'Close Calculator', 'Close To do', 'To do']) await button(tab, name);
@@ -70,18 +78,19 @@ const windows = async (tab, cdp) => {
 
 const { browser, tab, errors } = await start(false);
 const cdp = await tab.context().newCDPSession(tab);
-for (const [id, at] of [['arrival'], ['display', 0.75], ['panel', 0.5]]) {
+for (const [id, at] of [['arrival'], ['display', 0.75], ['panel', 0.5], ['dashhub', 0.56]]) {
   await go(tab, id, at); rows.push(`--- ${id}`);
-  const [x, y] = (phone ? [195, id === 'panel' ? 330 : 260] : { arrival: [820, 430], display: [1150, 480], panel: [560, 480] }[id]);
+  const [x, y] = (phone ? [195, id === 'panel' ? 330 : 260] : { arrival: [820, 430], display: [1150, 480], panel: [560, 480], dashhub: [1050, 480] }[id]);
   if (phone) await press(tab, x, y); else await tab.mouse.move(x, y);
   check('the hub can be used here', await usable(tab), (await hub(tab)).map(Math.round).join());
   await tab.waitForTimeout(500);
+  if (id === 'dashhub') { await dash(tab); await button(tab, 'Deck'); continue; }
   if (id !== 'panel') await button(tab, 'Panel');
-  await panel(tab); await button(tab, 'Display'); await windows(tab, cdp); await display(tab); await button(tab, 'Deck');
+  await panel(tab); await button(tab, 'DashHub'); await button(tab, 'Display'); await windows(tab, cdp); await display(tab); await button(tab, 'Deck');
   if (id === 'arrival') { await button(tab, 'Code'); await button(tab, 'Document'); }
 }
 rows.push('--- try'); await go(tab, 'try'); check('the hub can be used here', await usable(tab));
-await button(tab, 'Code'); await button(tab, 'Browser'); await button(tab, 'Panel'); await panel(tab); await button(tab, 'Display'); await windows(tab, cdp); await display(tab);
+await button(tab, 'Code'); await button(tab, 'Browser'); await button(tab, 'Panel'); await panel(tab); await button(tab, 'DashHub'); await dash(tab); await button(tab, 'Display'); await windows(tab, cdp); await display(tab);
 rows.push(`errors: ${errors.filter((e) => !/Clock|Multiple readback/.test(e)).join(' | ') || 'none'}`);
 await browser.close();
 }
@@ -98,7 +107,7 @@ if (!phone && !hubOnly) await Promise.all([false, true].map(async (dark) => {
       await tab.mouse.move(x, y); await tab.waitForTimeout(9);
       const text = await label();
       const name = text.replace(/^Turn (on|off) /, '');
-      if (!text || done.has(name) || /^(Drag|Display|Panel|Deck)/.test(text) || (!/^Turn|Switch|Play or/.test(text))) continue;
+      if (!text || done.has(name) || /^(Drag|Display|Panel|Deck|DashHub)/.test(text) || (!/^Turn|Switch|Play or/.test(text))) continue;
       if (await tab.evaluate(([x, y]) => document.elementFromPoint(x, y)?.tagName !== 'CANVAS', [x, y])) continue;
       done.add(name);
       await tab.mouse.move(3, 755); await tab.waitForTimeout(450);

@@ -16,7 +16,7 @@ npm run build    # plain files in out/, for any host
 | `experience/blur.ts` | Blurs what lies away from the hub |
 | `experience/tiles.ts` | Where the 32 tiles are: keys, desktop, panel, and the ways between them |
 | `experience/materials/` | How the models, the screens and the tiles are drawn |
-| `interface/` | The three tabs of the hub, once: as the page that can be touched, and photographed for the 3D |
+| `interface/` | The tabs of the hub, once: as the page that can be touched, and photographed for the 3D |
 | `components/` | Navigation, texts, the line of Before / After, Learn more, download, details |
 | `lib/` | Scrolling, the tour, light and dark mode, the visitor's device, and what React has to know |
 | `workshop/` | Makes the models, textures and pictures |

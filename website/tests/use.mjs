@@ -23,7 +23,7 @@ const jobs = {
   async lazy() {
     const names = (tab) => tab.evaluate(() => performance.getEntriesByType('resource').map(({ name }) => name.split('/').pop().replace(/(-phone)?\.(webp|glb|mp4)$/, '')));
     const awake = (tab) => tab.waitForSelector('html[data-awake=yes][data-asks]', { state: 'attached' });
-    const extra = [...LATER, 'devices', 'deck', 'window-deck', 'window-display', 'window-panel', 'row'];
+    const extra = [...LATER, 'devices', 'deck', 'window-deck', 'window-display', 'window-panel', 'window-dashhub', 'row'];
     const still = await open(site.address);
     await awake(still.tab); await still.tab.waitForTimeout(2500);
     const early = (await names(still.tab)).filter((name) => extra.includes(name) && !FIRST.includes(name));
@@ -86,7 +86,7 @@ const jobs = {
     const { browser, tab, errors } = await open(site.address);
     await settled(tab);
     check('page can be scrolled, with a real scrollbar', await tab.evaluate(() => document.documentElement.scrollHeight > innerHeight * 15));
-    for (const [name, id] of [['Panel', 'panel'], ['Overview', 'tabs'], ['Screens', 'anywhere'], ['How it works', 'how'], ['Deck', 'deck'], ['Display', 'display']]) {
+    for (const [name, id] of [['Panel', 'panel'], ['DashHub', 'dashhub'], ['Overview', 'tabs'], ['Screens', 'anywhere'], ['How it works', 'how'], ['Deck', 'deck'], ['Display', 'display']]) {
       await tab.locator('header a', { hasText: new RegExp(`^${name}$`) }).first().click();
       await tab.waitForTimeout(3500);
       const p = await progress(tab);
@@ -202,7 +202,7 @@ const jobs = {
       const { browser, tab } = await open(site.address, { width, height, touch });
       await settled(tab);
       const faults = [];
-      for (const id of ['deck', 'display', 'panel']) {
+      for (const id of ['deck', 'display', 'panel', 'dashhub']) {
         await place(tab, restOf(indexOf(id))); await tab.waitForTimeout(900);
         const button = tab.locator(`#${id}`).getByRole('button', { name: /^Learn more/ });
         const sheet = tab.locator(`#more-${id}`);
@@ -217,7 +217,7 @@ const jobs = {
         if (Math.abs((await tab.evaluate(() => scrollY)) - y) > 1) faults.push(`${id}: the page moves behind it`);
         const wide = await list.evaluate((e) => e.scrollWidth > e.clientWidth);
         if (wide) faults.push(`${id} is too wide`);
-        if (id === 'deck') await tab.keyboard.press('Escape'); else if (id === 'display') await sheet.getByRole('button', { name: 'Close' }).click(); else await tab.mouse.click(touch ? 200 : 300, touch ? 40 : 450);
+        if (id === 'deck') await tab.keyboard.press('Escape'); else if (id === 'display') await sheet.getByRole('button', { name: 'Close' }).click(); else await tab.mouse.click(touch ? 200 : id === 'panel' ? 300 : 1200, touch ? 40 : 450); // beside it
         await tab.waitForTimeout(450);
         if (await sheet.isVisible()) faults.push(`${id} does not close`);
         if (!(await button.evaluate((e) => e === document.activeElement))) faults.push(`${id}: the way back is lost`);

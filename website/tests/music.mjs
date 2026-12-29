@@ -34,6 +34,8 @@ await go('panel', 1800); level = await loud(1500); check('back at the panel: it 
 await go('try'); const page = tab.locator('#hub-page'); await press(page.getByRole('button', { name: 'Panel', exact: true })); await tab.waitForTimeout(1800);
 level = await loud(); check('the panel in "Try it": heard', heard(level), `level ${level.toFixed(4)}`);
 await tab.screenshot({ path: 'tests/shots/music-page.png' });
+await press(page.getByRole('button', { name: 'DashHub', exact: true })); await tab.waitForTimeout(1800); level = await loud(); check('DashHub plays the same song on', heard(level) && (await page.getByText('Gymnopédie No. 1').first().isVisible()), `level ${level.toFixed(4)}`);
+await press(page.getByRole('button', { name: 'Panel', exact: true })); await tab.waitForTimeout(1300);
 await press(page.getByRole('button', { name: 'Pause', exact: true })); await tab.waitForTimeout(1300);
 check('Pause: silent, and the button is Play', (await loud(700)) < 0.0005 && (await page.getByRole('button', { name: 'Play', exact: true }).isVisible()));
 await press(page.getByRole('button', { name: 'Play', exact: true })); await tab.waitForTimeout(1200); check('Play: heard again', heard(await loud()));
