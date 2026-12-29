@@ -59,7 +59,7 @@ const PICTURES = `
 /** @param {number} count @param {Record<string, Float32Array>} buffers */
 export function makeTiles(count, buffers) {
   const uniforms = {
-    uA: { value: /** @type {THREE.Texture | null} */ (null) }, uB: { value: /** @type {THREE.Texture | null} */ (null) }, uPanel: { value: new THREE.Vector2() }, uDark: { value: 0 },
+    uA: { value: /** @type {THREE.Texture | null} */ (null) }, uB: { value: /** @type {THREE.Texture | null} */ (null) }, uPanel: { value: new THREE.Vector2() }, uDark: { value: 0 }, uShine: { value: 1 },
     uReadings: { value: /** @type {THREE.Texture | null} */ (null) }, uReadingsAt: { value: new THREE.Vector4() }, uSongAt: { value: new THREE.Vector4() }, uSongPart: { value: new THREE.Vector2() },
     uKeyWay: { value: new THREE.Vector3(-0.62, 0.62, 0.48).normalize() }, uMirror: { value: 1 },
   };
@@ -84,7 +84,12 @@ export function makeTiles(count, buffers) {
         float r = sign_.y > 0. ? (sign_.x > 0. ? iCorners.y : iCorners.x) : (sign_.x > 0. ? iCorners.z : iCorners.w);
         r = min(r, min(half_.x, half_.y));
         // Where a tile joins another, its edge is not round.
-        vec2 free = vec2(way.x < 0. ? iEdges.x : iEdges.y, way.y > 0. ? iEdges.z : iEdges.w);
+        vec2 free = vec2(sign_.x < 0. ? iEdges.x : iEdges.y, sign_.y > 0. ? iEdges.z : iEdges.w);
+        // Where two tiles make one card, its outer edge goes on straight. Turning towards the neighbour would leave a notch.
+        if (r < 1e-5 && min(free.x, free.y) < .999 && max(free.x, free.y) > .001) {
+          vec2 out_ = way * free;
+          way = normalize(dot(out_, out_) > 1e-4 ? out_ : sign_ * free);
+        }
         float soft = abs(way.x) > .999 ? free.x : abs(way.y) > .999 ? free.y : mix(free.y, free.x, way.x * way.x);
         vec2 p = (sign_ * (half_ - r) + way * r - way * free * ROUND * aProfile.x) * aProfile.w;
         float z = -(aProfile.y * ROUND * soft + aProfile.z * THICK);
@@ -142,11 +147,11 @@ export function makeTiles(count, buffers) {
         gl_Position = projectionMatrix * modelViewMatrix * vec4(iRect.xy + vFrom, .0004, 1.);
       }`,
     fragmentShader: `${PICTURES}
-      varying vec2 vFrom, vHalf; varying float vStrong;
+      varying vec2 vFrom, vHalf; varying float vStrong; uniform float uShine;
       void main() {
         vec2 out_ = max(abs(vFrom) - vHalf + .003, 0.);
         float far = length(out_) / .011;
-        float light = pow(max(1. - far, 0.), 2.2) * vStrong;
+        float light = pow(max(1. - far, 0.), 2.2) * vStrong * uShine;
         if (light < .004) discard;
         vec3 one = textureLod(uA, vA.xy + mix(vec2(.5), vAt, .5) * vA.zw, 6.).rgb, two = textureLod(uB, vB.xy + mix(vec2(.5), vAt, .5) * vB.zw, 6.).rgb;
         gl_FragColor = vec4(between(one, two) * light * .42, 1.);
