@@ -24,7 +24,7 @@ export function Frame({ title, place, under, move, leave, drop, front, small, la
           if (!h) return;
           const now = under(event.clientX, event.clientY);
           // Between the two screens there is nothing to lie on: it waits at the edge.
-          const page = event.currentTarget.closest('#hub-page')!.getBoundingClientRect();
+          const page = event.currentTarget.closest('.hub')!.getBoundingClientRect();
           if (now ? now[1] < 24 : event.clientY < page.top + page.height / 2) leave();
           if (now) { h.moved = true; move(now[0] - h.x, now[1] - h.y, now[1] < 0); }
         }}

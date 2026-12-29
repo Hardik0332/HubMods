@@ -1,7 +1,7 @@
 // DashHub on the hub: a dashboard of cards, drawn for this website in the manner of the real one, which is a program
 // by Alexis Thierry-Bellefond. Without functions it is only a picture, without what changes on the card of the song.
 import { clock, DASH, SONGS, type Rect } from './data';
-import { Icon, Ways, type Player, type Tab } from './Hub';
+import { Icon, useTime, Ways, type Player, type Tab } from './Hub';
 
 export type DashPage = 'home' | 'music' | 'lights' | 'talk';
 export type Lamp = { name: string; says: string; on: boolean };
@@ -24,6 +24,7 @@ const all: Rect = { x: DASH.clock.x, y: DASH.clock.y, w: 940, h: 542 };
 
 export function DashHub({ go, player, play, plays = false, second = 0, use }: { go?: (tab: Tab) => void; player?: Player; play?: () => void; plays?: boolean; second?: number; use?: DashUse }) {
   const page = use?.page ?? 'home';
+  const { time, day } = useTime();
   const { name, by, long, cover } = SONGS[player?.song ?? 0];
   const reach = (label: string, value: number, to: (share: number) => void) => <input type="range" min={0} max={100} value={Math.round(value)} aria-label={label} onChange={(event) => to(Number(event.target.value) / 100)} className="hub-reach" />;
   const picture = (size: number, from: string, round = 16) => (from ? <i style={{ display: 'block', width: size, height: size, borderRadius: round, background: from }} /> : /* eslint-disable-next-line @next/next/no-img-element */ <img src="/textures/cover.webp" alt="" width={size} height={size} style={{ display: 'block', borderRadius: round }} />);
@@ -48,7 +49,7 @@ export function DashHub({ go, player, play, plays = false, second = 0, use }: { 
       </div>
       {page === 'home' && (
         <>
-          <div className="dash-card" style={at(DASH.clock)}><b style={{ position: 'absolute', left: 24, top: 18, fontSize: 92, lineHeight: '94px', fontWeight: 450, letterSpacing: '-0.03em', fontVariantNumeric: 'tabular-nums' }}>10:24</b><span style={{ position: 'absolute', left: 28, top: 119, fontSize: 19 }}>Friday, 25 December</span></div>
+          <div className="dash-card" style={at(DASH.clock)}><b style={{ position: 'absolute', left: 24, top: 18, fontSize: 92, lineHeight: '94px', fontWeight: 450, letterSpacing: '-0.03em', fontVariantNumeric: 'tabular-nums' }}>{time}</b><span style={{ position: 'absolute', left: 28, top: 119, fontSize: 19 }}>{day}</span></div>
           <div className="dash-card" style={{ ...at(DASH.weather), display: 'flex', alignItems: 'center', gap: 16, padding: '0 26px' }}><Icon name="CloudSun" size={38} stroke={1.6} /><b style={{ fontSize: 40, fontWeight: 400 }}>19°</b><span style={{ fontSize: 17, lineHeight: 1.35 }}><b>Partly cloudy</b><br />13° to 24°</span></div>
           <div className="dash-card" style={at(DASH.music)}>
             <div style={{ position: 'absolute', left: 16, top: 16 }}>{picture(148, cover)}</div>

@@ -1,5 +1,5 @@
 // The tabs of the hub. DashHub has a file of its own. Without functions they are only pictures.
-import { useRef } from 'react';
+import { createContext, useContext, useRef } from 'react';
 import type { Past, Readings } from './readings';
 import * as icons from './icons';
 import { PROGRAMS as OWN, type Program } from './Apps';
@@ -8,6 +8,17 @@ import './hub.css';
 
 export type Tab = 'deck' | 'display' | 'panel' | 'dashhub';
 export const TABS: [Tab, string][] = [['deck', 'Deck'], ['display', 'Display'], ['panel', 'Panel'], ['dashhub', 'DashHub']];
+/** The time and the day. In the film they are always the same, and in the window of the app those of the visitor. */
+const FILM = new Date(2026, 11, 25, 10, 24);
+export const Now = createContext(FILM);
+export function useTime(half = false) {
+  const now = useContext(Now);
+  const [hour, minute] = [now.getHours(), String(now.getMinutes()).padStart(2, '0')];
+  const day = (how: Intl.DateTimeFormatOptions) => now.toLocaleDateString('en-GB', how);
+  return { time: `${half ? hour % 12 || 12 : String(hour).padStart(2, '0')}:${minute}`, part: hour < 12 ? 'AM' : 'PM', day: `${day({ weekday: 'long' })}, ${now.getDate()} ${day({ month: 'long' })}`, short: `${day({ weekday: 'short' })} ${now.getDate()} ${day({ month: 'short' }).slice(0, 3)}` };
+}
+/** Which of the small buttons the display has. The app lets everybody choose. */
+export const Offered = createContext<readonly Tab[]>(['deck', 'display', 'panel', 'dashhub']);
 const at = ({ x, y, w, h }: Rect) => ({ left: x, top: y, width: w, height: h });
 export const Icon = ({ name, size, stroke = 1.75 }: { name: string; size?: number; stroke?: number }) => {
   const Made = icons[name as keyof typeof icons];
@@ -15,12 +26,23 @@ export const Icon = ({ name, size, stroke = 1.75 }: { name: string; size?: numbe
 };
 
 export function Ways({ now, go }: { now: Tab; go?: (tab: Tab) => void }) {
+  const offered = useContext(Offered);
+  const others = TABS.filter(([each]) => each !== now && offered.includes(each));
+  if (!others.length) return null;
   return (
     <div className="hub-ways" data-now={now}>
-      {TABS.filter(([each]) => each !== now).map(([each, name]) => (go ? <button key={each} type="button" onClick={() => go(each)}>{name}</button> : <span key={each}>{name}</span>))}
+      {others.map(([each, name]) => (go ? <button key={each} type="button" onClick={() => go(each)}>{name}</button> : <span key={each}>{name}</span>))}
     </div>
   );
 }
+
+/** What stands on a key. part: how large, compared with the usual one. */
+export const Face = ({ of: { icon, label }, part }: { of: Key; part: number }) => (
+  <>
+    {icon[0] === '=' ? <b style={{ fontSize: 29 * part }}>{icon.slice(1)}</b> : <Icon name={icon} stroke={1.6} />}
+    <span style={{ fontSize: 15 * part }}>{label}</span>
+  </>
+);
 
 /** `large`: 5 x 3 keys, HubMods' own layout for smaller screens. */
 export function Deck({ app, press, large = false, go }: { app: App; press?: (key: Key) => void; large?: boolean; go?: (tab: Tab) => void }) {
@@ -33,12 +55,7 @@ export function Deck({ app, press, large = false, go }: { app: App; press?: (key
     <div className="hub">
       {keys.map((key, i) => {
         const [from, to] = COLOURS[key.colour];
-        const inside = (
-          <>
-            {key.icon[0] === '=' ? <b style={{ fontSize: 29 * part }}>{key.icon.slice(1)}</b> : <Icon name={key.icon} stroke={1.6} />}
-            <span style={{ fontSize: 15 * part }}>{key.label}</span>
-          </>
-        );
+        const inside = <Face of={key} part={part} />;
         const look = { className: 'hub-key', style: { ...at(place(i)), background: `linear-gradient(135deg, ${from}, ${to})` } };
         const down = (event: React.SyntheticEvent<HTMLElement>, yes: boolean) => event.currentTarget.classList.toggle('down', yes);
         return press ? (
@@ -53,6 +70,7 @@ export function Deck({ app, press, large = false, go }: { app: App; press?: (key
 /** The app's other layouts, only as pictures: 8 keys with an info bar, with 4 dials, or 36 keys with 6 dials. */
 export function Mixed({ kind, press, turn, dials, go }: { kind: 'info' | 'dials' | 'xl'; press?: (key: Key) => void; turn?: (i: number, by: number) => void; dials?: { value: string; angle: number }[]; go?: (tab: Tab) => void }) {
   const held = useRef<{ i: number; at: number } | null>(null);
+  const { time, short } = useTime();
   /** Which way a finger lies from the middle of a dial, in degrees. */
   const angle = (event: React.PointerEvent) => { const { left, top, width, height } = event.currentTarget.getBoundingClientRect(); return (Math.atan2(event.clientY - top - height / 2, event.clientX - left - width / 2) * 180) / Math.PI; };
   const [across, down, size, left, top, step] = { info: [4, 2, 206, 78, 40, 220], dials: [4, 2, 150, 107, 34, 220], xl: [9, 4, 92, 27, 30, 109] }[kind];
@@ -71,13 +89,12 @@ export function Mixed({ kind, press, turn, dials, go }: { kind: 'info' | 'dials'
         const high = kind === 'info' ? 224 : kind === 'dials' ? 164 : 105;
         return (
           <Tag key={i} {...(press ? { type: 'button' as const, onClick: () => press(key) } : {})} className="hub-key" style={{ ...at({ x: left + (i % across) * step, y: top + Math.floor(i / across) * high, w: size, h: size }), background: `linear-gradient(135deg, ${from}, ${to})` }}>
-            {key.icon[0] === '=' ? <b style={{ fontSize: 29 * part }}>{key.icon.slice(1)}</b> : <Icon name={key.icon} stroke={1.6} />}
-            <span style={{ fontSize: 15 * part }}>{key.label}</span>
+            <Face of={key} part={part} />
           </Tag>
         );
       })}
       <div className={`hub-strip ${kind === 'xl' ? 'six' : ''}`} style={at(bar)}>
-        {kind === 'info' ? <div style={{ gridAutoFlow: 'column', justifyContent: 'space-between', alignItems: 'center', fontSize: 30 }}>10:24<em style={{ fontSize: 20 }}>Fri 25 Dec</em></div> : turns.slice(0, count).map(([name, value], i) => <div key={name} style={{ gridAutoFlow: 'column', justifyContent: 'space-between' }}>{name}<em>{dials?.[i]?.value ?? value}</em></div>)}
+        {kind === 'info' ? <div style={{ gridAutoFlow: 'column', justifyContent: 'space-between', alignItems: 'center', fontSize: 30 }}>{time}<em style={{ fontSize: 20 }}>{short}</em></div> : turns.slice(0, count).map(([name, value], i) => <div key={name} style={{ gridAutoFlow: 'column', justifyContent: 'space-between' }}>{name}<em>{dials?.[i]?.value ?? value}</em></div>)}
       </div>
       {Array.from({ length: count }, (_, i) => {
         const place = { left: bar.x + (bar.w / count) * (i + 0.5) - round / 2, top: kind === 'xl' ? 514 : 454, width: round, height: round };
@@ -130,11 +147,12 @@ export function Window({ done, tick, place = WINDOW, hold }: { done: readonly bo
   );
 }
 export function Display({ children, go, open, opened = [] }: { children?: React.ReactNode; go?: (tab: Tab) => void; open?: (id: Program) => void; opened?: Program[] }) {
+  const { time } = useTime();
   return (
     <div className="hub">
       <Paper />
       {children}
-      <div className="hub-task">{OWN.map(({ id, name, icon, colour }) => { const inside = <><i style={{ background: colour }}><Icon name={icon} size={18} /></i>{name}</>; return open ? <button key={id} type="button" onClick={() => open(id)} aria-pressed={opened.includes(id)} className="hub-open">{inside}</button> : <span key={id} aria-pressed={opened.includes(id)} className="hub-open">{inside}</span>; })}<time>10:24</time></div>
+      <div className="hub-task">{OWN.map(({ id, name, icon, colour }) => { const inside = <><i style={{ background: colour }}><Icon name={icon} size={18} /></i>{name}</>; return open ? <button key={id} type="button" onClick={() => open(id)} aria-pressed={opened.includes(id)} className="hub-open">{inside}</button> : <span key={id} aria-pressed={opened.includes(id)} className="hub-open">{inside}</span>; })}<time>{time}</time></div>
       <Ways now="display" go={go} />
     </div>
   );
@@ -148,6 +166,7 @@ const MEASURES = { cpu: ['Processor', '#3fc9b5', '%'], gpu: ['Graphics card', '#
 export type Player = { song: number; volume: number; skip: (by: number) => void; seek: (share: number) => void; loud: (share: number) => void };
 export function Panel({ readings, plays = false, second = 0, play, go, ways = true, player, use }: { use?: PanelUse; ways?: boolean; readings?: React.Ref<HTMLCanvasElement>; plays?: boolean; second?: number; play?: () => void; go?: (tab: Tab) => void; player?: Player }) {
   const { name, by, long, cover } = SONGS[player?.song ?? 0];
+  const { time, part, day } = useTime(use?.half);
   /** A bar that can be moved with a finger, a little higher than it looks. */
   const reach = (label: string, value: number, to: (share: number) => void) => <input type="range" min={0} max={100} value={Math.round(value)} aria-label={label} onChange={(event) => to(Number(event.target.value) / 100)} className="hub-reach" />;
   const { music, memory } = PANEL;
@@ -157,8 +176,8 @@ export function Panel({ readings, plays = false, second = 0, play, go, ways = tr
     <div className="hub hub-panel">
       <div style={{ position: 'absolute', left: 22, top: 100 }}>
         <div style={{ fontSize: 16, color: '#a5a5aa', display: 'flex', alignItems: 'center', gap: 8 }}><i style={{ width: 9, height: 9, borderRadius: 9, background: '#4ec07f' }} />Demo data</div>
-        <div style={{ fontSize: 104, fontWeight: 250, letterSpacing: '-0.045em', lineHeight: 1.08, marginLeft: -5, fontVariantNumeric: 'tabular-nums' }}>10:24{use?.half && <span style={{ fontSize: 24, fontWeight: 500, letterSpacing: 0, marginLeft: 10 }}>AM</span>}</div>
-        <div style={{ fontSize: 22, color: '#e2e1de' }}>Friday, 25 December</div>
+        <div style={{ fontSize: 104, fontWeight: 250, letterSpacing: '-0.045em', lineHeight: 1.08, marginLeft: -5, fontVariantNumeric: 'tabular-nums' }}>{time}{use?.half && <span style={{ fontSize: 24, fontWeight: 500, letterSpacing: 0, marginLeft: 10 }}>{part}</span>}</div>
+        <div style={{ fontSize: 22, color: '#e2e1de' }}>{day}</div>
         <div style={{ display: 'flex', alignItems: 'center', gap: 14, marginTop: 22 }}>
           <Icon name="CloudSun" size={42} stroke={1.5} /><span style={{ fontSize: 42, fontWeight: 300 }}>{use?.warm ? '66°' : '19°'}</span>
           <span style={{ fontSize: 16, lineHeight: 1.4, color: '#a5a5aa' }}><b style={{ color: '#f4f3f0', fontWeight: 550 }}>Partly cloudy</b><br />{use?.warm ? 'High 75° Low 55°' : 'High 24° Low 13°'}</span>
