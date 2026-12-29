@@ -31,6 +31,7 @@ const HUB_TEXT = {
   none: '',
   connecting: 'Connecting…',
   unreachable: 'Not reachable. Is it on, and on the same network as this PC? HubMods keeps looking for it.',
+  stuck: 'On, but it lets nobody connect. Unplug it for ten seconds, then plug it in again.',
   idle: 'Shows its own clock.',
   opening: 'Opening…',
   showing: 'Connected',
@@ -41,6 +42,7 @@ const HUB_TEXT = {
 const WAITS = {
   connecting: 'Connecting to your screen…',
   unreachable: 'Your screen does not answer. This comes as soon as it does.',
+  stuck: 'Your screen is on, but it lets nobody connect. Unplug it for ten seconds. This comes back by itself.',
   idle: 'Opening on your screen…',
   opening: 'Opening on your screen…',
   other: 'Your screen shows something else. This comes when that ends.',
@@ -221,7 +223,7 @@ function renderStatus() {
   const browser = screenHere();
   $('screen-link').querySelector('b').textContent = settings.hub.name || settings.hub.host || (browser || status.screens.known[0])?.name || 'No screen yet';
   let text = HUB_TEXT[hub];
-  let kind = { showing: 'good', unreachable: 'bad' }[hub] || '';
+  let kind = { showing: 'good', unreachable: 'bad', stuck: 'bad' }[hub] || '';
   if (hub === 'other' && running) text = `Shows ${running}. It shows ${called(settings.mode)} again when that ends.`;
   if (status.hub_slow) [kind, text] = ['bad', 'It cannot load the page. Allow HubMods in Windows Firewall, for private and public networks.'];
   if (!settings.hub.host) [kind, text] = browser ? ['good', 'Connected'] : ['', hasScreen() ? `Not connected. Open ${status.screens.address} in its browser.` : 'Choose the one you have.'];

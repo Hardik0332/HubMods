@@ -123,6 +123,27 @@ impl Lost {
     }
 }
 
+/// Whether a Hub that lets nobody connect is on, and when to look at that again.
+#[derive(Default)]
+pub struct Stuck {
+    silent: Option<Instant>,
+    is: bool,
+}
+
+impl Stuck {
+    fn due(&mut self, now: Instant, answers: bool, wait: Duration) -> bool {
+        if answers {
+            *self = Self::default();
+            return false;
+        }
+        let due = now - *self.silent.get_or_insert(now) >= wait;
+        if due {
+            self.silent = Some(now);
+        }
+        due
+    }
+}
+
 /// This PC's address on the network `host` is on. Sends nothing.
 pub fn address_towards(host: &str) -> IpAddr {
     let look = || {
@@ -147,6 +168,8 @@ pub trait Network: Send + Sync {
     fn connect(&self, host: &str) -> Self::Hub;
     /// The id of the device at this address.
     fn identify(&self, host: &str) -> impl Future<Output = Option<String>> + Send;
+    /// For how many seconds the device at this address has been on.
+    fn uptime(&self, host: &str) -> impl Future<Output = Option<f64>> + Send;
     /// The address of the device with this id.
     fn locate(&self, id: &str) -> impl Future<Output = Option<String>> + Send;
 }
@@ -174,6 +197,9 @@ impl Network for HomeNetwork {
     async fn identify(&self, host: &str) -> Option<String> {
         cast::identify(host).await
     }
+    async fn uptime(&self, host: &str) -> Option<f64> {
+        cast::uptime(host).await
+    }
     async fn locate(&self, id: &str) -> Option<String> {
         find::locate(id).await
     }
@@ -189,6 +215,8 @@ pub enum HubState {
     None,
     Connecting,
     Unreachable,
+    /// It is on, but lets nobody connect. Only starting it anew helps.
+    Stuck,
     Idle,
     Opening,
     Showing,
@@ -203,6 +231,7 @@ impl HubState {
             Self::None => ("none", ""),
             Self::Connecting => ("connecting", ""),
             Self::Unreachable => ("unreachable", ""),
+            Self::Stuck => ("stuck", ""),
             Self::Idle => ("idle", ""),
             Self::Opening => ("opening", ""),
             Self::Showing => ("showing", ""),
@@ -245,12 +274,15 @@ struct Current<H> {
     id: Option<String>,
     plan: Plan,
     lost: Lost,
+    stuck: Stuck,
     since: Instant,
 }
 
 impl Keeper {
     /// Opening the page normally takes a few seconds.
     const SLOW: Duration = Duration::from_secs(25);
+    /// After so many seconds, a Hub has started.
+    const STARTED: f64 = 180.0;
     const GIVES_UP: Duration = Duration::from_millis(1500);
 
     pub fn new(settings: Arc<Mutex<Settings>>, page: HubPage, pace: Pace) -> Self {
@@ -346,6 +378,7 @@ impl Keeper {
                         id: None,
                         plan: Plan::default(),
                         lost: Lost::new(self.pace.lost),
+                        stuck: Stuck::default(),
                         since: Instant::now(),
                     }
                 });
@@ -356,6 +389,9 @@ impl Keeper {
                     self.set(HubState::Unreachable);
                 }
                 let answers = right && (current.hub.showing().is_some() || self.page.on_hub());
+                if current.stuck.due(Instant::now(), answers || !right, self.pace.lost * 3) {
+                    self.look_whether_stuck(network, current, &choice).await;
+                }
                 if current.lost.due(Instant::now(), answers) {
                     self.find(network, &choice).await;
                 }
@@ -381,6 +417,18 @@ impl Keeper {
         let wanted = self.settings().hub().id;
         let is = current.id.as_deref().unwrap_or("");
         is.is_empty() || wanted.is_empty() || is == wanted
+    }
+
+    /// One that is on for a while and says who it is, but lets nobody connect, has to be started
+    /// anew. After it was started, it says who it is sooner than it lets anybody connect.
+    async fn look_whether_stuck<N: Network>(&self, network: &N, current: &mut Current<N::Hub>, choice: &HubChoice) {
+        let id = network.identify(&current.host).await;
+        let is_it = id.is_some_and(|id| id.is_empty() || choice.id.is_empty() || id == choice.id);
+        let stuck = is_it && network.uptime(&current.host).await.is_some_and(|seconds| seconds > Self::STARTED);
+        if stuck && !current.stuck.is {
+            warn!("the Hub at {} is on, but lets nobody connect", current.host);
+        }
+        current.stuck.is = stuck;
     }
 
     /// Looks for the chosen Hub at another address.
@@ -418,7 +466,7 @@ impl Keeper {
             if on_hub {
                 self.set(HubState::Showing);
             } else if !connecting {
-                self.set(HubState::Unreachable);
+                self.set(if current.stuck.is { HubState::Stuck } else { HubState::Unreachable });
             }
             return;
         };

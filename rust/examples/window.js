@@ -62,6 +62,10 @@
     document.querySelector(`[name=hours][value="${real === '12' ? 24 : 12}"]`).click(); await wait(1500); is('hours as before', hours(), real);
   }
   $('now-button').click(); await check('panel off', (s) => [s.mode, s.show], ['panel', false]);
+  // ---- a display that is on, but lets nobody connect
+  { const kept = status; status = { ...kept, hub: 'stuck', screens: { ...kept.screens, known: [] } }; renderStatus();
+    is('stuck', [$('screen-link').className, see('screen-link').includes('Unplug it for ten seconds')], ['bad', true]);
+    status = kept; renderStatus(); }
   // ---- dashhub: whatever its state is here
   $('tab-dashhub').click(); await wait(1500);
   is('dashhub', [see('dashhub-guide'), see('dashhub-content')].filter((each) => each !== '-').length, 1);

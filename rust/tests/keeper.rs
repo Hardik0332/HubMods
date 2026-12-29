@@ -148,6 +148,9 @@ impl Network for Street {
     async fn identify(&self, host: &str) -> Option<String> {
         self.there.get(host).map(|id| String::from(*id))
     }
+    async fn uptime(&self, _: &str) -> Option<f64> {
+        None
+    }
     async fn locate(&self, id: &str) -> Option<String> {
         self.there.iter().find(|(_, each)| **each == id).map(|(host, _)| String::from(*host))
     }
@@ -208,6 +211,77 @@ async fn leaves_another_device_alone() {
     assert_eq!(kept, ("127.0.0.3".into(), HUB.into(), opened(&[("127.0.0.2", 0), ("127.0.0.3", 1)])));
 }
 
+// ---- a Hub that lets nobody connect
+
+/// Says who it is and for how long it is on, and lets somebody connect only while it is `open`.
+struct Closed {
+    open: Door,
+    id: Option<&'static str>,
+    uptime: Arc<Mutex<f64>>,
+}
+
+#[derive(Clone, Default)]
+struct Door(Arc<Mutex<bool>>);
+
+impl Remote for Door {
+    fn showing(&self) -> Option<Showing> {
+        self.0.lock().unwrap().then(|| Showing { app: VIDEO.map(String::from), ..Showing::default() })
+    }
+    fn open(&self, _: &str) {}
+    fn close(&self) {}
+}
+
+impl Network for Closed {
+    type Hub = Door;
+    fn connect(&self, _: &str) -> Door {
+        self.open.clone()
+    }
+    async fn identify(&self, _: &str) -> Option<String> {
+        self.id.map(String::from)
+    }
+    async fn uptime(&self, _: &str) -> Option<f64> {
+        self.id.map(|_| *self.uptime.lock().unwrap())
+    }
+    async fn locate(&self, _: &str) -> Option<String> {
+        None
+    }
+}
+
+/// What the window hears after a while of a Hub that lets nobody connect, and after it does again.
+async fn closed(id: Option<&'static str>, uptime: f64) -> (HubState, HubState) {
+    let folder = tempfile::tempdir().unwrap();
+    let mut settings = Settings::load(folder.path());
+    let hub = json!({"hub": {"host": "127.0.0.2", "name": "Hub", "id": HUB}});
+    settings.update(hub.as_object().unwrap().clone()).unwrap();
+    let screens = Screens::new(vec![], |_| {});
+    let page = HubPage::new(Model::find("xl").unwrap(), (8, 4), settings.look(), screens, unbounded_channel().0);
+    let pace = Pace { poll: Duration::from_millis(10), lost: Duration::from_millis(20) };
+    let keeper = Keeper::new(Arc::new(Mutex::new(settings)), page, pace);
+    let network = Closed { open: Door::default(), id, uptime: Arc::new(Mutex::new(uptime)) };
+    let story = async {
+        sleep(Duration::from_millis(40)).await;
+        assert_eq!(keeper.state(), HubState::Unreachable); // too soon to say more
+        sleep(Duration::from_millis(200)).await;
+        let state = keeper.state();
+        *network.open.0.lock().unwrap() = true;
+        sleep(Duration::from_millis(60)).await;
+        (state, keeper.state())
+    };
+    tokio::select! {
+        () = keeper.run(&network) => unreachable!("it never ends by itself"),
+        states = story => states,
+    }
+}
+
+#[tokio::test]
+async fn a_hub_that_is_on_but_lets_nobody_connect_is_stuck() {
+    let fine = HubState::Other(String::new());
+    assert_eq!(closed(Some(HUB), 100_000.0).await, (HubState::Stuck, fine.clone()));
+    assert_eq!(closed(Some(HUB), 60.0).await, (HubState::Unreachable, fine.clone())); // it only starts
+    assert_eq!(closed(Some(OTHER), 100_000.0).await.0, HubState::Unreachable); // another device
+    assert_eq!(closed(None, 0.0).await.0, HubState::Unreachable); // it is off
+}
+
 // ---- a PC that sleeps
 
 /// A Hub that shows what it is told, with the page connected as long as it shows that.
@@ -241,6 +315,9 @@ impl Network for Stand {
         self.clone()
     }
     async fn identify(&self, _: &str) -> Option<String> {
+        None
+    }
+    async fn uptime(&self, _: &str) -> Option<f64> {
         None
     }
     async fn locate(&self, _: &str) -> Option<String> {
