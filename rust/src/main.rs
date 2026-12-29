@@ -12,6 +12,7 @@ use hubmods::api::{Api, open};
 use hubmods::engine::Engine;
 use hubmods::relay::Ports;
 use hubmods::settings::{Settings, WEB_PORT};
+use hubmods::together::Together;
 use hubmods::updates::{self, Rhythm};
 use hubmods::{extra, logbook, supply};
 use log::{error, info, warn};
@@ -38,6 +39,8 @@ const FILES: [(&str, &str, &str); 3] = [
 ];
 /// The PC was not only woken for a moment if it is awake for so long.
 const STAYS_AWAKE: Duration = Duration::from_secs(180);
+/// How soon a PhoneBox or DashHub that was just started is noticed.
+const LOOKS: Duration = Duration::from_secs(1);
 const HOME: &str = "http://hubmods.localhost/";
 
 /// Lets the page ask: api.name(...) is a promise of the answer.
@@ -144,6 +147,7 @@ fn main() {
     let news = events.create_proxy();
     if !place.test {
         supply::tidy();
+        end_together(&engine);
         runtime.spawn(look_for_updates(api.clone(), news.clone()));
     }
     let wishes = news.clone();
@@ -240,6 +244,24 @@ fn main() {
             _ => {}
         }
     });
+}
+
+/// PhoneBox and DashHub end when HubMods does, however that happens.
+fn end_together(engine: &Engine) {
+    let programs = [engine.phonebox.program(), engine.dashhub.program()];
+    let folders = programs.iter().filter_map(|program| Some(program.parent()?.to_path_buf())).collect();
+    match Together::new(folders) {
+        // A thread, because it ends with the program.
+        Ok(mut together) => {
+            _ = std::thread::spawn(move || {
+                loop {
+                    together.look();
+                    std::thread::sleep(LOOKS);
+                }
+            })
+        }
+        Err(problem) => warn!("PhoneBox and DashHub will stay when HubMods ends: {problem}"),
+    }
 }
 
 /// Looks for updates now and then, until the program ends.

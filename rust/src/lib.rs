@@ -35,6 +35,7 @@ pub mod secrets;
 pub mod settings;
 pub mod stream;
 pub mod supply;
+pub mod together;
 pub mod touch;
 pub mod updates;
 pub mod usage;

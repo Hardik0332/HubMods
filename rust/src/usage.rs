@@ -32,8 +32,8 @@ pub struct Usage {
     pub storage: u64,
 }
 
-struct Process {
-    number: u32,
+pub(crate) struct Process {
+    pub(crate) number: u32,
     parent: u32,
     name: String,
 }
@@ -114,7 +114,7 @@ fn size(folder: &Path) -> u64 {
         .sum()
 }
 
-fn processes() -> Vec<Process> {
+pub(crate) fn processes() -> Vec<Process> {
     let mut found = Vec::new();
     unsafe {
         let Ok(list) = CreateToolhelp32Snapshot(TH32CS_SNAPPROCESS, 0) else { return found };
