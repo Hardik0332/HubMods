@@ -151,7 +151,7 @@ On a Google display, HubMods opens its page by itself, and brings it back after 
 - **Updates:** HubMods asks GitHub twice a day. You can turn that off in the settings.
 - **What the panel shows** is chosen in PhoneBox. If the screen's browser can, it draws the panel itself, which makes swiping smooth. Otherwise it gets pictures.
 - **DashHub** decides by itself which screens may use it, and what they may do. If swiping in it lags on a Nest Hub, the **DashHub** tab has three lines that help.
-- **Closing the window** keeps your screen running. Quit HubMods from its icon next to the clock.
+- **Closing the window** keeps your screen running. Quit HubMods from its icon next to the clock. PhoneBox and DashHub close with it, also if you started them yourself.
 - **Settings and logs** are in `%APPDATA%\HubMods`.
 
 </details>
