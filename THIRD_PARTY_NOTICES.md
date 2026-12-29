@@ -28,4 +28,6 @@ SOFTWARE.
 
 The message formats of the Stream Deck + were checked against python-elgato-streamdeck (https://github.com/abcminiuser/python-elgato-streamdeck, by Dean Camera). HubMods contains no code from it.
 
+The panel is drawn by PhoneBox (https://github.com/ersinkoc/phonebox, by Ersin KOÇ), and the DashHub tab shows DashHub (https://github.com/alexistb2904/DashHub, by Alexis Thierry-Bellefond), both under the MIT License. They are programs of their own. HubMods contains no code from them.
+
 That playing silence keeps the browser of an Echo Show open was found by keep-silk-open (https://github.com/mehowq/keep-silk-open). HubMods contains no code from it.
