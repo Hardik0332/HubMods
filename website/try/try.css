@@ -1,0 +1,39 @@
+/* Only on the website: the window of the app also has to fit on a phone, and its preview can be used. */
+html, body { scrollbar-color: #4a4f59 transparent; }
+#preview { pointer-events: auto !important; }
+
+@media (max-width: 843px) { /* narrower than the real window can be */
+  /* On the page it is as high as what is in it, so that only the page scrolls. */
+  body { min-height: 0; }
+  .tabs { padding: 6px 8px 0; gap: 0; }
+  .tabs button { flex: 1; flex-direction: column; gap: 3px; min-height: 56px; padding: 7px 2px 6px; font-size: 12.5px; }
+  .columns { grid-template-columns: minmax(0, 1fr); }
+  .stage { padding: 18px 16px 22px; }
+  .hub { min-width: 0; max-width: none; border-radius: 16px; }
+  .options { padding: 22px 16px; border-left: 0; border-top: 1px solid var(--line); }
+  .settings { padding: 22px 16px; grid-template-columns: minmax(0, 1fr); }
+  .settings > section, #usage > div { min-width: 0; }
+  #usage { grid-template-columns: minmax(0, 1fr); }
+  #updates { padding: 12px 16px 0; }
+  #joining div { padding: 12px 16px; grid-template-columns: 1fr 1fr; }
+  #joining p { grid-column: 1 / -1; }
+  #welcome { padding: 26px 16px; }
+  .cards { grid-template-columns: minmax(0, 1fr); }
+  .links li { grid-template-columns: 8px minmax(0, 1fr) auto; row-gap: 0; padding: 4px 0; }
+  .links li span { grid-column: 2; grid-row: 2; }
+  .links li button { grid-column: 3; grid-row: 1 / 3; }
+  .links li::before { grid-row: 1; }
+  .guide li { grid-template-columns: 26px minmax(0, 1fr); }
+  .guide li button { grid-column: 2; justify-self: start; }
+  code { font-size: 16px; }
+}
+/* A finger needs more room than a mouse. */
+@media (pointer: coarse) {
+  button, select, input[type="time"] { min-height: 44px; }
+  #picker button { min-height: 0; }
+  .check, .row { min-height: 40px; }
+  .segments label { padding: 12px 0; }
+  summary { padding: 9px 0 !important; }
+  .row input[type="range"] { height: 40px; }
+  .row input[type="color"] { width: 56px; height: 40px; }
+}

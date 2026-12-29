@@ -10,3 +10,5 @@ next-env.d.ts
 tests/shots/
 # The installer is in the release on GitHub, not here
 /public/*.exe
+# The window of the app, copied from ../ui with each build (try/make.mjs)
+/public/try/

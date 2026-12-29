@@ -1,4 +1,7 @@
 import type { NextConfig } from 'next';
+import { makeTry } from './try/make.mjs';
+
+makeTry(); // the window of the app, to try on the page
 
 const config: NextConfig = {
   output: 'export', // plain files, so that any host will do
