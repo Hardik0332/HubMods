@@ -18,6 +18,7 @@ npm run build    # plain files in out/, for any host
 | `experience/materials/` | How the models, the screens and the tiles are drawn |
 | `interface/` | The tabs of the hub, once: as the page that can be touched, and photographed for the 3D |
 | `components/` | Navigation, texts, the line of Before / After, Learn more, download, details |
+| `try/` | The window of the app, to use on the page: each build copies the real one from `../ui` to `public/try/` and puts a made-up PC (`pc.js`) behind it |
 | `lib/` | Scrolling, the tour, light and dark mode, the visitor's device, and what React has to know |
 | `workshop/` | Makes the models, textures and pictures |
 
@@ -32,7 +33,9 @@ node tests/calls.mjs                # how many drawings each picture takes, also
 node tests/shots.mjs 1440 900 dark # every chapter as a picture, in tests/shots/; without dark in light mode
 node tests/posters.mjs             # new start pictures, after a change of the first view
 node tests/pictures.mjs            # new pictures of the hub, after a change in interface/
-node tests/window.mjs              # new pictures of the app's window and its recording, after a change in ../ui
+node tests/try.mjs                 # presses everything in the window of the app that can be tried, on PC and phone
+node tests/try.mjs pictures        # new first pictures of it, after a change in ../ui, try/ or interface/
+node tests/window.mjs              # new picture of the app's window for the 3D monitor, and its recording
 node tests/lower.mjs 1440 dark     # the page below the film as one picture; also sheet.mjs and header.mjs
 node tests/stills.mjs              # new pictures for browsers without 3D, after a change of models, light or cameras
 node tests/audit.mjs               # looks for accessibility faults

@@ -1,10 +1,10 @@
-// The real app for the page below the film: node tests/window.mjs
-//   public/app/window-*.webp   its window, from its own files in ../ui, with sample settings. Nothing of an
-//                              installed HubMods is asked or changed: its address on this PC is never called
-//   workshop/out/app.png       the same window for the monitor in the 3D scene, with the keys that the hub shows there
+// Pictures of the real app: node tests/window.mjs
+//   workshop/out/app.png       its window for the monitor in the 3D scene, from its own files in ../ui, with sample
+//                              settings and the keys that the hub shows there. Nothing of an installed HubMods is
+//                              asked or changed: its address on this PC is never called
 //   workshop/out/site.png      a part of this website, for the browser on that monitor
 //   public/app/deck.mp4        its page on the display, made smaller from the recording in reference/
-// With `monitor` behind it, only the two for the monitor, and with `windows` only the pictures of the window.
+// With `monitor` behind it, only the two for the monitor. The window on the page is a real one: tests/try.mjs.
 import fs from 'node:fs';
 import http from 'node:http';
 import path from 'node:path';
@@ -16,18 +16,15 @@ const UI = path.resolve('../ui');
 const TYPES = { '.html': 'text/html', '.css': 'text/css', '.js': 'text/javascript', '.ico': 'image/x-icon' };
 const data = async (file, width) => `data:image/png;base64,${(await sharp(file).resize(width).png().toBuffer()).toString('base64')}`;
 const version = fs.readFileSync('../rust/Cargo.toml', 'utf8').match(/^version = "([^"]+)"/m)[1];
-/** What the preview in the window shows: recordings of the real pages, and for Display a sample desktop. */
-const SHOWN = { deck: 'reference/deck-vscode.png', display: 'public/textures/hub-display.webp', panel: 'reference/panel-home.png', dashhub: 'reference/dashhub.png', settings: 'reference/dashhub.png' }; // the last two are the public demos of PhoneBox and DashHub
-const updates = ['HubMods', 'PhoneBox', 'DashHub'].map((name, i) => ({ name, installed: [version, '0.13.7', '0.5.6'][i], newest: i === 1 ? '0.13.8' : null, known: true, getting: null }));
 const state = (mode) => ({
-  settings: { hub: { host: '192.168.1.30', name: 'Desk display', id: '' }, mode: mode === 'settings' ? 'dashhub' : mode, show: true, layout: 'xl', custom: [6, 3], gap: 12, radius: 14, background: '#000000', clock: { when: 'night', after: 5, from: '23:00', to: '07:00' }, display: { monitor: 'virtual', touch: true, quality: 85, button: true }, panel: { zoom: 125, button: true, direct: true }, dashhub: { button: true }, look_for_updates: true, setup_done: true },
+  settings: { hub: { host: '192.168.1.30', name: 'Desk display', id: '' }, mode, show: true, layout: 'xl', custom: [6, 3], gap: 12, radius: 14, background: '#000000', clock: { when: 'night', after: 5, from: '23:00', to: '07:00' }, display: { monitor: 'virtual', touch: true, quality: 85, button: true }, panel: { zoom: 125, button: true, direct: true }, dashhub: { button: true }, look_for_updates: true, setup_done: true },
   status: { ready: true, hub: 'showing', hub_app: '', hub_slow: false, app: true, address: '192.168.1.20', relay_problem: '', wsl_missing: false, screens: { address: '192.168.1.20:8765', waiting: [], known: [] } },
   problem: '', autostart: true, stream_deck: true, version,
 });
 fs.mkdirSync('public/app', { recursive: true });
 const browser = await chromium.launch({ channel: 'chrome', headless: true });
 
-async function windowOf(mode, shown = SHOWN[mode], to = `public/app/window-${mode}.webp`) {
+async function windowOf(mode, shown, to) {
   const tab = await (await browser.newContext({ viewport: { width: 1080, height: 700 }, deviceScaleFactor: 2, colorScheme: 'dark' })).newPage();
   tab.on('pageerror', (error) => console.log(mode, error.message));
   await tab.route('**/*', (route) => {
@@ -40,9 +37,8 @@ async function windowOf(mode, shown = SHOWN[mode], to = `public/app/window-${mod
   await tab.addInitScript(([known, updates]) => {
     const answers = { state: known, monitors: { extra: 'ready', monitors: [{ device: 'one', width: 3440, height: 1440, main: true }] }, panel: { state: 'running', counts_to_12: false }, dashhub: { state: 'running', getting: null, allowed: true }, updates, usage: { pc: { own: 16e6, browser: 0, phonebox: 0, processor: 0.2, storage: 2e6 }, screens: [], uptime: null }, app_keys: { apps: [], problem: '' }, search: [] };
     if (window.top === window) window.pywebview = { api: new Proxy({}, { get: (_, name) => (name === 'then' ? undefined : async () => structuredClone(answers[name] ?? '')) }) };
-  }, [state(mode), mode === 'settings' ? updates : []]);
+  }, [state(mode), []]);
   await tab.goto('http://hubmods.window/index.html');
-  if (mode === 'settings') await tab.click('#tab-settings');
   await tab.waitForTimeout(1200);
   tab.removeAllListeners('pageerror'); // from here on it is only a picture, and the app misses its preview
   await tab.evaluate((from) => { const picture = Object.assign(new Image(), { src: from }); picture.style = 'position:absolute;inset:0;width:100%;height:100%'; document.getElementById('preview').replaceWith(picture); return picture.decode(); }, await data(shown, 1400));
@@ -52,7 +48,7 @@ async function windowOf(mode, shown = SHOWN[mode], to = `public/app/window-${mod
   await tab.waitForTimeout(200);
   const bar = await tab.screenshot({ clip: { x: 0, y: 0, width: 1080, height: 32 } });
   const made = sharp({ create: { width: 2160, height: 1464, channels: 3, background: '#16181c' } }).composite([{ input: bar, left: 0, top: 0 }, { input: inside, left: 0, top: 64 }]);
-  const { size } = await (to.endsWith('.png') ? made.png() : made.webp({ quality: 86 })).toFile(to);
+  const { size } = await made.png().toFile(to);
   console.log(to, Math.round(size / 1024), 'KB');
 }
 
@@ -103,8 +99,6 @@ async function website() {
   await other.close();
   site.close();
 }
-const windows = () => Promise.all(Object.keys(SHOWN).map((mode) => windowOf(mode)));
 const forMonitor = () => Promise.all([windowOf('deck', 'public/textures/hub-deck-browser.webp', 'workshop/out/app.png'), website()]);
-const wanted = process.argv[2];
-await (wanted === 'windows' ? windows() : wanted === 'monitor' ? forMonitor() : Promise.all([forMonitor(), windows(), clip()]));
+await (process.argv[2] === 'monitor' ? forMonitor() : Promise.all([forMonitor(), clip()]));
 await browser.close();

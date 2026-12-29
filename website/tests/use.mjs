@@ -23,7 +23,7 @@ const jobs = {
   async lazy() {
     const names = (tab) => tab.evaluate(() => performance.getEntriesByType('resource').map(({ name }) => name.split('/').pop().replace(/(-phone)?\.(webp|glb|mp4)$/, '')));
     const awake = (tab) => tab.waitForSelector('html[data-awake=yes][data-asks]', { state: 'attached' });
-    const extra = [...LATER, 'devices', 'deck', 'window-deck', 'window-display', 'window-panel', 'window-dashhub', 'row'];
+    const extra = [...LATER, 'devices', 'deck', 'window-deck', 'window-narrow', '', 'row']; // '' is the window of the app, /try/;
     const still = await open(site.address);
     await awake(still.tab); await still.tab.waitForTimeout(2500);
     const early = (await names(still.tab)).filter((name) => extra.includes(name) && !FIRST.includes(name));
@@ -31,7 +31,7 @@ const jobs = {
     await still.tab.getByRole('button', { name: 'Skip to details' }).click(); await still.tab.waitForTimeout(3500);
     const skipped = await names(still.tab);
     check('lazy: who skips the film does not load its pictures', skipped.filter((name) => LATER.includes(name)).length < 4, `${skipped.filter((name) => LATER.includes(name)).join(', ')}`);
-    check('lazy: the pictures of the page come when it is near', skipped.includes('deck') && skipped.includes('window-deck'));
+    check('lazy: the pictures of the page come when it is near', skipped.includes('deck') && skipped.includes('window-deck') && skipped.includes(''), skipped.join(', '));
     await still.browser.close();
     // From chapter to chapter, two seconds each, on a connection of 10 Mbit/s and a phone with 4G.
     for (const [name, how, down, wait] of [['PC, 10 Mbit/s', {}, 10, 40], ['phone, 4G', { width: 390, height: 844, scale: 2, touch: true }, 9, 85]]) {
