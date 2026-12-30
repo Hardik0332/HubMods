@@ -7,14 +7,17 @@ use std::thread::sleep;
 use std::time::{Duration, Instant};
 
 use hubmods::together::Together;
+use windows::Win32::System::JobObjects::{AssignProcessToJobObject, CreateJobObjectW};
+use windows::Win32::System::Threading::GetCurrentProcess;
 
 const PART: &str = "HUBMODS_PLAYS";
 const LONG: Duration = Duration::from_secs(20);
 
+#[allow(clippy::zombie_processes)] // an installer does not wait for what it starts
 fn main() {
     match std::env::var(PART).as_deref() {
         Ok("hubmods") => {
-            let mut together = Together::new(vec![std::env::args().nth(1).unwrap().into()]).unwrap();
+            let mut together = Together::new(vec![std::env::args().nth(1).unwrap().into()]);
             let end = Instant::now() + LONG;
             while Instant::now() < end {
                 together.look();
@@ -24,6 +27,14 @@ fn main() {
         Ok("opens another") => {
             sleep(Duration::from_millis(700)); // by then it is taken in
             beats(Some(Path::new(&std::env::args().nth(1).unwrap())));
+        }
+        // Windows puts installers into a job, and what they start is in it too.
+        Ok("installs") => {
+            unsafe {
+                let job = CreateJobObjectW(None, None).unwrap();
+                AssignProcessToJobObject(job, GetCurrentProcess()).unwrap();
+            }
+            play(Path::new(&std::env::args().nth(1).unwrap()), "beats", None);
         }
         Ok("beats") => beats(None),
         _ => ends_with_it_but_not_what_they_opened(),
@@ -71,8 +82,12 @@ fn ends_with_it_but_not_what_they_opened() {
     let mut hubmods = play(&own, "hubmods", Some(Path::new(&folder.to_string_lossy().to_uppercase())));
     let mut opens = play(&program, "opens another", Some(&browser));
     let mut leaves = play(&uninstaller, "beats", None);
-    sleep(Duration::from_millis(1500));
-    for each in [&program, &server, &uninstaller, &browser] {
+    sleep(Duration::from_millis(1000));
+    // The others are taken in already.
+    let updated = copy(folder.join("updated.exe"));
+    play(&own, "installs", Some(&updated)).wait().unwrap();
+    sleep(Duration::from_millis(700));
+    for each in [&program, &server, &updated, &uninstaller, &browser] {
         assert!(is_alive(each), "{} did not start", each.display());
     }
 
@@ -81,6 +96,7 @@ fn ends_with_it_but_not_what_they_opened() {
     sleep(Duration::from_millis(500));
     assert!(running.try_wait().unwrap().is_some(), "the server is still there");
     assert!(opens.try_wait().unwrap().is_some(), "the program is still there");
+    assert!(!is_alive(&updated), "what an installer started is still there");
     assert!(is_alive(&browser), "what the program had opened is gone");
     assert!(is_alive(&uninstaller), "the uninstaller is gone");
 

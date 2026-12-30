@@ -1,6 +1,6 @@
 [package]
 name = "hubmods"
-version = "0.14.4"
+version = "0.14.5"
 edition = "2024"
 license = "MIT"
 publish = false
@@ -95,7 +95,7 @@ tokio-tungstenite = "0.28"
 
 [dev-dependencies.windows]
 version = "0.62"
-features = ["Win32_System_ProcessStatus", "Win32_System_Threading"]
+features = ["Win32_System_JobObjects", "Win32_System_ProcessStatus", "Win32_System_Threading"]
 
 [profile.release]
 lto = "thin"

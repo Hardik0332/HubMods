@@ -250,18 +250,14 @@ fn main() {
 fn end_together(engine: &Engine) {
     let programs = [engine.phonebox.program(), engine.dashhub.program()];
     let folders = programs.iter().filter_map(|program| Some(program.parent()?.to_path_buf())).collect();
-    match Together::new(folders) {
-        // A thread, because it ends with the program.
-        Ok(mut together) => {
-            _ = std::thread::spawn(move || {
-                loop {
-                    together.look();
-                    std::thread::sleep(LOOKS);
-                }
-            })
+    let mut together = Together::new(folders);
+    // A thread, because it ends with the program.
+    std::thread::spawn(move || {
+        loop {
+            together.look();
+            std::thread::sleep(LOOKS);
         }
-        Err(problem) => warn!("PhoneBox and DashHub will stay when HubMods ends: {problem}"),
-    }
+    });
 }
 
 /// Looks for updates now and then, until the program ends.
