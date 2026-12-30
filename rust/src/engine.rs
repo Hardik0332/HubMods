@@ -33,6 +33,11 @@ use crate::stream::{self, Desktop, Extra, ScreenStream, Windows};
 /// After Windows has started, PhoneBox may start by itself for so long.
 const PHONEBOX_COMES: Duration = Duration::from_secs(30);
 
+/// How often it is looked whether PhoneBox and DashHub run, for their buttons on the screens.
+const LOOKS: Duration = Duration::from_secs(1);
+/// So many times in a row there must be no answer. A busy program can miss one.
+const GONE: u8 = 3;
+
 pub struct Engine {
     settings: Arc<Mutex<Settings>>,
     pub dock: Dock,
@@ -41,6 +46,8 @@ pub struct Engine {
     pub keeper: Keeper,
     pub phonebox: PhoneBox,
     pub dashhub: DashHub,
+    /// How often PhoneBox and DashHub have not answered in a row. They do not run from GONE on.
+    silent: Mutex<[u8; 2]>,
     /// Of the panel.
     zoom: Zoom,
     connector: Connector,
@@ -111,6 +118,7 @@ impl Engine {
             keeper: Keeper::new(settings.clone(), page.clone(), keeper::Pace::default()),
             phonebox: PhoneBox::find(),
             dashhub: DashHub::find(),
+            silent: Mutex::new([GONE; 2]),
             zoom: Zoom::default(),
             connector: Connector::default(),
             ready: AtomicBool::new(false),
@@ -143,6 +151,7 @@ impl Engine {
             self.keep_relay(),
             self.keep_phonebox(),
             self.keep_dashhub(),
+            self.keep_buttons(),
             self.keeper.run(&HomeNetwork),
             self.keep_clock(),
             self.show_deck(from_dock),
@@ -214,7 +223,7 @@ impl Engine {
         let (mode, ways, choice, direct) = {
             let settings = self.settings();
             let direct = Direct { phonebox: self.phonebox.clone(), zoom: settings.zoom() };
-            (settings.mode(), settings.ways(), settings.pictures(), settings.direct().then_some(direct))
+            (settings.mode(), self.that_run(settings.ways()), settings.pictures(), settings.direct().then_some(direct))
         };
         // Not on the way to the deck, or the desktop would flash up in place of the panel.
         let pictures = matches!(mode, Mode::Display | Mode::Panel);
@@ -226,6 +235,40 @@ impl Engine {
         self.stream.turn(pictures);
         if mode != Mode::Deck {
             self.page.set_clock(None);
+        }
+    }
+
+    /// Without the panel and DashHub if they do not run: their buttons would lead to nothing.
+    fn that_run(&self, mut ways: Vec<Mode>) -> Vec<Mode> {
+        let [phonebox, dashhub] = *self.silent.lock().unwrap_or_else(|broken| broken.into_inner());
+        ways.retain(|mode| match mode {
+            Mode::Panel => phonebox < GONE,
+            Mode::DashHub => dashhub < GONE,
+            Mode::Deck | Mode::Display => true,
+        });
+        ways
+    }
+
+    /// Looks whether PhoneBox and DashHub run, and gives the screens the buttons for that.
+    pub async fn look_for_buttons(&self) {
+        let (phonebox, dashhub) = (self.phonebox.clone(), self.dashhub.clone());
+        let look =
+            move || [phonebox.state(), dashhub.state()].map(|state| matches!(state, phonebox::State::Running(_)));
+        let Ok(run) = tokio::task::spawn_blocking(look).await else { return };
+        {
+            let mut silent = self.silent.lock().unwrap_or_else(|broken| broken.into_inner());
+            for (silent, runs) in silent.iter_mut().zip(run) {
+                *silent = if runs { 0 } else { silent.saturating_add(1).min(GONE) };
+            }
+        }
+        let ways = self.settings().ways();
+        self.page.set_ways(self.that_run(ways));
+    }
+
+    async fn keep_buttons(&self) {
+        loop {
+            self.look_for_buttons().await;
+            sleep(LOOKS).await;
         }
     }
 

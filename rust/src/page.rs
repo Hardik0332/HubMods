@@ -387,6 +387,18 @@ impl HubPage {
         }
     }
 
+    /// Changes only the buttons, if they are others now.
+    pub fn set_ways(&self, ways: Vec<Mode>) {
+        let mut state = self.state();
+        // A mode that was chosen meanwhile brings its own.
+        if state.ways != ways && !ways.contains(&state.mode) {
+            state.ways = ways;
+            for page in &state.pages {
+                let _ = page.out.send(state.mode_message(page));
+            }
+        }
+    }
+
     /// Whether screens may draw the panel themselves. They hear of it with the next mode.
     pub fn set_direct(&self, direct: Option<Direct>) {
         let mut state = self.state();

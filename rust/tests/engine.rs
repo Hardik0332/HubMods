@@ -1,12 +1,16 @@
 //! The engine with a real page server, next to whatever else runs on this PC.
 
+use std::io::{Read, Write};
+use std::net::TcpListener;
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
 use futures_util::StreamExt;
+use hubmods::dashhub::DashHub;
 use hubmods::display::{Monitor, Size};
 use hubmods::engine::Engine;
 use hubmods::grab::Grab;
+use hubmods::phonebox::PhoneBox;
 use hubmods::relay::Ports;
 use hubmods::settings::Settings;
 use hubmods::stream::{Desktop, NoExtra, PANEL, Pictures, Windows};
@@ -44,9 +48,74 @@ async fn the_deck_gets_its_button_when_the_display_was_used() {
     }
     engine.stop();
     let mode = |mode: &str, ways: &[&str]| (json!(mode), json!(ways));
-    // The panel's button comes at once when it is asked for.
+    // The panel gets no button, because PhoneBox does not run.
     let wanted = [mode("deck", &[]), mode("display", &["deck"]), mode("deck", &["display"])];
-    assert_eq!((&modes[..3], &modes[3]), (&wanted[..], &mode("deck", &["display", "panel"])));
+    assert_eq!((&modes[..3], &modes[3]), (&wanted[..], &mode("deck", &["display"])));
+}
+
+/// Answers so many questions as PhoneBox and DashHub do, and is gone then.
+fn answers(name: &'static str, times: usize) -> (u16, std::thread::JoinHandle<()>) {
+    let door = TcpListener::bind("127.0.0.1:0").unwrap();
+    let port = door.local_addr().unwrap().port();
+    let thread = std::thread::spawn(move || {
+        for _ in 0..times {
+            let (mut asks, _) = door.accept().unwrap();
+            let _ = asks.read(&mut [0; 1024]);
+            write!(asks, "HTTP/1.1 200 OK\r\nConnection: close\r\n\r\n{{\"name\": \"{name}\"}}").unwrap();
+        }
+    });
+    (port, thread)
+}
+
+#[tokio::test]
+async fn only_programs_that_run_have_a_button() {
+    let folder = tempfile::tempdir().unwrap();
+    let mut engine = Engine::with(Settings::load(folder.path()), Ports::default(), || {
+        (Desktop::new("".into(), Default::default()), NoExtra)
+    })
+    .unwrap();
+    engine.phonebox = PhoneBox::at(folder.path().into(), folder.path().join("missing.exe"));
+    engine.dashhub = DashHub::at(folder.path().join("dashhub.json"), folder.path().join("missing.exe"));
+    let address = engine.page.start("127.0.0.1:0".parse().unwrap(), Default::default()).await.unwrap();
+    engine.apply(changes(json!({"panel": {"button": true}, "dashhub": {"button": true}}))).await.unwrap();
+    let (mut page, _) = connect_async(format!("ws://{address}/ws?view")).await.unwrap();
+    // The buttons of each message that comes within a moment.
+    let mut buttons = async || {
+        let mut found = vec![];
+        while let Ok(Some(Ok(message))) = timeout(Duration::from_millis(400), page.next()).await {
+            let message: Value =
+                message.to_text().ok().and_then(|text| serde_json::from_str(text).ok()).unwrap_or_default();
+            if message["t"] == "mode" {
+                found.push(message["ways"].clone());
+            }
+        }
+        found
+    };
+    assert_eq!(buttons().await, [json!([])]);
+
+    let (port, dashhub) = answers("DashHub", 3);
+    std::fs::write(folder.path().join("dashhub.json"), json!({"port": port}).to_string()).unwrap();
+    engine.look_for_buttons().await;
+    assert_eq!(buttons().await, [json!(["dashhub"])]);
+    let (port, phonebox) = answers("PhoneBox", 1);
+    std::fs::write(folder.path().join("running-port"), port.to_string()).unwrap();
+    engine.look_for_buttons().await;
+    assert_eq!(buttons().await, [json!(["panel", "dashhub"])]);
+
+    // PhoneBox is gone now. One missed answer changes nothing, and nothing new is not sent.
+    phonebox.join().unwrap();
+    engine.look_for_buttons().await;
+    assert_eq!(buttons().await, [json!(null); 0]);
+    dashhub.join().unwrap();
+    engine.look_for_buttons().await;
+    engine.look_for_buttons().await;
+    assert_eq!(buttons().await, [json!(["dashhub"])]);
+    engine.look_for_buttons().await;
+    assert_eq!(buttons().await, [json!([])]);
+    // It stays so when something else is changed.
+    engine.apply(changes(json!({"mode": "display"}))).await.unwrap();
+    assert_eq!(buttons().await, [json!(["deck"])]);
+    engine.stop();
 }
 
 /// Writes down what is opened, and shows nothing.
