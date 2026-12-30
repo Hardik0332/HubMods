@@ -73,7 +73,7 @@ const jobs = {
       }
       const name = `${width} x ${height}${pictures ? ' without 3D' : ''}`;
       check(`${name}: every device on the sideboard is seen with its words`, seen.size >= (pictures ? 5 : 8), [...seen].map(([text, at]) => `${text.slice(0, 14)} ${at}`).join(', '));
-      check(`${name}: only what was tried is called tested`, [...seen.keys()].every((text) => text.includes('Tested') === /^(Nest Hub \(2nd gen\)|Chrome on Windows)/.test(text)));
+      check(`${name}: no word about tests`, [...seen.keys()].every((text) => !/tested|should work/i.test(text)));
       await place(tab, from - size * 0.1);
       await tab.waitForTimeout(400);
       check(`${name}: outside its chapter the words are gone`, await tab.evaluate(() => [...document.querySelectorAll('#words li')].every((each) => each.style.visibility === 'hidden')));

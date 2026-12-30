@@ -1,6 +1,6 @@
 # Which screens can show the deck
 
-As of version 0.1.9, 2026-12-22. Of the smart displays, only the Nest Hub (2nd gen) was tested on the real device, because it is the only one at hand. Everything else is based on research and on trying the page at the device's screen size in a desktop browser. **Say so on the website until somebody confirms a device.**
+As of version 0.1.9, 2026-12-22. Of the smart displays, only the Nest Hub (2nd gen) was tested on the real device, because it is the only one at hand. Everything else is based on research and on trying the page at the device's screen size in a desktop browser.
 
 There are two ways to show the deck:
 

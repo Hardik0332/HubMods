@@ -126,22 +126,19 @@ export const texts = {
 
 export type ChapterId = keyof typeof texts;
 
-/** What stands under each device on the sideboard (experience/row.js). From docs/SCREENS.md: `sure` only if
- *  it was tried on the real device. */
+/** What stands under each device on the sideboard (experience/row.js). */
 export const row = {
   title: 'Screens for HubMods',
-  sure: 'Tested',
-  likely: 'Should work',
   devices: {
     phone: { name: 'Phone', size: '6.1 in' },
     small: { name: 'Echo Show 5', size: '5.5 in' },
-    hub: { name: 'Nest Hub (2nd gen)', size: '7 in', sure: true },
+    hub: { name: 'Nest Hub (2nd gen)', size: '7 in' },
     eight: { name: 'Lenovo Smart Display 8', size: '8 in' },
     ten: { name: 'Nest Hub Max', size: '10 in' },
     tablet: { name: 'Tablet', size: '11 in' },
-    browser: { name: 'Chrome on Windows', size: 'Any size', sure: true },
+    browser: { name: 'Chrome on Windows', size: 'Any size' },
     wall: { name: 'Echo Show 15', size: '15.6 in' },
-  } as Record<'phone' | 'small' | 'hub' | 'eight' | 'ten' | 'tablet' | 'browser' | 'wall', { name: string; size: string; sure?: boolean }>,
+  } as Record<'phone' | 'small' | 'hub' | 'eight' | 'ten' | 'tablet' | 'browser' | 'wall', { name: string; size: string }>,
 } as const;
 
 export const nav: { name: string; to: ChapterId; from: ChapterId[] }[] = [
@@ -358,19 +355,17 @@ export const details = {
   },
   screens: {
     picture: 'From left to right: Echo Show 15, a laptop with Chrome, a tablet, Nest Hub Max, Lenovo Smart Display 8, Nest Hub, Echo Show 5 and a phone. Each shows another page of HubMods: many keys or large ones, dials, the panel, or a Windows screen.',
-    title: 'Which screens work',
-    text: 'HubMods is new. So far it has been tested on two screens: a Nest Hub (2nd gen) and a PC with Chrome. Most others should work, but nobody has tried them yet.',
-    head: ['Screen', 'How it opens', 'State'],
-    /** From docs/SCREENS.md. "Tested" only if it was the real device. */
+    title: 'Screens for HubMods',
+    text: 'On Google displays, HubMods opens by itself. On other screens, you open it in the browser.',
+    head: ['Screen', 'How it opens'],
     rows: [
-      { name: 'Nest Hub (2nd gen)', how: 'By itself', state: 'Tested', sure: true },
-      { name: 'Chrome on a Windows PC', how: 'In its browser', state: 'Tested', sure: true },
-      { name: 'Nest Hub (1st gen), Nest Hub Max, Lenovo Smart Display 8', how: 'By itself', state: 'Should work' },
-      { name: 'Echo Show 5, 8, 10, 15 and 21', how: 'In its browser', state: 'Should work' },
-      { name: 'Tablets and phones', how: 'In their browser', state: 'Should work' },
-      { name: 'Echo Show 8 and 11 of 2025', how: 'In its browser', state: 'Unclear' },
-      { name: 'TVs with Google Cast', how: 'By itself', state: 'Should show it, but has no touch' },
-    ] as { name: string; how: string; state: string; sure?: boolean }[],
+      { name: 'Nest Hub (2nd gen)', how: 'By itself' },
+      { name: 'Chrome on a Windows PC', how: 'In its browser' },
+      { name: 'Nest Hub (1st gen), Nest Hub Max, Lenovo Smart Display 8', how: 'By itself' },
+      { name: 'Echo Show 5, 8, 10, 15 and 21', how: 'In its browser' },
+      { name: 'Tablets and phones', how: 'In their browser' },
+      { name: 'TVs with Google Cast', how: 'By itself, but without touch' },
+    ] as { name: string; how: string }[],
     note: '“By itself” means: you choose the display in HubMods once, and it opens there. In a browser, you type in the address that HubMods shows you, and allow it on your PC.',
   },
   questions: {

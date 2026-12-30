@@ -64,13 +64,12 @@ export function Details() {
             ))}
           </div>
           <table className="w-full text-left text-small md:text-body">
-            <thead><tr>{screens.head.map((name, i) => <th key={name} scope="col" className={`pb-3 font-semibold ${i === 1 ? 'hidden md:table-cell' : ''} ${i < 2 ? 'pr-6' : ''}`}>{name}</th>)}</tr></thead>
+            <thead><tr>{screens.head.map((name, i) => <th key={name} scope="col" className={`pb-3 font-semibold ${i === 1 ? 'hidden md:table-cell' : ''} ${i ? '' : 'pr-6'}`}>{name}</th>)}</tr></thead>
             <tbody>
-              {screens.rows.map(({ name, how, state, sure }) => (
+              {screens.rows.map(({ name, how }) => (
                 <tr key={name} className={line}>
                   <th scope="row" className="py-3 pr-6 align-top font-normal">{name}<span className="block text-quiet md:hidden">{how}</span></th>
-                  <td className="hidden py-3 pr-6 align-top text-quiet md:table-cell">{how}</td>
-                  <td className={`w-[34%] py-3 align-top ${sure ? 'font-semibold' : 'text-quiet'}`}>{state}</td>
+                  <td className="hidden w-[34%] py-3 align-top text-quiet md:table-cell">{how}</td>
                 </tr>
               ))}
             </tbody>
