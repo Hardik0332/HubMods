@@ -67,7 +67,7 @@ export function TryApp() {
     <div className="min-[1260px]:-mx-[50px]">
       <div
         ref={box} role="group" aria-label={words.name}
-        className={`try-window flex scroll-mt-20 flex-col overflow-hidden bg-[#16181c] text-[#eceae5] ${big ? 'fixed inset-0 z-50' : 'relative rounded-xl shadow-[0_16px_50px_rgb(0_0_0/0.25)] ring-1 ring-ink/10'}`}
+        className={`try-window flex scroll-mt-20 flex-col overflow-hidden bg-[#16181c] text-[#eceae5] ${big ? 'fixed inset-0 z-50' : 'relative rounded-xl shadow-[0_16px_50px_rgb(0_0_0/0.25)] ring-1 ring-ink/10 dark-edge'}`}
       >
         <div className={`h-11 flex-none ${state === 'open' ? 'flex' : 'invisible flex'} items-center gap-2.5 bg-[#1f2228] pl-3 text-fine min-[980px]:h-8`} onDoubleClick={(event) => { if (!(event.target as Element).closest('button')) setBig(!big); }}>
           <img src="/try/icon.ico" alt="" width={16} height={16} loading="lazy" />HubMods

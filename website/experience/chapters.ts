@@ -26,22 +26,22 @@ export type Light = { sky: [string, number]; key: [string, number]; glow: [strin
 export type Lights = { day: Light; evening: Light };
 
 const DAY: Light = { sky: ['#c3d9f8', 0.42], key: ['#ffd5a0', 3.2], glow: ['#ffb45c', 0], inside: ['#ffd6a6', 0.4], mirror: ['#ffffff', 0.9], wall: ['#ffffff', 1], screens: 0.3, monitor: 0.7, lift: 0.095, shape: 1, rays: 1, turn: 0 };
-const EVENING: Light = { sky: ['#a8caff', 0.22], key: ['#a3cbff', 0.46], glow: ['#ffb675', 1.9], inside: ['#ffae5c', 1], mirror: ['#c7dcff', 0.6], wall: ['#b9b4b0', 0.62], screens: 1.5, monitor: 0.54, lift: 0, shape: 1, rays: 0.38, turn: 30 };
+const EVENING: Light = { sky: ['#b4cbf0', 0.4], key: ['#b3cdf5', 0.8], glow: ['#ffb675', 2.5], inside: ['#ffae5c', 1.15], mirror: ['#d3e0f8', 0.85], wall: ['#c9c2bb', 0.8], screens: 1.7, monitor: 0.62, lift: 0.05, shape: 1, rays: 0.38, turn: 30 };
 const WIDE: Lights = { day: DAY, evening: EVENING };
 /** The first light, before it moves over the desk. */
 const FIRST: Lights = { day: { ...DAY, turn: -40, rays: 1.6 }, evening: { ...EVENING, rays: 0.68 } };
 /** Close to the hub, the room steps back a little. */
 const CLOSE: Lights = {
   day: { ...DAY, sky: ['#e3eaf4', 0.6], key: ['#ffecd2', 1.25], screens: 0.6, rays: 0.35, mirror: ['#ffffff', 1.3], turn: 100 },
-  evening: { ...EVENING, sky: ['#b9bec8', 0.13], key: ['#c4cfe2', 0.2], glow: ['#ffb468', 1.35], mirror: ['#ffd2a6', 0.7], screens: 2.4, turn: 100 },
+  evening: { ...EVENING, sky: ['#cbcdd2', 0.36], key: ['#d3dae8', 0.5], glow: ['#ffb468', 1.9], mirror: ['#ffe0c2', 1.05], screens: 2.6, turn: 100 },
 };
 /** The PC at work is seen best when a little less falls on it from outside. */
-const WORK: Lights = { day: { ...CLOSE.day, sky: ['#e3eaf4', 0.55], key: ['#ffecd2', 1.1] }, evening: { ...CLOSE.evening, sky: ['#b9bec8', 0.11], key: ['#c4cfe2', 0.15], glow: ['#ffb468', 1.25] } };
+const WORK: Lights = { day: { ...CLOSE.day, sky: ['#e3eaf4', 0.55], key: ['#ffecd2', 1.1] }, evening: { ...CLOSE.evening, sky: ['#cbcdd2', 0.32], key: ['#d3dae8', 0.42], glow: ['#ffb468', 1.75] } };
 
 /** The sideboard has fewer lamps of its own, and white things in the full sun. */
 const ROW: Lights = {
   day: { ...DAY, key: ['#ffe6c4', 1.75], turn: 100 },
-  evening: { ...EVENING, sky: ['#c6c2be', 0.24], key: ['#e8dccb', 0.3], glow: ['#ffb468', 2.5], mirror: ['#ffd2a6', 0.75], screens: 2.2, turn: 100 },
+  evening: { ...EVENING, sky: ['#d2ceca', 0.42], key: ['#ece2d4', 0.52], glow: ['#ffb468', 3], mirror: ['#ffdcb8', 0.95], screens: 2.3, turn: 100 },
 };
 
 export type HubPicture = 'deck-browser' | 'deck-code' | 'deck-document' | 'display-empty' | 'display' | 'panel' | 'panel-ways' | 'dashhub' | 'idle';
@@ -168,7 +168,7 @@ export const chapters: Chapter[] = [
 
 /** Before / After: what the left side of the line shows, and when the line moves from right to left. */
 export const compare = {
-  light: { day: { ...DAY, sky: ['#dde2e7', 0.86], key: ['#eef1f4', 0.2], inside: ['#ffd6a6', 0.08], screens: 0, mirror: ['#ffffff', 0.8], wall: ['#d3d6d9', 0.8], shape: 0, rays: 0 }, evening: { ...EVENING, sky: ['#aeb8c6', 0.24], key: ['#c9d2df', 0.05], glow: ['#ffb05c', 0], inside: ['#ffae5c', 0.05], mirror: ['#cfd6e0', 0.3], screens: 0.5, shape: 0 } } as Lights,
+  light: { day: { ...DAY, sky: ['#dde2e7', 0.86], key: ['#eef1f4', 0.2], inside: ['#ffd6a6', 0.08], screens: 0, mirror: ['#ffffff', 0.8], wall: ['#d3d6d9', 0.8], shape: 0, rays: 0 }, evening: { ...EVENING, sky: ['#b9c2cf', 0.5], key: ['#c9d2df', 0.14], glow: ['#ffb05c', 0], inside: ['#ffae5c', 0.1], mirror: ['#d5dce6', 0.5], screens: 0.7, shape: 0 } } as Lights,
   hub: 'idle' as HubPicture,
   monitor: 'before' as MonitorPicture,
   /** The old state fades in, before the line comes. */

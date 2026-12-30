@@ -48,17 +48,20 @@
 html[data-theme="dark"] {
   color-scheme: dark;
   --color-ink: #f5f5f7;
-  --color-quiet: #a1a1a6; /* 7.9 to 1 on black */
-  --color-quiet-film: #b4b4b9;
+  --color-quiet: #b6b6bc; /* 10 to 1 on black */
+  --color-quiet-film: #c6c6cb;
   --color-paper: #000000;
   --color-sheet: #1d1d1f;
-  --color-bar: rgb(10 9 9 / 0.78);
+  --color-bar: rgb(52 50 50 / 0.82);
   --color-room: #12100f;
   --veil: 10 8 7;
   --veil-start: 0.72;
   --veil-middle: 0.58;
   --veil-side: 5 4 4;
 }
+/* Dark buttons on a dark picture need an edge. */
+html[data-theme="dark"] .dark-edge { box-shadow: 0 0 0 1px rgb(255 255 255 / 0.24); }
+html[data-theme="dark"] .bg-bar { box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.2); }
 [data-theme="light"] { color-scheme: light; }
 [data-theme="dark"] .only-light, html:not([data-theme="dark"]) .only-dark { display: none; }
 
@@ -87,7 +90,7 @@ html.lenis, html.lenis body { height: auto; }
    is read back and blurred several times, 60 times a second. A soft tint in the same colour does the same job. */
 @media (pointer: coarse) {
   :root { --color-bar: rgb(245 245 247 / 0.94); }
-  html[data-theme="dark"] { --color-bar: rgb(16 15 15 / 0.92); }
+  html[data-theme="dark"] { --color-bar: rgb(50 48 48 / 0.95); }
   .edge > i:not(:nth-child(5)) { display: none; }
   .edge > i:nth-child(5) { background: linear-gradient(to bottom, color-mix(in srgb, var(--color-paper) 94%, transparent), color-mix(in srgb, var(--color-paper) 84%, transparent) 40%, color-mix(in srgb, var(--color-paper) 36%, transparent) 70%, transparent); }
   .bg-bar, .bg-coal { backdrop-filter: none !important; }
