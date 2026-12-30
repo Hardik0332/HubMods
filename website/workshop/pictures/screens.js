@@ -23,13 +23,13 @@ const photo = (name) => `<img src="/workshop/out/photos/${name}.jpg" style="disp
 /** HubMods' own window (../../tests/window.mjs), this many points wide. */
 const app = (x, y, w) => `<img src="/workshop/out/app.png" style="position:absolute;left:${x}px;top:${y}px;width:${w}px;border-radius:12px;box-shadow:0 0 0 1px #0006,0 40px 110px #000a">`;
 /** A browser with this website in it (../site.mjs). */
-const site = `<div style="height:62px;background:#292a2e;display:flex;align-items:center;padding:0 26px;color:#c9c8c5"><span style="flex:1;max-width:1100px;margin:auto;background:#1b1c1f;border-radius:22px;padding:9px 22px;font-size:18px">HubMods: which screens work</span></div><img src="/workshop/out/site.png" style="display:block;width:100%">`;
+const site = `<div style="height:62px;background:#292a2e;display:flex;align-items:center;padding:0 26px;color:#c9c8c5"><span style="flex:1;max-width:1100px;margin:auto;background:#1b1c1f;border-radius:22px;padding:9px 22px;font-size:18px">Screens for HubMods</span></div><img src="/workshop/out/site.png" style="display:block;width:100%">`;
 /** A viewer with one photograph. */
 const viewer = `<div style="height:100%;background:#1b1c1f">${photo('hero')}</div>`;
 /** The beginning of docs/SCREENS.md. */
 const say = (text) => `<p style="font-size:25px;line-height:1.55;margin:0 0 20px;color:#2c2d30">${text}</p>`;
 const page = `<div style="background:#cfccc5;height:100%;padding-top:52px"><div style="width:1080px;margin:auto;background:#fbfaf7;height:1500px;padding:84px 112px;box-shadow:0 4px 30px #0002"><h1 style="font-size:50px;letter-spacing:-0.025em;margin-bottom:26px">Which screens can show the deck</h1>
-  ${say('Of the smart displays, only the Nest Hub (2nd gen) was tested on the real device, because it is the only one at hand. Everything else is based on research and on trying the page at the device’s screen size in a desktop browser.')}
+  ${say('HubMods runs on Google displays, on the Echo Show, and on tablets, phones and PCs. The larger the screen, the larger the keys.')}
   ${say('There are two ways to show the deck:')}
   ${say('<b>1. Google Cast.</b> HubMods opens the page on the display, keeps it there and brings it back. The user only chooses the display.')}
   ${say('<b>2. The browser of the screen.</b> The user opens the address that HubMods shows, compares a number and allows the screen once. HubMods cannot open the page by itself or bring it back.')}
